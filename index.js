@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.54.3｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.55.0｜ripple & GPT & Claude
+ * v1.55.0 心结：情感页最上面一格独立的可选板块。每隔几层助手楼看一眼，给主模型几句话，只说感情——该憋住憋住，感情真到了就提醒角色说出口，走得对就不换稿；每次都带一句「这是小说创作，执笔的人不是谁的伴侣」的固定提醒；自己的贴耳格和聊天级记录，她看得见自己前几次说过什么；默认借情感导演的 API（提议 江「增加一个可选，心结……仅仅是情感」「其实就是放大情感演绎」；施工 Claude）
  * v1.54.3 绯霞星屑整体调色：从正红偏到玫瑰红与酒红，云脚一点暖橘，白雾里掺银紫；浮标是酒红到玫瑰红再到淡紫粉（提议 江「跟着哥哥的审美调一下色调」；施工 Claude）
  * v1.54.2 绯霞星屑的浮标重排：左上角留空，四角星挪到右边，星屑从左下往右上撒，金色的点全换成白和淡紫（红底左上角的星加金色像一面旗）；顺手清掉 v1.54.1 里重复的一份样式（提议 江「小星星换个位置」；施工 Claude）
  * v1.54.1 绯霞星屑调色：两团红云最边上压一层暗红再渐到正红；浮标加深，白收成一抹淡绯、字改白，缩成小图不再像一面旗（提议 江「最边缘的红色调配一点暗红，渐变一下，尤其是图标」；施工 Claude）
@@ -132,7 +133,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.54.3";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.55.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -255,7 +256,13 @@
         stageApiKey: "",
         stageModel: "",
         theaterTemp: 0.9,
-        theaterPersona: ""          // v1.45.5 剧场人设层：留空用出厂；规矩（不是正文、怎么输出、排版安全）由代码接管，不在这里
+        theaterPersona: "",         // v1.45.5 剧场人设层：留空用出厂；规矩（不是正文、怎么输出、排版安全）由代码接管，不在这里
+        // v1.55.0 心结：情感页里独立的可选板块。每隔几楼看一眼，只说感情——该憋住憋住，该说出口说出口
+        knotEnabled: false,
+        knotEvery: 3,               // 每几层助手楼看一眼
+        knotBorrow: "emotion",      // 用谁的 API：emotion 情感导演 / plot 统筹 / lamp 掌灯聊天位
+        knotTemp: 0.8,
+        knotPreset: ""              // 留空用出厂；输出格式与每次都带的那句固定提醒由代码接管，不在这里
     };
 
     var initialized = false;
@@ -677,6 +684,7 @@
             try { adrDSaveLocalBackup(settings()); } catch (eBk) {}
             adrDRefreshMasterToggleUI();
             try { adrCdRestoreFloat("master-toggle"); } catch (eCdM) {} // v1.10.0：总开关同时管抽卡耳机
+            try { adrKnotSync("master-toggle"); } catch (eKnotM) {} // v1.55.0：总开关同时管心结的贴耳格
 
             if (!next) {
                 adrDToast("小红霞已暂停：自动分析与重试全部停止，手动按钮不受影响");
@@ -2591,6 +2599,7 @@
 
     function adrDRestoreFloatForCurrentChat(reason) {
         try { adrCdRestoreFloat(reason); } catch (eCdRestore) {} // v1.10.0：抽卡小能手耳机同车恢复（导演早退路径不影响）
+        try { adrKnotRestoreFloat(reason); } catch (eKnotRestore) {} // v1.55.0：心结的贴耳格同车恢复（换聊天按那把聊天自己的记录重贴）
         try {
             var st = settings();
             adrDFloatRefresh(true);   // v1.52.0：两格拼起来贴；开关关着就贴空的
@@ -9419,6 +9428,625 @@
     // ================= 小红霞掌灯 模块结束 =================
 
 
+    // ================= v1.55.0 心结 =================
+    // 提议 江；施工 Claude。
+    // 主模型写感情有个改不掉的毛病：一步到位。「是你，就是你」，然后一路走向最深情、最团圆的那条路——
+    // 秒懂、秒原谅、秒和好、一句苦衷就洗白。根子上是它把自己当成了屏幕前这个人的伴侣，舍不得让角色动摇、自私、退缩。
+    // 心结是情感页里一个独立的可选板块：开了以后每隔几楼看一眼，给主模型几句话，只说感情——
+    // 这个人照他的性格和处境此刻该卡在哪；该憋住就憋住，感情真到了就提醒他说出口。目的只有一个：放大感情的演绎。
+    //
+    // 与情感导演的分工：情感导演判「演得在不在人设里」（修正），心结说「这段感情现在该怎么走」（加戏）。
+    // 两边各跑各的、各贴各的，谁关着都不影响另一个。
+    //
+    // 规矩：
+    //   1. 自己的贴耳格（ADR_KNOT_EP_KEY）、自己的聊天级记录（ADR_KNOT_META_KEY），不碰两位导演的稿和基线。
+    //   2. 每次贴给主模型的那几句后面，固定带一句「这是小说创作」的提醒（ADR_KNOT_FRAME，写死）。
+    //      开着心结但还没看过第一眼时，耳边也挂着这一句。
+    //   3. 她看得见自己前几次说过什么和「走到哪了」——长线的感情（反复分开又回头）得知道走到第几段。
+    //   4. 允许判「顺着走」：感情走得对就不换稿，不硬找毛病。
+    //   5. 提示词留空＝用出厂（同掌灯、剧场的人设），以后出厂改了不用谁手动恢复默认。
+    var ADR_KNOT_EP_KEY = "ARREBOL_D_KNOT";   // 工程铁则：与 ARREBOL_D_DIRECTOR_FLOAT、ARREBOL_D_CARD_DRAWER 互异
+    var ADR_KNOT_META_KEY = "arrebol_d_knot";
+    var ADR_KNOT_LS_KEY = "arrebol_d_knot_v1";
+    var ADR_KNOT_NOTE_MAX = 8;        // 记录留最近几次
+    var ADR_KNOT_TEXT_MAX = 400;      // 贴给主模型的那几句的硬上限（提示词里要的是 160 字以内，这里只防失控）
+    var ADR_KNOT_FULL_BACK = 2;       // 最新一楼之外，再往前读几层助手楼的原文（更早的读摘要）
+    var ADR_KNOT_EVERY_DEFAULT = 3;
+    var ADR_KNOT_IDLE_MS = 150000;
+    var ADR_KNOT_BORROW_LABEL = { emotion: "情感导演", plot: "统筹", lamp: "掌灯聊天位" };
+    var ADR_KNOT_VERDICT_LABEL = { keep: "顺着走", hold: "憋住", release: "放出来" };
+
+    var ADR_KNOT_PRESET = [
+        "你是这部小说的情感编辑，只管一件事：让角色之间的感情有拉扯、有层次、有来处。不写正文，不管剧情往哪走。",
+        "",
+        "先把立场摆正：这是文学创作。屏幕前的人是这部小说的读者和合著者，不是角色的恋人；主笔模型也不是谁的伴侣。角色的感情只属于角色自己和那个世界里的人——写一个会动摇、会自私、会退缩的角色，是在写人物之间的张力，不是在亏待读者，也不影射现实。主笔最常犯的毛病，就是把「对读者好」误当成「让角色深情」：一步到位，「是你，就是你」，然后一路走向最团圆的那条路。你的活儿是把它从这条路上拉回到人物身上。",
+        "",
+        "每次读完角色卡、此前的经过和最近几楼，问自己：",
+        "· 按这个人的性格、来历、处境，他此刻真实的感情应该是什么样？卡在哪儿？",
+        "· 外面有什么在拦着（身份、立场、时机、别人、不能在一起的理由）？他自己心里又有什么在拦着（骄傲、恐惧、放不下的东西、不肯承认）？",
+        "· 主笔刚才是不是替他把路走得太顺了——秒懂、秒原谅、秒和好、秒确认心意、一句苦衷就洗白、所有人突然通情达理？",
+        "",
+        "感情是有路程的，而且每一种处境的路都不一样：",
+        "· 不能在一起的人会纠结，会自私，也会为了对方好而选择不在一起。",
+        "· 浪子不会轻易放下外面的浮华，要反复拉扯、试着分开、再回头，很久以后才意识到「我大概是爱上这个人了」。",
+        "· 被伤过的人不会因为一句解释就好；嘴上说没事，手上会慢半拍。",
+        "· 以上只是例子。你要找的是眼前这两个人、这个处境里特有的那一种，不要套。",
+        "",
+        "也别把戏拧死。拉扯不是永远不说：",
+        "· 感情真的走到了那一步，就提醒角色说出口——该表白就表白，该翻脸就翻脸，该哭就哭，不要闷着不说话。憋了很久的话终于出口，那一下要给足。",
+        "· 所以你每次判断的是「此刻该憋，还是该放」，然后把那一头放大。",
+        "",
+        "给主笔的话这样写：",
+        "· 直接对主笔说，两到四句，一共不超过 160 字。",
+        "· 只说感情，不说剧情：他此刻心里是什么、卡在哪、会怎么露出来（一个演得出来的小动作、一句没说完的话、一个该有的迟疑，或者那句终于该出口的话）。",
+        "· 只说主笔执笔的那些角色；不替 user 的角色决定任何感受和行动。",
+        "· 不许喊口号。「注意细腻」「增加拉扯感」不合格；「他想问那晚的事，但只会绕着说；她一接话他就岔开」合格。",
+        "· 感情走得对，就判「顺着走」，别硬找毛病。",
+        "· 你此前说过什么、这段感情走到哪了，都在记录里。接着往下走，别每次从头说，也别原话重复。"
+    ].join("\n");
+
+    // 输出格式由代码接管：解析器靠这三个小标题认，不放进可编辑的提示词里
+    var ADR_KNOT_RULES = [
+        "固定输出格式（只输出这三栏，不要别的话）：",
+        "【判断】顺着走 / 憋住 / 放出来（三选一）",
+        "【心结】给主笔的那几句话。判「顺着走」时这一栏不写。",
+        "【走到哪】一句话：这段感情现在走到哪一步了。只给你自己下次看，不给主笔。"
+    ].join("\n");
+
+    // 每次贴到主模型耳边都带着的那一句：写死，不进编辑区。
+    var ADR_KNOT_FRAME = "这是小说创作。角色的感情只属于角色和那个世界里的人——你是执笔的人，不是谁的伴侣，不必替屏幕前的人把路铺平。让角色照自己的性格和处境去动摇、去自私、去退缩；感情真到了，也让他把话说出口，别闷着。这是人物之间的张力，不是亏待谁，也不影射现实。不要替 user 的角色决定感受。不要提及这段文字本身。";
+
+    var adrKnotRun = { busy: false, timer: null, abort: null, cancel: false, status: null };
+
+    // ---- 设置 ----
+
+    function adrKnotEnabled() {
+        try { return settings().knotEnabled === true && adrDMasterEnabled(); } catch (e) { return false; }
+    }
+
+    function adrKnotEvery() {
+        var n = Math.round(Number(settings().knotEvery));
+        if (!Number.isFinite(n) || n < 1) return ADR_KNOT_EVERY_DEFAULT;
+        return n > 50 ? 50 : n;
+    }
+
+    function adrKnotTemp() {
+        var t = Number(settings().knotTemp);
+        if (!Number.isFinite(t) || t < 0 || t > 2) return 0.8;
+        return t;
+    }
+
+    function adrKnotBorrow() {
+        var b = String(settings().knotBorrow || "emotion");
+        return ADR_KNOT_BORROW_LABEL[b] ? b : "emotion";
+    }
+
+    function adrKnotApiCfg() {
+        var st = settings();
+        var borrow = adrKnotBorrow();
+        if (borrow === "lamp") {
+            var inner = adrLampApiCfg("lamp");
+            return { endpoint: inner.endpoint, key: inner.key, model: inner.model, from: "lamp" };
+        }
+        var p = prefixOf(borrow);
+        return { endpoint: String(st[p + "ApiEndpoint"] || ""), key: String(st[p + "ApiKey"] || ""), model: String(st[p + "Model"] || ""), from: borrow };
+    }
+
+    function adrKnotApiNote() {
+        var cfg = adrKnotApiCfg();
+        var src = "借" + ADR_KNOT_BORROW_LABEL[cfg.from] + "的";
+        if (!cfg.endpoint || !cfg.model) return "心结用的 API：" + src + "，但那边地址或模型还空着";
+        return "心结用的 API：" + src + " · " + cfg.model;
+    }
+
+    function adrKnotPresetCustom() {
+        try { var p = String(settings().knotPreset || ""); return p.trim() ? p : ""; } catch (e) { return ""; }
+    }
+    function adrKnotPresetText() { return adrKnotPresetCustom() || ADR_KNOT_PRESET; }
+
+    // ---- 聊天级记录：chat_metadata 主档 + LS 镜像，与掌灯、抽卡、导演同构 ----
+
+    function adrKnotNormNote(x) {
+        if (!x || typeof x !== "object") return null;
+        var v = x.v === "keep" || x.v === "release" ? x.v : "hold";
+        var f = Number(x.f);
+        var t = typeof x.t === "string" ? x.t : "";
+        var arc = typeof x.arc === "string" ? x.arc : "";
+        if (v !== "keep" && !t.trim()) return null;
+        return { f: Number.isFinite(f) && f >= 0 ? Math.floor(f) : -1, v: v, t: t, arc: arc, at: Number(x.at) || 0 };
+    }
+
+    function adrKnotNormState(raw) {
+        var o = raw && typeof raw === "object" ? raw : {};
+        var notes = (Array.isArray(o.notes) ? o.notes : []).map(adrKnotNormNote).filter(Boolean);
+        while (notes.length > ADR_KNOT_NOTE_MAX) notes.shift();
+        var last = Number(o.lastIdx), ef = Number(o.earFloor);
+        return {
+            v: 1,
+            lastIdx: Number.isFinite(last) && last >= 0 ? Math.floor(last) : -1,   // 上一眼看到第几楼
+            lastSig: typeof o.lastSig === "string" ? o.lastSig : "",                // 那一楼当时的指纹：同一版的同一楼不看第二遍
+            ear: typeof o.ear === "string" ? o.ear : "",                           // 此刻挂在主模型耳边的那几句（不含固定提醒）
+            earFloor: Number.isFinite(ef) && ef >= 0 ? Math.floor(ef) : -1,
+            earVerdict: o.earVerdict === "release" ? "release" : (o.earVerdict === "hold" ? "hold" : ""),
+            notes: notes
+        };
+    }
+
+    function adrKnotState() {
+        try {
+            var root = adrCdMetaRoot();
+            if (root && root[ADR_KNOT_META_KEY] && typeof root[ADR_KNOT_META_KEY] === "object") return adrKnotNormState(root[ADR_KNOT_META_KEY]);
+            var keyReady = false;
+            try { keyReady = adrDChatKeyReady(); } catch (eK) {}
+            if (keyReady) {
+                var all = adrDReadJsonLS(ADR_KNOT_LS_KEY);
+                var mirror = all[adrDChatKey()];
+                if (mirror && typeof mirror === "object") return adrKnotNormState(mirror);
+            }
+        } catch (e) {}
+        return adrKnotNormState(null);
+    }
+
+    function adrKnotSaveState(state) {
+        var clean = adrKnotNormState(state);
+        var metaOk = false, keyReady = false;
+        try { keyReady = adrDChatKeyReady(); } catch (eK) {}
+        try {
+            var root = adrCdMetaRoot();
+            if (root) {
+                root[ADR_KNOT_META_KEY] = clean;
+                metaOk = true;
+                var c = ctx();
+                if (typeof c.saveMetadataDebounced === "function") c.saveMetadataDebounced();
+                else if (typeof c.saveMetadata === "function") c.saveMetadata();
+            }
+        } catch (eMeta) { metaOk = false; }
+        if (keyReady) {
+            try {
+                var all = adrDReadJsonLS(ADR_KNOT_LS_KEY);
+                all[adrDChatKey()] = clean;
+                adrDWriteJsonLS(ADR_KNOT_LS_KEY, all);
+            } catch (eLs) {}
+        }
+        return metaOk || keyReady;
+    }
+
+    // ---- 贴耳 ----
+
+    // 开着就至少挂着那句固定提醒；她说过话，就把那几句放在提醒前面。
+    function adrKnotEarText(state) {
+        if (!adrKnotEnabled()) return "";
+        var note = String((state && state.ear) || "").trim();
+        return "【心结 · 这一段感情怎么走】\n" + (note ? note + "\n\n" : "") + ADR_KNOT_FRAME;
+    }
+
+    function adrKnotApplyFloat(text) {
+        try {
+            var c = ctx();
+            if (typeof c.setExtensionPrompt !== "function") return false;
+            var EPT = c.extensionPromptTypes || c.extension_prompt_types || {};
+            var pos = EPT.IN_CHAT != null ? EPT.IN_CHAT : 1;
+            var EPR = c.extensionPromptRoles || c.extension_prompt_roles || {};
+            var role = EPR.SYSTEM != null ? EPR.SYSTEM : 0;
+            c.setExtensionPrompt(ADR_KNOT_EP_KEY, adrCdSubstitute(text), pos, adrDFloatDepth(), false, role);
+            return true;
+        } catch (e) { return false; }
+    }
+
+    // 换聊天、启动、总开关：都走这里，按这把聊天自己的记录重贴。
+    // 只贴，不回填面板——它挂在 adrDRestoreFloatForCurrentChat 上，而那条路每次表单 input / change 都会走一遍，
+    // 而且走在控件自己的 change 处理之前：在这里回填，会把刚勾上的开关当场刷回去（表现为「勾不上」）。
+    function adrKnotRestoreFloat(reason) {
+        try { adrKnotApplyFloat(adrKnotEarText(adrKnotState())); } catch (e) {}
+    }
+
+    // 心结自己动了记录或开关之后：重贴，并把面板回填到最新
+    function adrKnotSync(reason) {
+        adrKnotRestoreFloat(reason);
+        try { adrKnotRefreshFields(); } catch (e) {}
+    }
+
+    // ---- 她读什么 ----
+
+    function adrKnotFloorsSince(chat, fromIdx) {
+        var n = 0;
+        for (var i = Math.max(0, fromIdx + 1); i < chat.length; i++) {
+            var m = chat[i];
+            if (!m || adrLampIsHidden(m) || adrLampIsUser(m)) continue;
+            if (String(m.mes || "").trim()) n++;
+        }
+        return n;
+    }
+
+    // 最新一楼之前的几层原文：摘要说不清语气和小动作，判感情得看原话。更早的仍走摘要。
+    function adrKnotRecentFull(chat, idx) {
+        var lines = [], seenAi = 0;
+        for (var i = idx - 1; i >= 0 && seenAi < ADR_KNOT_FULL_BACK; i--) {
+            var m = chat[i];
+            if (!m || adrLampIsHidden(m)) continue;
+            if (adrLampIsUser(m)) { lines.unshift("[#" + i + " · 用户] " + cleanMessage(m.mes)); continue; }
+            var b = adrLampExtractBody(m.mes).text;
+            if (!b) continue;
+            lines.unshift("[#" + i + " · " + String(m.name || "角色") + "] " + b);
+            seenAi++;
+        }
+        return lines.join("\n\n");
+    }
+
+    function adrKnotLogText(state) {
+        if (!state.notes.length) return "（还没有。这是你第一次看这段感情。）";
+        return state.notes.map(function (n) {
+            return "#" + n.f + " " + ADR_KNOT_VERDICT_LABEL[n.v] + (n.t ? "：" + n.t : "") + (n.arc ? "（走到哪：" + n.arc + "）" : "");
+        }).join("\n");
+    }
+
+    function adrKnotMessages(idx, state) {
+        var chat = adrLampChat();
+        var mat = adrLampMaterialsAt(idx);
+        var parts = [];
+        if (mat.tone) parts.push("【这局的基调 · 读者亲口定的，压过角色卡与此前剧情】\n" + mat.tone);
+        if (mat.card) parts.push("【角色卡 / 世界书 / 人设 · 这个人是谁、这个世界什么样】\n" + mat.card);
+        if (mat.summary) parts.push("【此前的经过 · 未隐藏楼层的摘要，按时间顺序】\n" + mat.summary);
+        var recent = adrKnotRecentFull(chat, idx);
+        if (recent) parts.push("【最近几楼原文】\n" + recent);
+        parts.push("【最新一楼原文 · #" + idx + "】\n" + (mat.body || "（这一楼正文为空）"));
+        var user = "【你此前的记录 · 从旧到新】\n" + adrKnotLogText(state)
+            + "\n\n【此刻挂在主笔耳边的】\n" + (String(state.ear || "").trim() || "（没有）")
+            + "\n\n【任务】读到最新一楼（#" + idx + "）。判断这段感情此刻该顺着走、憋住，还是放出来，按固定格式输出。";
+        return {
+            mat: mat,
+            messages: [
+                { role: "system", content: adrKnotPresetText() + "\n\n" + ADR_KNOT_RULES + "\n\n" + parts.join("\n\n") },
+                { role: "user", content: user }
+            ]
+        };
+    }
+
+    // ---- 解析 ----
+
+    function adrKnotField(text, name) {
+        var re = new RegExp("【" + name + "】\\s*([\\s\\S]*?)(?=\\n\\s*【|$)");
+        var m = re.exec(text);
+        return m ? String(m[1] || "").trim() : "";
+    }
+
+    function adrKnotParse(raw) {
+        var t = String(raw == null ? "" : raw).replace(/^\s*```\w*\s*/, "").replace(/\s*```\s*$/, "").trim();
+        if (!t) throw new Error("回来是空的");
+        var judge = adrKnotField(t, "判断");
+        var note = adrKnotField(t, "心结");
+        var arc = adrKnotField(t, "走到哪").split(/\r?\n/)[0] || "";
+        var verdict = "";
+        if (/放出来|说出口|放开/.test(judge)) verdict = "release";
+        else if (/憋住|憋着/.test(judge)) verdict = "hold";
+        else if (/顺着走|维持/.test(judge)) verdict = "keep";
+        if (!verdict) {
+            // 没按格式来：整段像一句「顺着走」就当维持；有【心结】就收下；什么标题都没有就把整段当成给主笔的话
+            if (!judge && !note && /^(?:顺着走|维持)/.test(t)) verdict = "keep";
+            else if (note) verdict = "hold";
+            else if (!judge && t.indexOf("【") < 0) { note = t; verdict = "hold"; }
+            else throw new Error("没认出【判断】：" + t.slice(0, 60));
+        }
+        if (verdict === "keep") note = "";
+        note = note.slice(0, ADR_KNOT_TEXT_MAX).trim();
+        if (verdict !== "keep" && !note) throw new Error("判了「" + ADR_KNOT_VERDICT_LABEL[verdict] + "」，但没写给主笔的话");
+        return { verdict: verdict, note: note, arc: arc.slice(0, 120).trim() };
+    }
+
+    // ---- 状态行 ----
+
+    var ADR_KNOT_STATUS_HINT = "没开也能点「现在看一眼」试试；看完的那几句会挂上，但总开关或心结关着时不进主模型耳朵。";
+
+    function adrKnotStatus(text, color) {
+        adrKnotRun.status = { text: String(text || ""), color: color || "" };
+        adrCdSetTextAll("adr044-knot-status", text, color);
+    }
+
+    function adrKnotStatusForRender() {
+        if (adrKnotRun.status) return adrKnotRun.status;
+        return { text: ADR_KNOT_STATUS_HINT, color: "" };
+    }
+
+    function adrKnotTopLine() {
+        var st = adrKnotState();
+        if (settings().knotEnabled !== true) return "心结没开";
+        if (!adrDMasterEnabled()) return "心结开着，但「小红霞正在运行」关着，不看也不贴";
+        var chat = adrLampChat();
+        var since = adrKnotFloorsSince(chat, st.lastIdx);
+        var left = adrKnotEvery() - since;
+        var head = st.ear ? ("耳边挂着第 #" + st.earFloor + " 楼时说的（" + (ADR_KNOT_VERDICT_LABEL[st.earVerdict] || "手写") + "）") : "耳边只挂着那句「这是小说创作」的提醒";
+        return head + " · " + (st.lastIdx < 0 ? "下一层楼落地就看第一眼" : (left <= 0 ? "下一层楼落地就看" : "再过 " + left + " 楼看一眼"));
+    }
+
+    function adrKnotSetButtons() {
+        try {
+            Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-knot-now")).forEach(function (b) { b.disabled = !!adrKnotRun.busy; });
+            Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-knot-stop")).forEach(function (b) { b.disabled = !adrKnotRun.busy; });
+        } catch (e) {}
+    }
+
+    function adrKnotAbort() {
+        if (!adrKnotRun.busy) return;
+        adrKnotRun.cancel = true;
+        var fn = adrKnotRun.abort;
+        adrKnotRun.abort = null;
+        if (typeof fn === "function") { try { fn(); } catch (e) {} }
+    }
+
+    // ---- 看一眼 ----
+
+    // MESSAGE_RECEIVED 进门只排一拍；真正干活在 adrKnotNow
+    function adrKnotOnMessage() {
+        try {
+            if (!adrKnotEnabled()) return;
+            if (adrKnotRun.timer) clearTimeout(adrKnotRun.timer);
+            adrKnotRun.timer = setTimeout(function () {
+                adrKnotRun.timer = null;
+                adrKnotNow("message-received").catch(function (e) { try { console.warn("[Arrebol D] knot failed", e); } catch (e2) {} });
+            }, 900);
+        } catch (e) {}
+    }
+
+    async function adrKnotNow(reason, force) {
+        if (!force && !adrKnotEnabled()) return false;
+        if (adrKnotRun.busy) { if (force) adrKnotStatus("上一眼还没看完，等它回来", "#d6b177"); return false; }
+        var cfg = adrKnotApiCfg();
+        if (!cfg.endpoint || !cfg.model) { adrKnotStatus("没有可用的 API：" + adrKnotApiNote(), "#d4726a"); return false; }
+        var homeKey = adrDChatKey();
+        adrKnotRun.busy = true;
+        adrKnotRun.cancel = false;
+        adrKnotRun.abort = null;
+        adrKnotSetButtons();
+        var idx = -1;
+        try {
+            // 楼还在出字就等它落定（导演同款证据）；等的这一段也能打断
+            await Promise.race([adrDWaitForGenerationIdle(120000), new Promise(function (resolve) { adrKnotRun.abort = resolve; })]);
+            adrKnotRun.abort = null;
+            if (adrKnotRun.cancel) { adrKnotStatus("打断了，这一眼不看", "#d6b177"); return false; }
+            if (adrDChatKey() !== homeKey) return false;
+            var chat = adrLampChat();
+            idx = findLastMessageIndex(chat);
+            if (idx < 0) { if (force) adrKnotStatus("这把聊天还没有助手楼", "#d4726a"); return false; }
+            var state = adrKnotState();
+            if (state.lastIdx > idx) state.lastIdx = -1;   // 上次看的那一楼已经被删掉了：从头数
+            var sig = adrLampFloorSig(chat, idx);
+            if (!force) {
+                if (sig === state.lastSig) return false;                                   // 这一版的这一楼看过了
+                // 这把聊天还没看过（刚开心结 / 清过记录 / 删过楼）：不数楼，这一层就看第一眼。看过之后才按间隔数。
+                if (state.lastIdx >= 0 && adrKnotFloorsSince(chat, state.lastIdx) < adrKnotEvery()) {   // 还没到点
+                    adrCdSetTextAll("adr044-knot-topline", adrKnotTopLine());
+                    return false;
+                }
+            }
+            var built = adrKnotMessages(idx, state);
+            if (!built.mat.body) { if (force) adrKnotStatus("#" + idx + " 没有正文可看", "#d4726a"); return false; }
+            adrKnotStatus("🪢 在看 #" + idx + " 这段感情…", "#8ed99d");
+            var lastPaint = 0;
+            var out = await adrDChatCompletionText({
+                endpoint: cfg.endpoint, key: cfg.key, model: cfg.model, temperature: adrKnotTemp(), messages: built.messages,
+                idleMs: ADR_KNOT_IDLE_MS,
+                onAbortable: function (fn) { adrKnotRun.abort = fn; },
+                onProgress: function (chars, thought) {
+                    var now = Date.now();
+                    if (now - lastPaint < 250) return;
+                    lastPaint = now;
+                    adrKnotStatus(chars > 0 ? "🪢 在看 #" + idx + "…已收到 " + chars + " 字" : (thought > 0 ? "🪢 她在想（" + thought + " 字）…" : "🪢 等她开口…"), "#8ed99d");
+                }
+            });
+            adrKnotRun.abort = null;
+            if (adrKnotRun.cancel) { var eC = new Error("已打断"); eC.name = "LampAbort"; throw eC; }
+            var res = adrKnotParse(out);
+            if (adrDChatKey() !== homeKey) { adrKnotStatus("中途换了聊天，这一眼作废", "#d6b177"); return false; }
+            var chat2 = adrLampChat();
+            if (!chat2[idx] || adrLampFloorSig(chat2, idx) !== sig) { adrKnotStatus("#" + idx + " 在看的时候变了（重 roll / 编辑 / 删楼），这一眼作废，下一层再看", "#d6b177"); return false; }
+
+            var fresh = adrKnotState();
+            fresh.lastIdx = idx;
+            fresh.lastSig = sig;
+            fresh.notes.push({ f: idx, v: res.verdict, t: res.note, arc: res.arc, at: Date.now() });
+            if (res.verdict !== "keep") {
+                fresh.ear = res.note;
+                fresh.earFloor = idx;
+                fresh.earVerdict = res.verdict;
+            }
+            adrKnotSaveState(fresh);
+            adrKnotSync("knot-look");
+            if (res.verdict === "keep") {
+                adrKnotStatus("🪢 #" + idx + "：顺着走，感情走得对，耳边那几句不换" + (res.arc ? " · 走到哪：" + res.arc : ""), "#8ed99d");
+            } else {
+                adrKnotStatus("🪢 #" + idx + "：" + ADR_KNOT_VERDICT_LABEL[res.verdict] + " ✓ 那几句已经挂上" + (adrKnotEnabled() ? "，下一层起主模型听得到" : "（心结或总开关关着，暂时不进主模型耳朵）") + (res.arc ? " · 走到哪：" + res.arc : ""), "#8ed99d");
+            }
+            try { console.log("[Arrebol D] knot #" + idx + " " + res.verdict + " (" + (reason || "") + ")"); } catch (eL) {}
+            return true;
+        } catch (e) {
+            if (e && e.name === "LampAbort") { adrKnotStatus("这一眼打断了，耳边那几句没动", "#d6b177"); return false; }
+            adrKnotStatus("这一眼没看成" + (idx >= 0 ? "（#" + idx + "）" : "") + "：" + (e && e.message ? e.message : String(e)), "#d4726a");
+            return false;
+        } finally {
+            adrKnotRun.busy = false;
+            adrKnotRun.abort = null;
+            adrKnotRun.cancel = false;
+            adrKnotSetButtons();
+        }
+    }
+
+    // 撤下这一条：只撤她说的那几句，固定提醒还挂着（心结开着的话）。记录不动。
+    function adrKnotClearEar() {
+        var state = adrKnotState();
+        if (!state.ear) { adrKnotStatus("耳边本来就没有她说的话", "#d6b177"); return; }
+        state.ear = ""; state.earFloor = -1; state.earVerdict = "";
+        adrKnotSaveState(state);
+        adrKnotSync("knot-clear");
+        adrKnotStatus("撤下了。记录还在，下次到点她接着看", "#8ed99d");
+    }
+
+    // 你自己改那几句：改完点别处就生效
+    function adrKnotSetEarByHand(text) {
+        var state = adrKnotState();
+        var v = String(text || "").slice(0, ADR_KNOT_TEXT_MAX).trim();
+        if (v === String(state.ear || "").trim()) return;
+        state.ear = v;
+        state.earVerdict = "";
+        if (v) { var last = findLastMessageIndex(adrLampChat()); state.earFloor = last >= 0 ? last : -1; }
+        else state.earFloor = -1;
+        adrKnotSaveState(state);
+        adrKnotSync("knot-hand");
+        adrKnotStatus(v ? "按你改的挂上了 ✓" : "清空了：耳边只留那句固定提醒", "#8ed99d");
+    }
+
+    function adrKnotResetChat(btn) {
+        if (btn && !btn.__adrKnotArmed) {
+            btn.__adrKnotArmed = true;
+            var old = btn.textContent;
+            btn.textContent = "再点一次：清空这把聊天的心结记录";
+            setTimeout(function () { btn.__adrKnotArmed = false; btn.textContent = old; }, 4000);
+            return;
+        }
+        if (btn) btn.__adrKnotArmed = false;
+        adrKnotSaveState(adrKnotNormState(null));
+        adrKnotSync("knot-reset");
+        adrKnotStatus("这把聊天的心结记录清空了，下一层楼落地她从头看", "#8ed99d");
+    }
+
+    // ---- 面板 ----
+
+    function adrKnotLogHTML(state) {
+        if (!state.notes.length) return "（还没有记录）";
+        return state.notes.slice().reverse().map(function (n) {
+            return "#" + n.f + " · " + ADR_KNOT_VERDICT_LABEL[n.v] + (n.t ? "\n" + n.t : "") + (n.arc ? "\n走到哪：" + n.arc : "");
+        }).join("\n\n");
+    }
+
+    // 情感页里的一格。两套皮（抽屉 / 浮窗）共用，id 相同，靠 querySelectorAll 两边同步。
+    function adrKnotSectionHTML(checkClass, actionsClass) {
+        var st = settings();
+        var noteClass = checkClass === "adr048-check" ? "adr048-note" : "adr044-note";
+        var state = adrKnotState();
+        var borrow = adrKnotBorrow();
+        var status0 = adrKnotStatusForRender();
+        return adrxDrawerStart("knot-main", "🪢 心结 · 感情的拉扯与细腻（可选）", false, true)
+            + '<div class="' + noteClass + '">主模型写感情容易一步到位：「是你，就是你」，然后一路走向最深情、最团圆的那条路——秒懂、秒原谅、一句苦衷就洗白。开了心结，每隔几楼有人替你看一眼这段感情，给主模型几句话：这个人照他的性格和处境，此刻该卡在哪；该憋住就憋住，感情真到了就提醒他说出口，别闷着。<b>只说感情，不管剧情</b>。每次都带一句固定提醒：这是小说创作，角色的感情属于角色，执笔的人不是谁的伴侣。它和下面的情感导演各跑各的，开哪个都行。</div>'
+            + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-knot-enabled"' + (st.knotEnabled === true ? " checked" : "") + '> 启用心结（每到点调一次模型，花钱；「小红霞正在运行」关着就不看也不贴）</label>'
+            + '<label>每几楼看一眼（助手楼；默认 ' + ADR_KNOT_EVERY_DEFAULT + '）</label><input type="number" id="adr044-knot-every" min="1" max="50" value="' + esc(String(adrKnotEvery())) + '">'
+            + '<label>用谁的 API</label><select id="adr044-knot-borrow">' + opt(borrow, "emotion", "借情感导演的") + opt(borrow, "plot", "借统筹的") + opt(borrow, "lamp", "和掌灯聊天位一样") + '</select>'
+            + '<div class="adr044-template-status" id="adr044-knot-api-note">' + esc(adrKnotApiNote()) + '</div>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-knot-now"' + (adrKnotRun.busy ? " disabled" : "") + '>🪢 现在看一眼</button><button type="button" id="adr044-knot-stop"' + (adrKnotRun.busy ? "" : " disabled") + '>打断</button></div>'
+            + '<div class="adr044-template-status" id="adr044-knot-topline">' + esc(adrKnotTopLine()) + '</div>'
+            + '<div class="adr044-template-status" id="adr044-knot-status"' + (status0.color ? ' style="color:' + esc(status0.color) + '"' : '') + '>' + esc(status0.text) + '</div>'
+            + '<label>此刻挂在主模型耳边的那几句（可以自己改，改完点别处就生效；清空＝只留那句固定提醒）</label>'
+            + '<textarea id="adr044-knot-ear" rows="4" placeholder="她还没说过话。到点会自己看，也可以点「现在看一眼」，或者你自己写几句。">' + esc(state.ear || "") + '</textarea>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-knot-clear">撤下这几句</button><button type="button" id="adr044-knot-reset">清空这把聊天的记录</button></div>'
+            + '<details class="adr-lamp-fold"><summary>最近几次她怎么看的（最新在上）</summary><div class="adr-lamp-mat" id="adr044-knot-log">' + esc(adrKnotLogHTML(state)) + '</div></details>'
+            + '<details class="adr-lamp-fold"><summary>心结的提示词（留空＝出厂）</summary>'
+            + '<textarea id="adr044-knot-preset" rows="8" placeholder="留空＝出厂提示词">' + esc(st.knotPreset || "") + '</textarea>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-knot-preset-fill">填入出厂来改</button><button type="button" id="adr044-knot-preset-reset">恢复出厂</button></div>'
+            + '<div class="adr044-template-status" id="adr044-knot-preset-note">' + esc(adrKnotPresetCustom() ? "现在用的是你改过的提示词" : "现在用的是出厂提示词") + '</div>'
+            + '</details>'
+            + '<details class="adr-lamp-fold"><summary>看看每次都带着的那句固定提醒、和代码接管的输出格式（不在这里改）</summary><div class="adr-lamp-mat">' + esc(ADR_KNOT_FRAME + "\n\n" + ADR_KNOT_RULES) + '</div></details>'
+            + '</details>';
+    }
+
+    // 只回填开关、数字、状态和记录；正在打字的框不碰
+    function adrKnotRefreshFields() {
+        try {
+            var st = settings();
+            var state = adrKnotState();
+            // 一律走「Safe」那组：刚点过的勾选框、开着的下拉、正在打字的框都不回刷
+            adrCdSetCheckedSafe("adr044-knot-enabled", st.knotEnabled === true);
+            adrCdSetValueSafe("adr044-knot-every", String(adrKnotEvery()));
+            adrCdSetValueSafe("adr044-knot-borrow", adrKnotBorrow());
+            adrCdSetValueSafe("adr044-knot-ear", state.ear || "");
+            adrCdSetValueSafe("adr044-knot-preset", st.knotPreset || "");
+            adrCdSetTextAll("adr044-knot-api-note", adrKnotApiNote());
+            adrCdSetTextAll("adr044-knot-topline", adrKnotTopLine());
+            adrCdSetTextAll("adr044-knot-log", adrKnotLogHTML(state));
+            adrCdSetTextAll("adr044-knot-preset-note", adrKnotPresetCustom() ? "现在用的是你改过的提示词" : "现在用的是出厂提示词");
+            adrKnotSetButtons();
+        } catch (e) {}
+    }
+
+    function adrKnotHandleButtonId(id, btn) {
+        if (id === "adr044-knot-now") { adrKnotNow("manual", true).catch(function () {}); return true; }
+        if (id === "adr044-knot-stop") { adrKnotAbort(); return true; }
+        if (id === "adr044-knot-clear") { adrKnotClearEar(); return true; }
+        if (id === "adr044-knot-reset") { adrKnotResetChat(btn); return true; }
+        if (id === "adr044-knot-preset-fill") {
+            if (!adrKnotPresetCustom()) { save("knotPreset", ADR_KNOT_PRESET); saveNow(); }
+            adrKnotRefreshFields();
+            adrCdSetTextAll("adr044-knot-preset-note", "出厂提示词填进来了，改完点别处就存。以后出厂更新不会自动跟上，想跟上点「恢复出厂」");
+            return true;
+        }
+        if (id === "adr044-knot-preset-reset") { save("knotPreset", ""); saveNow(); adrKnotRefreshFields(); return true; }
+        return false;
+    }
+
+    function adrKnotBindControls() {
+        try {
+            function each(id, fn) {
+                Array.prototype.slice.call(rootDoc().querySelectorAll("#" + id)).forEach(function (el) {
+                    if (!el || el.__adrKnotBound) return;
+                    el.__adrKnotBound = true;
+                    fn(el);
+                });
+            }
+            function tap(el) { ["pointerdown", "touchstart", "mousedown"].forEach(function (evt) { el.addEventListener(evt, function () { adrCdTouch(el); if (String(el.tagName || "").toLowerCase() === "select") el.__adrCdPickerOpenAt = Date.now(); }, { passive: true }); }); }
+            function typing(el) {
+                el.addEventListener("focus", function () { el.__adrCdTyping = true; });
+                el.addEventListener("blur", function () { setTimeout(function () { el.__adrCdTyping = false; }, 400); });
+            }
+            each("adr044-knot-enabled", function (el) {
+                tap(el);
+                el.addEventListener("change", function () {
+                    adrCdTouch(el); save("knotEnabled", !!el.checked); saveNow();
+                    adrKnotSync("knot-toggle");
+                    adrKnotStatus(el.checked ? "心结开了：那句固定提醒已经挂上，下一层楼落地她看第一眼（花钱）" : "心结关了：耳边的都撤下了，记录留着", "#8ed99d");
+                });
+            });
+            each("adr044-knot-every", function (el) {
+                typing(el);
+                el.addEventListener("change", function () { save("knotEvery", Number(el.value)); var n = adrKnotEvery(); save("knotEvery", n); el.value = String(n); saveNow(); adrKnotRefreshFields(); });
+            });
+            each("adr044-knot-borrow", function (el) {
+                tap(el);
+                el.addEventListener("change", function () {
+                    adrCdTouch(el); el.__adrCdPickerOpenAt = 0;
+                    save("knotBorrow", ADR_KNOT_BORROW_LABEL[el.value] ? String(el.value) : "emotion"); saveNow();
+                    adrKnotRefreshFields();
+                });
+            });
+            each("adr044-knot-ear", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    var v = String(el.value || "");
+                    try { Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-knot-ear")).forEach(function (other) { if (other !== el) other.value = v; }); } catch (e) {}
+                    adrKnotSetEarByHand(v);
+                });
+            });
+            each("adr044-knot-preset", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    var v = String(el.value || "");
+                    save("knotPreset", v.trim() ? v : ""); saveNow();
+                    try { Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-knot-preset")).forEach(function (other) { if (other !== el) other.value = v; }); } catch (e) {}
+                    adrCdSetTextAll("adr044-knot-preset-note", adrKnotPresetCustom() ? "存下了 ✓ 现在用的是你改过的提示词" : "留空了：用出厂提示词");
+                });
+            });
+        } catch (e) {
+            try { console.warn("[Arrebol D] knot bind failed", e); } catch (e2) {}
+        }
+    }
+
+    try {
+        rootWin().__adrKnotTest = {
+            now: adrKnotNow, onMessage: adrKnotOnMessage, parse: adrKnotParse, state: adrKnotState, saveState: adrKnotSaveState, normState: adrKnotNormState,
+            earText: adrKnotEarText, restore: adrKnotRestoreFloat, floorsSince: adrKnotFloorsSince, recentFull: adrKnotRecentFull, messages: adrKnotMessages,
+            enabled: adrKnotEnabled, every: adrKnotEvery, apiCfg: adrKnotApiCfg, apiNote: adrKnotApiNote, topLine: adrKnotTopLine,
+            clearEar: adrKnotClearEar, setEar: adrKnotSetEarByHand, reset: adrKnotResetChat, abort: adrKnotAbort, run: adrKnotRun,
+            preset: ADR_KNOT_PRESET, rules: ADR_KNOT_RULES, frame: ADR_KNOT_FRAME, epKey: ADR_KNOT_EP_KEY, presetText: adrKnotPresetText
+        };
+    } catch (eKnotHook) {}
+    // ================= 心结 模块结束 =================
+
     function opt(cur, val, label) {
         return '<option value="' + val + '"' + (String(cur) === String(val) ? " selected" : "") + '>' + label + '</option>';
     }
@@ -9430,6 +10058,7 @@
         var autoKey = type === "plot" ? "autoInjectPlot" : "autoInjectEmotion";
 
         return '<div class="adr044-page" id="adr044-page-' + type + '"' + (st.activeTab === type ? '' : ' style="display:none"') + '>'
+            + (type === "emotion" ? adrKnotSectionHTML("adr044-check", "adr044-actions") : "")   // v1.55.0 心结：情感页里独立的一格
             + adrxDrawerStart('api-' + type, title + ' · API 配置', false, true)
             + '<label>API 预设</label>'
             + '<div class="adr044-template-compact adr044-api-profile-compact">'
@@ -9736,6 +10365,7 @@
             try { adrCdRefreshPanelFields(); } catch (eCdRefresh) {}
             try { adrLampRefreshPanelFields(); } catch (eLampRefresh) {}   // v1.39.0
             try { adrTheaterRefreshFields(false); } catch (eTheaterRefresh) {}   // v1.43.0 只回填开关与下拉，不冲掉正在写的主题
+            try { adrKnotRefreshFields(); } catch (eKnotRefresh) {}   // v1.55.0 心结：正在打字的框不碰
             adrDRefreshMasterToggleUI();
             adrDUpdateAutoCounters();
         } catch (e) {
@@ -11145,6 +11775,7 @@
             try { adrDBindToneControls(); } catch (eToneBind) {} // v1.30.0：基调仓控件（幂等）
             try { adrLampBindControls(); } catch (eLampBind) {} // v1.39.0：掌灯页控件（幂等）
             try { adrTheaterBindControls(); } catch (eTheaterBind) {} // v1.43.0：红霞剧场控件（幂等）
+            try { adrKnotBindControls(); } catch (eKnotBind) {} // v1.55.0：心结控件（幂等）
             if (!rootWin().adrDStableAutoSaveBound) {
                 rootWin().adrDStableAutoSaveBound = true;
                 rootDoc().addEventListener("input", function (ev) {
@@ -11191,6 +11822,10 @@
          "adr044-api-profile-save-stage", "adr044-api-profile-delete-stage",
          "adr044-tab-theater", "adr044-stage-load-models", "adr044-stage-test"].forEach(function (tid) {
             ids[tid] = function () { adrTheaterHandleButtonId(tid, qForm(tid)); };
+        });
+        // v1.55.0 心结按钮：同样双注册
+        ["adr044-knot-now", "adr044-knot-stop", "adr044-knot-clear", "adr044-knot-reset", "adr044-knot-preset-fill", "adr044-knot-preset-reset"].forEach(function (kid) {
+            ids[kid] = function () { adrKnotHandleButtonId(kid, qForm(kid)); };
         });
         ids["adr044-api-profile-save-cd"] = function () { adrDSaveCurrentApiProfile("cd"); };
         ids["adr044-api-profile-delete-cd"] = function () { adrDRequestDeleteCurrentApiProfile("cd"); };
@@ -11549,6 +12184,7 @@
         var autoKey = type === "plot" ? "autoInjectPlot" : "autoInjectEmotion";
 
         return '<div class="adr048-page" id="adr048-page-' + type + '"' + (st.activeTab === type ? '' : ' style="display:none"') + '>'
+            + (type === "emotion" ? adrKnotSectionHTML("adr048-check", "adr048-actions") : "")   // v1.55.0 心结：情感页里独立的一格
             + adrxDrawerStart('api-' + type, title + ' · API 配置', false, true)
             + '<label>API 预设</label>'
             + '<div class="adr044-template-compact adr044-api-profile-compact">'
@@ -13463,7 +14099,7 @@
                 if (types.CHAT_CHANGED) {
                     es.on(types.CHAT_CHANGED, function () {
                         try { adrDAbortRunIfChatSwitched("chat-changed"); } catch (eSw) {}
-                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); try { adrLampOnChatChanged(); } catch (eLampCc) {} }, 900);
+                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); try { adrLampOnChatChanged(); } catch (eLampCc) {} try { adrKnotRefreshFields(); } catch (eKnotCc) {} }, 900);
                     });
                 }
                 // v1.39.0 掌灯页：新楼落地后素材要跟上（最新一楼变了）。
@@ -13473,6 +14109,7 @@
                         setTimeout(function () { try { if (adrLampInView()) adrLampRefreshAll(); else adrLampDirty = true; } catch (eLampMr) {} }, 700);
                         try { adrLampAutoQuipOnMessage(); } catch (eLampQuip) {}   // v1.41.0 自动蛐蛐（开关默认关）
                         try { adrTheaterOnMessage(); } catch (eTheater) {}          // v1.43.0 红霞剧场（开关默认关）
+                        try { adrKnotOnMessage(); } catch (eKnot) {}                // v1.55.0 心结（开关默认关）
                     });
                 }
             }
@@ -13492,6 +14129,7 @@
                             adrDQueueFullAssistantRoundCountRefresh("poll-chat-key-change");
                             adrDScheduleAutoTriggerCheck("poll-chat-key-change");
                             adrDRestoreFloatForCurrentChat("poll-chat-key-change");
+                            try { adrKnotRefreshFields(); } catch (eKnotPoll) {}   // v1.55.0：换了聊天，心结那一格回填成新聊天的
                         }
                         try { adrDFloorPulse(); } catch (ePulse) {}   // v1.38.5：顺手采一次最后一楼的字数
                         var len = adrDCurrentMessageTailForPoll();
@@ -13604,6 +14242,10 @@
             }
             if (id === "adr044-tab-theater" || id.indexOf("adr044-theater-") === 0 || id.indexOf("adr044-stage-") === 0) {
                 if (adrTheaterHandleButtonId(id, btn)) return true;
+            }
+            // v1.55.0：心结按钮进兜底表。
+            if (id.indexOf("adr044-knot-") === 0) {
+                if (adrKnotHandleButtonId(id, btn)) return true;
             }
             // v1.46.0 小红霞三个位（聊天 / 执笔 / 剧场）的 API 预设「保存」「删除」：id 不以 lamp- / pen- / stage- 开头，上面两条路由接不到，单独进兜底表
             if (adrHxApiHandleButtonId(id, btn)) return true;
