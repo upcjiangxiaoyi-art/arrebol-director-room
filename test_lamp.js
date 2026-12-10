@@ -652,10 +652,11 @@ const isPen = body => body.messages[0].content.indexOf("你刚和读者讨论完
         eR.setScript(() => "哈哈");
         await tick(500); Q("#adr044-lamp-input").value = "他完了"; click(WR, Q("#adr044-lamp-send")); await tick(300);
         const sysG = eR.calls[eR.calls.length - 1].body.messages[0].content;
-        ok(sysG.indexOf(TR.gossipPreset + "\n\n" + SC) === 0 && sysG.indexOf("【怎么动笔") < 0, "蛐蛐：人设后面紧跟这一段");
+        // v1.56.0：蛐蛐的人设后面先接「替读者写的回复怎么交」（和改稿模式里 [[动笔]] 那段同一个位置），再接她自己的坚持
+        ok(sysG.indexOf(TR.gossipPreset + "\n\n" + TR.replyProtocol + "\n\n" + SC) === 0 && sysG.indexOf("【怎么动笔") < 0, "蛐蛐：人设后面是回复的规矩，再紧跟这一段");
         eR.st().lampGossipPreset = "你什么都蛐蛐。";
         await tick(500); Q("#adr044-lamp-input").value = "再聊"; click(WR, Q("#adr044-lamp-send")); await tick(300);
-        ok(eR.calls[eR.calls.length - 1].body.messages[0].content.indexOf("你什么都蛐蛐。\n\n" + SC) === 0, "蛐蛐人设换成别的：照样跟着");
+        ok(eR.calls[eR.calls.length - 1].body.messages[0].content.indexOf("你什么都蛐蛐。\n\n" + TR.replyProtocol + "\n\n" + SC) === 0, "蛐蛐人设换成别的：回复的规矩和这一段照样跟着");
         eR.st().lampGossipPreset = "";
         eR.setScript(() => "这楼有意思。");
         const okQ = await TR.autoQuip("test", true); await tick(100);

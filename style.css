@@ -7459,6 +7459,22 @@ html #adr044-drawer .adr-lamp-row > button { flex: 0 0 auto; width: auto !import
     background: var(--adr-deck-card, rgba(128, 128, 128, .1));
     color: var(--adr-deck-ink, inherit);
 }
+/* v1.56.0 她替读者写的回复：气泡里画成一张小卡，和闲聊的字分开。完整的框在对话区下面。 */
+.adr-lamp-reply {
+    display: block;
+    margin: 6px 0;
+    padding: 7px 9px;
+    border-left: 3px solid var(--adr-deck-accent, rgba(214, 122, 106, .7));
+    border-radius: 6px;
+    background: var(--adr-deck-soft, rgba(128, 128, 128, .12));
+}
+.adr-lamp-reply-cap {
+    display: block;
+    margin-bottom: 3px;
+    font-size: 10.5px;
+    letter-spacing: .08em;
+    opacity: .7;
+}
 .adr-lamp-msg.u { align-self: flex-end; border-color: var(--adr-deck-accent, rgba(214, 122, 106, .6)); border-bottom-right-radius: 4px; }
 .adr-lamp-msg.a { align-self: flex-start; border-bottom-left-radius: 4px; }
 .adr-lamp-msg.n { align-self: center; max-width: 100%; font-size: 11.5px; opacity: .72; background: transparent; border-style: dashed; text-align: center; }

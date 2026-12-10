@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.55.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.56.0｜ripple & GPT & Claude
+ * v1.56.0 蛐蛐里她替你写的回复单独放进一个框：她把可以原样发出去的那段用 [[回复]]…[[/回复]] 包起来，面板把标记里的字另摆在对话区下面，能改两笔、一点就复制、也能直接放进酒馆输入框；一次给了几个回法可以换着看；气泡里画成小卡、标记不显示。对话记录存的仍是带标记的原话，上下文不断（提议 江「仿照改写那一块，有一个单独的框……现在是在一大段话里复制，特别麻烦」「我又怕上下文不连贯」；施工 Claude）
  * v1.55.0 心结：情感页最上面一格独立的可选板块。每隔几层助手楼看一眼，给主模型几句话，只说感情——该憋住憋住，感情真到了就提醒角色说出口，走得对就不换稿；每次都带一句「这是小说创作，执笔的人不是谁的伴侣」的固定提醒；自己的贴耳格和聊天级记录，她看得见自己前几次说过什么；默认借情感导演的 API（提议 江「增加一个可选，心结……仅仅是情感」「其实就是放大情感演绎」；施工 Claude）
  * v1.54.3 绯霞星屑整体调色：从正红偏到玫瑰红与酒红，云脚一点暖橘，白雾里掺银紫；浮标是酒红到玫瑰红再到淡紫粉（提议 江「跟着哥哥的审美调一下色调」；施工 Claude）
  * v1.54.2 绯霞星屑的浮标重排：左上角留空，四角星挪到右边，星屑从左下往右上撒，金色的点全换成白和淡紫（红底左上角的星加金色像一面旗）；顺手清掉 v1.54.1 里重复的一份样式（提议 江「小星星换个位置」；施工 Claude）
@@ -133,7 +134,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.55.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.56.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -6908,6 +6909,64 @@
     ].join("\n");
     var ADR_LAMP_GOSSIP_MAX = 300;    // 蛐蛐记录最多存这么多句（v1.42.0 200 → 300；发请求时全带，不另截）
 
+    // v1.56.0 蛐蛐里她替读者写的回复，单独放进一个框（提议：江「仿照改写那一块，有一个单独的框……可以直接复制，
+    // 现在是在一大段话里复制，特别麻烦」「我又怕上下文不连贯」）。
+    // 做法和改稿的 [[动笔]] 同一路：让她把「可以原样发出去的那段」用一对标记包起来，面板只是把标记里的字另摆一处。
+    // 对话记录一个字不动——存的、下次发给她的，仍是带标记的整段原话，所以上下文不会断；框只是同一段话的另一个看法。
+    var ADR_LAMP_REPLY_OPEN = "[[回复]]";
+    var ADR_LAMP_REPLY_CLOSE = "[[/回复]]";
+    var ADR_LAMP_REPLY_PROTOCOL = [
+        "【替读者写的回复怎么交 · 这一段由系统接管】",
+        "读者让你帮忙写回复（「帮我回」「替我写一段」「这句怎么回，你来写」这一类），或者你给回复建议时写出了读者可以直接发出去的话：把每一份可以原样发出去的回复，单独放进一对标记里——",
+        ADR_LAMP_REPLY_OPEN,
+        "这里只放回复本身",
+        ADR_LAMP_REPLY_CLOSE,
+        "标记里面只放读者要发出去的那段话：不加引号，不加「你可以这样回：」，不加解释。为什么这么回、会走到哪儿、你更看好哪个，写在标记外面，照常像朋友聊天那样说。给了两种回法，就用两对标记。",
+        "系统会把标记里的内容单独摆进一个框，读者一点就能复制。没有在替读者写回复的时候，不要用这对标记。"
+    ].join("\n");
+
+    // 把她的一段话切成「聊天的字」和「替读者写的回复」。
+    // 认全角方括号；开了没关的，就到下一个开标记或文末为止（流式到一半、或她忘了关，都不该把后面全吞成乱码）。
+    // 返回 [{ k: "t" | "r", s }]，空段不要。
+    function adrLampSplitReply(text) {
+        var src = String(text == null ? "" : text);
+        var out = [];
+        var re = /[\[［]{2}\s*([\/／]?)\s*回复\s*[\]］]{2}/g;
+        var m, pos = 0, open = -1;
+        function push(kind, str) { var v = String(str || "").trim(); if (v) out.push({ k: kind, s: v }); }
+        while ((m = re.exec(src)) !== null) {
+            if (!m[1]) {
+                if (open >= 0) push("r", src.slice(open, m.index));   // 上一份没关就又开了一份：在这里替它关上
+                else push("t", src.slice(pos, m.index));
+                open = re.lastIndex;
+            } else {
+                if (open >= 0) { push("r", src.slice(open, m.index)); open = -1; }
+                else push("t", src.slice(pos, m.index));              // 多出来的关标记：标记本身丢掉
+            }
+            pos = re.lastIndex;
+        }
+        if (open >= 0) push("r", src.slice(open)); else push("t", src.slice(pos));
+        return out;
+    }
+
+    function adrLampReplyBlocks(text) {
+        return adrLampSplitReply(text).filter(function (x) { return x.k === "r"; }).map(function (x) { return x.s; });
+    }
+
+    // 蛐蛐记录里最新的一条「里面有替读者写的回复」的话。sig 用来认「是不是换了一条」。
+    function adrLampLatestReplies(msgs) {
+        var list = Array.isArray(msgs) ? msgs : [];
+        for (var i = list.length - 1; i >= 0; i--) {
+            var m = list[i];
+            if (!m || m.r !== "a") continue;
+            var blocks = adrLampReplyBlocks(m.t);
+            if (blocks.length) return { list: blocks, sig: String(m.at || 0) + ":" + String(m.t || "").length + ":" + i };
+        }
+        return { list: [], sig: "" };
+    }
+
+    var adrLampReplyPick = { sig: "", i: 0, shown: "" };   // 框里此刻摆的是哪一条话里的第几个回法；只活在内存里
+
     var adrLampRun = { busy: false, abort: null, mode: "", idx: -1 };
     var adrLampLiveText = "";
     var adrLampLivePaintAt = 0;
@@ -7234,7 +7293,7 @@
         var id = adrLampIdentityText();
         var head = (id ? id + "\n\n" : "") + adrLampNamedPreset(gossip ? adrLampGossipPresetText() : adrLampPresetText());
         return gossip
-            ? head + "\n\n" + adrHxStance("chat") + "\n\n" + adrLampMaterialsText(mat)
+            ? head + "\n\n" + ADR_LAMP_REPLY_PROTOCOL + "\n\n" + adrHxStance("chat") + "\n\n" + adrLampMaterialsText(mat)
             : head + "\n\n" + ADR_LAMP_EDIT_PROTOCOL + "\n\n" + adrHxStance("chat") + "\n\n" + adrLampMaterialsText(mat);
     }
     // 名字改了：面板上带名字的地方跟着换（两枚分节标题、对话里的署名）
@@ -7893,10 +7952,96 @@
     }
 
     // ---- 画面 ----
+    // 她的话里替读者写的回复，在气泡里画成一张小卡（标记本身不显示）；别的字照旧
+    function adrLampBodyHTML(text, mine) {
+        if (!mine) return esc(text);
+        var segs = adrLampSplitReply(text);
+        if (!segs.some(function (x) { return x.k === "r"; })) return esc(text);
+        return segs.map(function (x) {
+            return x.k === "r" ? '<span class="adr-lamp-reply"><span class="adr-lamp-reply-cap">✉️ 可以直接发的回复</span>' + esc(x.s) + '</span>' : esc(x.s);
+        }).join("");   // 小卡自己是块级的、带上下边距：段与段之间不再垫换行，不然气泡里会多出空行
+    }
+
     function adrLampBubble(m) {
         var who = m.r === "u" ? "你" : (m.auto ? adrLampName() + " · 自动" : adrLampName());
         if (m.r === "n") return '<div class="adr-lamp-msg n">' + esc(m.t) + '</div>';
-        return '<div class="adr-lamp-msg ' + m.r + '"><span class="adr-lamp-who">' + esc(who) + '</span>' + esc(m.t) + '</div>';
+        return '<div class="adr-lamp-msg ' + m.r + '"><span class="adr-lamp-who">' + esc(who) + '</span>' + adrLampBodyHTML(m.t, m.r === "a") + '</div>';
+    }
+
+    // 「她替你写的回复」那个框：只在蛐蛐模式、而且最新有回复的那条话存在时露面。
+    // 框里的字是从对话记录里现取的，不另存；你在框里改的两笔只为了复制，不写回记录。
+    function adrLampRenderReplyBox(gossip, msgs) {
+        var d = rootDoc();
+        var latest = gossip ? adrLampLatestReplies(msgs) : { list: [], sig: "" };
+        var n = latest.list.length;
+        if (latest.sig !== adrLampReplyPick.sig) { adrLampReplyPick.sig = latest.sig; adrLampReplyPick.i = 0; }
+        if (adrLampReplyPick.i >= n) adrLampReplyPick.i = 0;
+        Array.prototype.slice.call(d.querySelectorAll("#adr044-lamp-reply-wrap")).forEach(function (el) { el.classList.toggle("adr-lamp-hide", !n); });
+        if (!n) { adrLampReplyPick.shown = ""; return; }
+        var key = latest.sig + "#" + adrLampReplyPick.i;
+        if (key !== adrLampReplyPick.shown) {
+            // 只在换了一条 / 换了一个回法时才往框里填：平时重画不冲掉你正在改的那两笔
+            adrLampReplyPick.shown = key;
+            adrDSetAllById("adr044-lamp-reply", latest.list[adrLampReplyPick.i]);
+        }
+        adrCdSetTextAll("adr044-lamp-reply-label", "✉️ " + adrLampName() + "替你写的回复" + (n > 1 ? "（第 " + (adrLampReplyPick.i + 1) + " / " + n + " 个回法）" : "") + " · 能改两笔再复制");
+        Array.prototype.slice.call(d.querySelectorAll("#adr044-lamp-reply-next")).forEach(function (b) { b.classList.toggle("adr-lamp-hide", n < 2); });
+    }
+
+    function adrLampReplyText() {
+        var el = qForm("adr044-lamp-reply");
+        return el ? String(el.value || "") : "";
+    }
+
+    function adrLampReplyNext() {
+        var latest = adrLampLatestReplies(adrLampState().gossip.msgs);
+        if (latest.list.length < 2) return;
+        adrLampReplyPick.sig = latest.sig;
+        adrLampReplyPick.i = (adrLampReplyPick.i + 1) % latest.list.length;
+        adrLampRenderThread();
+    }
+
+    function adrLampReplyCopy() {
+        var text = adrLampReplyText();
+        if (!text.trim()) { adrLampStatus("框里是空的，没东西可复制", "#d6b177"); return true; }
+        function done(ok) { adrLampStatus(ok ? "回复已复制 ✓ 去酒馆的输入框里粘贴" : "没复制上，长按框里的字手动复制", ok ? "#8ed99d" : "#d4726a"); }
+        function fallback() {
+            try {
+                var el = qForm("adr044-lamp-reply");
+                if (!el) return done(false);
+                el.focus(); el.select();
+                done(!!rootDoc().execCommand && rootDoc().execCommand("copy"));
+            } catch (e2) { done(false); }
+        }
+        try {
+            var nav = rootWin().navigator;
+            if (nav && nav.clipboard && typeof nav.clipboard.writeText === "function") { nav.clipboard.writeText(text).then(function () { done(true); }, function () { fallback(); }); return true; }
+        } catch (e) {}
+        fallback();
+        return true;
+    }
+
+    // 直接放进酒馆的输入框：手机上「复制 → 关浮窗 → 长按粘贴」省成一步。
+    // 输入框里已经有字时不悄悄盖掉：第一下只提醒，4 秒内再点一次才换。只放进去，不替你发送。
+    function adrLampReplyToInput(btn) {
+        var text = adrLampReplyText();
+        if (!text.trim()) { adrLampStatus("框里是空的", "#d6b177"); return true; }
+        var box = null;
+        try { box = rootDoc().querySelector("#send_textarea"); } catch (e) {}
+        if (!box) { adrLampStatus("没找到酒馆的输入框，先用「复制」吧", "#d4726a"); return true; }
+        if (String(box.value || "").trim() && String(box.value) !== text && !(btn && btn.__adrLampArmed)) {
+            if (btn) {
+                btn.__adrLampArmed = true;
+                setTimeout(function () { btn.__adrLampArmed = false; }, 4000);
+            }
+            adrLampStatus("输入框里已经有字了。再点一次就换成这段（原来的会被盖掉）", "#d6b177");
+            return true;
+        }
+        if (btn) btn.__adrLampArmed = false;
+        box.value = text;
+        try { box.dispatchEvent(new (rootWin().Event)("input", { bubbles: true })); } catch (eEv) {}
+        adrLampStatus("已经放进酒馆的输入框 ✓ 没替你发，看一眼再点发送", "#8ed99d");
+        return true;
     }
 
     function adrLampRenderThread() {
@@ -7925,12 +8070,13 @@
                 if (gossip && idx >= 0 && lastF >= 0 && idx > lastF && !adrLampRun.busy) html += '<div class="adr-lamp-divider adr-lamp-divider-new">📍 剧情走到 #' + idx + ' 了，下一句她就能看到</div>';
             }
             if (adrLampRun.busy && adrLampRun.mode === "chat") {
-                html += '<div class="adr-lamp-msg a adr-lamp-live"><span class="adr-lamp-who">' + esc(adrLampName()) + '</span>' + esc(adrLampLiveText || "") + '</div>';
+                html += '<div class="adr-lamp-msg a adr-lamp-live"><span class="adr-lamp-who">' + esc(adrLampName()) + '</span>' + adrLampBodyHTML(adrLampLiveText || "", true) + '</div>';
             }
             Array.prototype.slice.call(d.querySelectorAll("#adr044-lamp-thread")).forEach(function (el) {
                 el.innerHTML = html;
                 try { el.scrollTop = el.scrollHeight; } catch (eS) {}
             });
+            try { adrLampRenderReplyBox(gossip, msgs); } catch (eReply) {}   // v1.56.0 她替你写的回复，单独一个框
             var draft = th && th.draft ? th.draft : null;
             Array.prototype.slice.call(d.querySelectorAll("#adr044-lamp-draft-wrap")).forEach(function (el) {
                 el.classList.toggle("adr-lamp-hide", !draft);
@@ -8136,6 +8282,13 @@
             + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-lamp-auto-quip"' + (st.lampAutoQuip === true ? " checked" : "") + '> 🍉 新楼落地自动蛐蛐一句，弹个小窗（走聊天位 API，每楼一次，花钱；写进蛐蛐记录，你能接着回）</label>'
             + '<div class="adr-lamp-jumprow adr-lamp-jumprow-start"><button type="button" id="adr044-lamp-quip-now" class="adr-lamp-jump" title="不等新楼，现在就对最新一楼蛐蛐一句">🍉 现在蛐蛐一句</button></div>'
             + '<div class="adr044-template-status" id="adr044-lamp-chat-status">聊到你觉得可以了，直接跟她说「改吧」，或者点「改好给我」：她按讨论把这一楼改好，先预览再替换。</div>'
+            + '<div id="adr044-lamp-reply-wrap" class="adr-lamp-hide">'
+            + '<label id="adr044-lamp-reply-label">✉️ 她替你写的回复 · 能改两笔再复制</label>'
+            + '<textarea id="adr044-lamp-reply" rows="6"></textarea>'
+            + '<div class="' + actionsClass + '"><button id="adr044-lamp-reply-copy" type="button">复制这段</button><button id="adr044-lamp-reply-input" type="button">放进酒馆输入框</button></div>'
+            + '<div class="' + actionsClass + '"><button id="adr044-lamp-reply-next" type="button" class="adr-lamp-hide">换一个回法</button></div>'
+            + '<div class="' + noteClass + '">蛐蛐时让她「帮我写回复」，她写的那段会单独摆在这里，不用再从一大段话里挑着复制。这里摆的是最新的一份；她一次给了几个回法就点「换一个回法」。框里改的两笔只用于复制，对话记录还是她的原话，所以上下文不会断。「放进酒馆输入框」只放进去，不替你发。</div>'
+            + '</div>'
             + '<div id="adr044-lamp-draft-wrap" class="adr-lamp-hide">'
             + '<label>📝 改稿 · 正文（能改两笔再替换）</label>'
             + '<textarea id="adr044-lamp-draft" rows="10"></textarea>'
@@ -8232,6 +8385,9 @@
         if (id === "adr044-lamp-clear") { adrLampClear(btn); return true; }
         if (id === "adr044-lamp-apply") { adrLampApply(btn); return true; }
         if (id === "adr044-lamp-draft-discard") { adrLampDiscardDraft(); return true; }
+        if (id === "adr044-lamp-reply-copy") { return adrLampReplyCopy(); }
+        if (id === "adr044-lamp-reply-input") { return adrLampReplyToInput(btn); }
+        if (id === "adr044-lamp-reply-next") { adrLampReplyNext(); return true; }
         if (id === "adr044-lamp-refresh") { adrLampRefreshAll(); adrLampStatus("重新读过了", "#8ed99d"); return true; }
         if (id === "adr044-lamp-floor-latest") { adrLampSetFloor(""); return true; }
         if (id === "adr044-lamp-load-models") { loadModels("lamp"); return true; }
@@ -8382,6 +8538,14 @@
                 });
             });
             each("adr044-lamp-draft", function (el) { guard(el); el.addEventListener("change", adrLampSaveDraftEdits); });
+            // v1.56.0 回复框：改的两笔同步到另一套面板的同一个框（复制、放进输入框读的都是它）
+            each("adr044-lamp-reply", function (el) {
+                guard(el);
+                el.addEventListener("input", function () {
+                    var v = String(el.value || "");
+                    try { Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-lamp-reply")).forEach(function (other) { if (other !== el) other.value = v; }); } catch (e) {}
+                });
+            });
             each("adr044-lamp-draft-summary", function (el) { guard(el); el.addEventListener("change", adrLampSaveDraftEdits); });
             each("adr044-lamp-draft-status", function (el) { guard(el); el.addEventListener("change", adrLampSaveDraftEdits); });
         } catch (e) {
@@ -9416,6 +9580,8 @@
             statusBlocks: adrLampExtractStatusBlocks, statusText: adrLampStatusBlocksText, statusTags: adrLampStatusTagNames,
             apiCfg: adrLampApiCfg, state: adrLampState, send: adrLampSend, rewrite: adrLampRewrite, applyNow: adrLampApplyDraftNow,
             pushSwipe: adrLampPushSwipe, preset: ADR_LAMP_PRESET, penPreset: ADR_LAMP_PEN_PRESET,
+            splitReply: adrLampSplitReply, replyBlocks: adrLampReplyBlocks, latestReplies: adrLampLatestReplies, replyProtocol: ADR_LAMP_REPLY_PROTOCOL,
+            replyOpen: ADR_LAMP_REPLY_OPEN, replyClose: ADR_LAMP_REPLY_CLOSE, replyPick: adrLampReplyPick, bodyHTML: adrLampBodyHTML,
             editProtocol: ADR_LAMP_EDIT_PROTOCOL, penMark: ADR_LAMP_PEN_MARK, hasPenMark: adrLampHasPenMark, stripPenMark: adrLampStripPenMark,
             hxReader: ADR_HX_READER, hxBoundary: ADR_HX_BOUNDARY, hxSuggest: ADR_HX_SUGGEST,
             stance: adrHxStance,
@@ -11810,6 +11976,7 @@
         ids["adr044-tab-cd"] = function () { switchTab("cd"); };
         // v1.39.0 掌灯页按钮：直接绑定 + 兜底表双注册（同抽卡）。
         ["adr044-tab-lamp", "adr044-lamp-send", "adr044-lamp-stop", "adr044-lamp-rewrite", "adr044-lamp-clear", "adr044-lamp-apply", "adr044-lamp-draft-discard",
+         "adr044-lamp-reply-copy", "adr044-lamp-reply-input", "adr044-lamp-reply-next",
          "adr044-lamp-refresh", "adr044-lamp-floor-latest", "adr044-lamp-load-models", "adr044-pen-load-models", "adr044-lamp-test", "adr044-pen-test", "adr044-lamp-preset-reset",
          "adr044-lamp-gossip-preset-reset", "adr044-lamp-character-reset", "adr044-lamp-mode-edit", "adr044-lamp-mode-gossip", "adr044-lamp-jump-bottom", "adr044-lamp-jump-top", "adr044-lamp-quip-now",
          "adr044-api-profile-save-lamp", "adr044-api-profile-delete-lamp", "adr044-api-profile-save-pen", "adr044-api-profile-delete-pen"].forEach(function (lid) {
