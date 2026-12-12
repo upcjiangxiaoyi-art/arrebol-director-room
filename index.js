@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.56.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.56.1｜ripple & GPT & Claude
+ * v1.56.1 蛐蛐减负：每记一笔不再立刻催酒馆把整份聊天重存一遍，一来一回合并成一次（她还在出字就等，切后台立刻存，这一笔先落本机镜像，文件比镜像旧时用镜像）；本机镜像只留最近 8 把聊天，不再越攒越沉；对话区只画最近 40 句，更早的收成一行、点了才全画，发给她的历史一句不少。
  * v1.56.0 蛐蛐里她替你写的回复单独放进一个框：她把可以原样发出去的那段用 [[回复]]…[[/回复]] 包起来，面板把标记里的字另摆在对话区下面，能改两笔、一点就复制、也能直接放进酒馆输入框；一次给了几个回法可以换着看；气泡里画成小卡、标记不显示。对话记录存的仍是带标记的原话，上下文不断（提议 江「仿照改写那一块，有一个单独的框……现在是在一大段话里复制，特别麻烦」「我又怕上下文不连贯」；施工 Claude）
  * v1.55.0 心结：情感页最上面一格独立的可选板块。每隔几层助手楼看一眼，给主模型几句话，只说感情——该憋住憋住，感情真到了就提醒角色说出口，走得对就不换稿；每次都带一句「这是小说创作，执笔的人不是谁的伴侣」的固定提醒；自己的贴耳格和聊天级记录，她看得见自己前几次说过什么；默认借情感导演的 API（提议 江「增加一个可选，心结……仅仅是情感」「其实就是放大情感演绎」；施工 Claude）
  * v1.54.3 绯霞星屑整体调色：从正红偏到玫瑰红与酒红，云脚一点暖橘，白雾里掺银紫；浮标是酒红到玫瑰红再到淡紫粉（提议 江「跟着哥哥的审美调一下色调」；施工 Claude）
@@ -134,7 +135,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.56.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.56.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -7169,18 +7170,95 @@
         var g = o.gossip && typeof o.gossip === "object" ? o.gossip : {};
         var gm = (Array.isArray(g.msgs) ? g.msgs : []).map(adrLampNormMsg).filter(Boolean);
         while (gm.length > ADR_LAMP_GOSSIP_MAX) gm.shift();
-        return { v: 1, floor: Number.isFinite(floor) && floor >= 0 ? Math.floor(floor) : -1, threads: threads, gossip: { msgs: gm, at: Number(g.at) || 0 } };
+        return { v: 1, rev: Number(o.rev) || 0, floor: Number.isFinite(floor) && floor >= 0 ? Math.floor(floor) : -1, threads: threads, gossip: { msgs: gm, at: Number(g.at) || 0 } };
     }
+
+    // v1.56.1 存盘合并。以前每记一笔就催酒馆存一次，而酒馆的「存」是把整份聊天重新打包上传：蛐蛐一来一回是两次
+    // （你那句一次、她那句一次），聊天长了、楼里又带着排版好的剧场，手机上每次都是一个内存尖峰。
+    // 现在这一笔先落在内存和本机镜像里（立刻、不丢），整份聊天的存盘往后排 2.5 秒：她还在出字、或者正文那一楼还在出字，
+    // 就再等一轮；最多等四十轮，不死等。所以一来一回只存一次。切到后台时不等，立刻存。
+    var ADR_LAMP_FILE_SAVE_DELAY_MS = 2500;
+    var adrLampFileSaveTimer = null;
+    var adrLampMirrorCheckedKey = "";   // 本机镜像比聊天文件新不新，一把聊天只比一次
+    function adrLampFileSaveNow(direct) {
+        if (adrLampFileSaveTimer) { clearTimeout(adrLampFileSaveTimer); adrLampFileSaveTimer = null; }
+        try {
+            var c = ctx();
+            if (!c) return false;
+            if (direct && typeof c.saveMetadata === "function") { c.saveMetadata(); return true; }
+            if (typeof c.saveMetadataDebounced === "function") { c.saveMetadataDebounced(); return true; }
+            if (typeof c.saveMetadata === "function") { c.saveMetadata(); return true; }
+        } catch (e) {}
+        return false;
+    }
+    function adrLampFileSaveSoon(tries) {
+        if (adrLampFileSaveTimer) clearTimeout(adrLampFileSaveTimer);
+        adrLampFileSaveTimer = setTimeout(function () {
+            adrLampFileSaveTimer = null;
+            var n = Number(tries) || 0;
+            var wait = false;
+            try { wait = !!adrLampRun.busy || adrDGenerationLooksLive(); } catch (eW) { wait = false; }
+            if (wait && n < 40) { adrLampFileSaveSoon(n + 1); return; }
+            adrLampFileSaveNow(false);
+        }, ADR_LAMP_FILE_SAVE_DELAY_MS);
+    }
+    function adrLampFileSavePending() { return !!adrLampFileSaveTimer; }
+    // 一份记录有多新：存盘记号、蛐蛐最后一句、各楼对话最后一句，取最晚的。老版本写的记录没有记号，靠后两样也比得出来。
+    function adrLampStamp(x) {
+        var n = Number(x && x.rev) || 0;
+        try {
+            if (x && x.gossip) n = Math.max(n, Number(x.gossip.at) || 0);
+            var t = x && x.threads && typeof x.threads === "object" ? x.threads : {};
+            Object.keys(t).forEach(function (k) { n = Math.max(n, Number(t[k] && t[k].at) || 0); });
+        } catch (e) {}
+        return n;
+    }
+    // 本机镜像只留最近聊过的 8 把聊天。以前从不清：聊过的每一把都攒在里面（一把最多几百句），
+    // 而每记一笔都要把整份镜像重新打包写一遍，越攒越沉。主档在各自的聊天文件里，镜像只是近期的灾备，清掉旧的不丢东西。
+    var ADR_LAMP_MIRROR_CHATS = 8;
+    function adrLampPruneMirror(all, keepKey) {
+        try {
+            var keys = Object.keys(all || {});
+            if (keys.length <= ADR_LAMP_MIRROR_CHATS) return 0;
+            keys.sort(function (a, b) {
+                if (a === keepKey) return -1;
+                if (b === keepKey) return 1;
+                return adrLampStamp(all[b]) - adrLampStamp(all[a]);
+            });
+            var drop = keys.slice(ADR_LAMP_MIRROR_CHATS);
+            drop.forEach(function (k) { delete all[k]; });
+            return drop.length;
+        } catch (e) { return 0; }
+    }
+    // 切到后台 / 锁屏：手机可能随时把页面收走，排着的那次不等了，直接存
+    try {
+        document.addEventListener("visibilitychange", function () {
+            try { if (document.visibilityState === "hidden" && adrLampFileSaveTimer) adrLampFileSaveNow(true); } catch (e) {}
+        });
+    } catch (eVis) {}
 
     function adrLampState() {
         try {
             var root = adrCdMetaRoot();
-            if (root && root[ADR_LAMP_META_KEY] && typeof root[ADR_LAMP_META_KEY] === "object") return adrLampNormState(root[ADR_LAMP_META_KEY]);
+            var meta = root && root[ADR_LAMP_META_KEY] && typeof root[ADR_LAMP_META_KEY] === "object" ? root[ADR_LAMP_META_KEY] : null;
             var keyReady = false;
             try { keyReady = adrDChatKeyReady(); } catch (eK) {}
-            if (keyReady) {
+            var key = keyReady ? adrDChatKey() : "";
+            if (meta && (!key || adrLampMirrorCheckedKey === key)) return adrLampNormState(meta);
+            if (key) {
                 var all = adrDReadJsonLS(ADR_LAMP_LS_KEY);
-                var mirror = all[adrDChatKey()];
+                var mirror = all[key];
+                if (meta) {
+                    // v1.56.1 整份聊天的存盘现在是往后排的；万一还没排到页面就没了（闪退、切走），本机镜像里那一笔更新。
+                    // 一把聊天进来只比这一次：镜像比文件新就用镜像，并补存回文件。
+                    adrLampMirrorCheckedKey = key;
+                    if (mirror && typeof mirror === "object" && adrLampStamp(mirror) > adrLampStamp(meta)) {
+                        var fresh = adrLampNormState(mirror);
+                        try { root[ADR_LAMP_META_KEY] = fresh; adrLampFileSaveSoon(); } catch (eW) {}
+                        return fresh;
+                    }
+                    return adrLampNormState(meta);
+                }
                 if (mirror && typeof mirror === "object") return adrLampNormState(mirror);
             }
         } catch (e) {}
@@ -7189,6 +7267,7 @@
 
     function adrLampSaveState(state) {
         var clean = adrLampNormState(state);
+        clean.rev = Math.max(Date.now(), (Number(clean.rev) || 0) + 1);   // v1.56.1 这一笔的新旧，镜像和文件靠它比
         var metaOk = false;
         var keyReady = false;
         try { keyReady = adrDChatKeyReady(); } catch (eK) {}
@@ -7197,15 +7276,14 @@
             if (root) {
                 root[ADR_LAMP_META_KEY] = clean;
                 metaOk = true;
-                var c = ctx();
-                if (typeof c.saveMetadataDebounced === "function") c.saveMetadataDebounced();
-                else if (typeof c.saveMetadata === "function") c.saveMetadata();
+                adrLampFileSaveSoon();   // v1.56.1 不再每笔都催酒馆存整份聊天，合并到一来一回存一次
             }
         } catch (eMeta) { metaOk = false; }
         if (keyReady) {
             try {
                 var all = adrDReadJsonLS(ADR_LAMP_LS_KEY);
                 all[adrDChatKey()] = clean;
+                adrLampPruneMirror(all, adrDChatKey());   // v1.56.1 镜像只留最近 8 把聊天
                 adrDWriteJsonLS(ADR_LAMP_LS_KEY, all);
             } catch (eLs) {}
         }
@@ -7328,6 +7406,7 @@
     }
     function adrLampSetMode(mode) {
         var m = mode === "gossip" ? "gossip" : "edit";
+        adrLampThreadAll = false;
         save("lampMode", m);
         saveNow();
         adrLampRefreshAll();
@@ -8044,6 +8123,10 @@
         return true;
     }
 
+    // v1.56.1 对话区只画最近 40 句。蛐蛐记录最多留 300 句，以前每来一句就把 300 句整个重画两遍（抽屉一份、浮窗一份），
+    // 手机上每句话多排版近百毫秒。更早的收成顶上一行「前面还有 N 句」，点了才全画；发给她的历史一句不少。
+    var ADR_LAMP_THREAD_SHOW = 40;
+    var adrLampThreadAll = false;
     function adrLampRenderThread() {
         try {
             var d = rootDoc();
@@ -8060,7 +8143,10 @@
             } else {
                 // 蛐蛐模式按楼号打分隔线，一眼看出这段话是追到哪一楼时聊的
                 var lastF = -1;
-                msgs.forEach(function (m) {
+                var skip = (!adrLampThreadAll && msgs.length > ADR_LAMP_THREAD_SHOW) ? msgs.length - ADR_LAMP_THREAD_SHOW : 0;
+                if (skip) html += '<button type="button" id="adr044-lamp-thread-more" class="adr-lamp-more">↑ 前面还有 ' + skip + ' 句，点开全看</button>';
+                else if (adrLampThreadAll && msgs.length > ADR_LAMP_THREAD_SHOW) html += '<button type="button" id="adr044-lamp-thread-more" class="adr-lamp-more">↓ 只看最近 ' + ADR_LAMP_THREAD_SHOW + ' 句（更省电）</button>';
+                (skip ? msgs.slice(skip) : msgs).forEach(function (m) {
                     if (gossip && m.r !== "n") {
                         var f = Number.isFinite(Number(m.f)) ? Number(m.f) : -1;
                         if (f >= 0 && f !== lastF) { html += '<div class="adr-lamp-divider">📍 #' + f + '</div>'; lastF = f; }
@@ -8095,6 +8181,14 @@
             adrCdSetTextAll("adr044-lamp-topline", adrLampTopLineText(idx, msgs, draft, gossip));
         } catch (e) {
             try { console.warn("[Arrebol D] lamp render failed", e); } catch (e2) {}
+        }
+    }
+
+    function adrLampThreadMore() {
+        adrLampThreadAll = !adrLampThreadAll;
+        adrLampRenderThread();
+        if (adrLampThreadAll) {   // 全画出来以后停在刚才那一行附近：滚到顶，从最早的看起
+            try { Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-lamp-thread")).forEach(function (el) { el.scrollTop = 0; }); } catch (e) {}
         }
     }
 
@@ -8224,6 +8318,10 @@
 
     function adrLampOnChatChanged() {
         if (adrLampRun.busy && typeof adrLampRun.abort === "function") { try { adrLampRun.abort(); } catch (e) {} }
+        // v1.56.1 上一把聊天排着的那次存盘作废（到点存的会是这一把，白存）；那一笔在本机镜像里，回去时镜像更新就用镜像
+        if (adrLampFileSaveTimer) { clearTimeout(adrLampFileSaveTimer); adrLampFileSaveTimer = null; }
+        adrLampMirrorCheckedKey = "";
+        adrLampThreadAll = false;
         adrLampRefreshAll();
     }
 
@@ -8388,6 +8486,7 @@
         if (id === "adr044-lamp-reply-copy") { return adrLampReplyCopy(); }
         if (id === "adr044-lamp-reply-input") { return adrLampReplyToInput(btn); }
         if (id === "adr044-lamp-reply-next") { adrLampReplyNext(); return true; }
+        if (id === "adr044-lamp-thread-more") { adrLampThreadMore(); return true; }
         if (id === "adr044-lamp-refresh") { adrLampRefreshAll(); adrLampStatus("重新读过了", "#8ed99d"); return true; }
         if (id === "adr044-lamp-floor-latest") { adrLampSetFloor(""); return true; }
         if (id === "adr044-lamp-load-models") { loadModels("lamp"); return true; }
@@ -9588,7 +9687,9 @@
             setMode: adrLampSetMode, apiHistory: adrLampApiHistory, gossipPreset: ADR_LAMP_GOSSIP_PRESET,
             autoQuip: adrLampAutoQuipNow, quipAsk: ADR_LAMP_QUIP_ASK,
             quipPush: adrLampQuipPush, quipAck: adrLampQuipAck, quipQueue: adrLampQuipQueue,
-            name: adrLampName, cleanName: adrLampCleanName, identity: adrLampIdentityText, chatSystem: adrLampChatSystem, namedPreset: adrLampNamedPreset
+            name: adrLampName, cleanName: adrLampCleanName, identity: adrLampIdentityText, chatSystem: adrLampChatSystem, namedPreset: adrLampNamedPreset,
+            fileSavePending: adrLampFileSavePending, fileSaveNow: adrLampFileSaveNow, fileSaveDelay: ADR_LAMP_FILE_SAVE_DELAY_MS, threadShow: ADR_LAMP_THREAD_SHOW, mirrorChats: ADR_LAMP_MIRROR_CHATS, stamp: adrLampStamp,
+            saveState: adrLampSaveState, onChatChanged: adrLampOnChatChanged, renderThread: adrLampRenderThread
         };
     } catch (eLampHook) {}
     // ================= 小红霞掌灯 模块结束 =================

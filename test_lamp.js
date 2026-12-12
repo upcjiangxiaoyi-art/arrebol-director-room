@@ -356,7 +356,8 @@ const isPen = body => body.messages[0].content.indexOf("你刚和读者讨论完
 
     section("重开浮窗：对话从聊天文件里回来");
     e.context.chatId = "lamp-test"; e.context.getCurrentChatId = () => "lamp-test";
-    e.context.chatMetadata[META_KEY] = { v: 1, floor: -1, threads: { "5": { msgs: [{ r: "u", t: "存档里的问题", at: 1 }, { r: "a", t: "存档里的回答", at: 2 }], draft: null, at: 2 } } };
+    // v1.56.1 聊天文件和本机镜像谁新用谁：这里演的是「文件里是更新的一版」，所以时间戳给现在的（以前随手写的 1、2 会被当成比镜像旧）
+    e.context.chatMetadata[META_KEY] = { v: 1, floor: -1, threads: { "5": { msgs: [{ r: "u", t: "存档里的问题", at: Date.now() }, { r: "a", t: "存档里的回答", at: Date.now() }], draft: null, at: Date.now() + 1000 } } };
     await tick(500);
     click(W, d.querySelector("#adr048-popup-close")); await tick(500);
     click(W, d.querySelector("#adr048-fab")); await tick(400);
