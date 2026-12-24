@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.56.1｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.57.0｜ripple & GPT & Claude
+ * v1.57.0 口癖：情感页里心结下面一格独立的可选板块。每十层助手楼（可调）把最近这些楼连着读一遍，只看文笔、不看剧情——程序先数出在好几楼里反复出现的说法（不花钱），再请编辑看句式、开头收尾、说破和套话；有毛病就给主模型几句话，并点名几个「别再用」的原话（逐个去原文里核过才挂），写得好就不换稿；读者自己最烦的说法可以另列一份一直挂着；自己的贴耳格和聊天级记录，默认关（提议 江「来一个格子就专门，十篇一看，就检查写作能力，不看剧情，就看写作质量」；施工 Claude）
  * v1.56.1 蛐蛐减负：每记一笔不再立刻催酒馆把整份聊天重存一遍，一来一回合并成一次（她还在出字就等，切后台立刻存，这一笔先落本机镜像，文件比镜像旧时用镜像）；本机镜像只留最近 8 把聊天，不再越攒越沉；对话区只画最近 40 句，更早的收成一行、点了才全画，发给她的历史一句不少。
  * v1.56.0 蛐蛐里她替你写的回复单独放进一个框：她把可以原样发出去的那段用 [[回复]]…[[/回复]] 包起来，面板把标记里的字另摆在对话区下面，能改两笔、一点就复制、也能直接放进酒馆输入框；一次给了几个回法可以换着看；气泡里画成小卡、标记不显示。对话记录存的仍是带标记的原话，上下文不断（提议 江「仿照改写那一块，有一个单独的框……现在是在一大段话里复制，特别麻烦」「我又怕上下文不连贯」；施工 Claude）
  * v1.55.0 心结：情感页最上面一格独立的可选板块。每隔几层助手楼看一眼，给主模型几句话，只说感情——该憋住憋住，感情真到了就提醒角色说出口，走得对就不换稿；每次都带一句「这是小说创作，执笔的人不是谁的伴侣」的固定提醒；自己的贴耳格和聊天级记录，她看得见自己前几次说过什么；默认借情感导演的 API（提议 江「增加一个可选，心结……仅仅是情感」「其实就是放大情感演绎」；施工 Claude）
@@ -135,7 +136,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.56.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.57.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -264,7 +265,14 @@
         knotEvery: 3,               // 每几层助手楼看一眼
         knotBorrow: "emotion",      // 用谁的 API：emotion 情感导演 / plot 统筹 / lamp 掌灯聊天位
         knotTemp: 0.8,
-        knotPreset: ""              // 留空用出厂；输出格式与每次都带的那句固定提醒由代码接管，不在这里
+        knotPreset: "",             // 留空用出厂；输出格式与每次都带的那句固定提醒由代码接管，不在这里
+        // v1.57.0 口癖：情感页里心结下面的一格。每十楼连着读一遍，只看文笔——数重复的说法，点名别再用
+        ticEnabled: false,
+        ticEvery: 10,               // 每几层助手楼看一眼；一次连着读这么多楼（最少 5、最多 20）
+        ticBorrow: "emotion",       // 用谁的 API：emotion 情感导演 / plot 统筹 / lamp 掌灯聊天位
+        ticTemp: 0.5,
+        ticPreset: "",              // 留空用出厂；输出格式与挂上时固定带的那一句由代码接管
+        ticMine: ""                 // 读者自己不想再看到的说法，一行一个；所有聊天都带着
     };
 
     var initialized = false;
@@ -687,6 +695,7 @@
             adrDRefreshMasterToggleUI();
             try { adrCdRestoreFloat("master-toggle"); } catch (eCdM) {} // v1.10.0：总开关同时管抽卡耳机
             try { adrKnotSync("master-toggle"); } catch (eKnotM) {} // v1.55.0：总开关同时管心结的贴耳格
+            try { adrTicSync("master-toggle"); } catch (eTicM) {} // v1.57.0：口癖的贴耳格同理
 
             if (!next) {
                 adrDToast("小红霞已暂停：自动分析与重试全部停止，手动按钮不受影响");
@@ -2602,6 +2611,7 @@
     function adrDRestoreFloatForCurrentChat(reason) {
         try { adrCdRestoreFloat(reason); } catch (eCdRestore) {} // v1.10.0：抽卡小能手耳机同车恢复（导演早退路径不影响）
         try { adrKnotRestoreFloat(reason); } catch (eKnotRestore) {} // v1.55.0：心结的贴耳格同车恢复（换聊天按那把聊天自己的记录重贴）
+        try { adrTicRestoreFloat(reason); } catch (eTicRestore) {} // v1.57.0：口癖的贴耳格同车恢复
         try {
             var st = settings();
             adrDFloatRefresh(true);   // v1.52.0：两格拼起来贴；开关关着就贴空的
@@ -10314,6 +10324,1007 @@
     } catch (eKnotHook) {}
     // ================= 心结 模块结束 =================
 
+
+    // ================= v1.57.0 口癖 =================
+    // 提议 江；施工 Claude。
+    // 主模型写长了有个自己看不见的毛病：复读。「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」，
+    // 每一楼单看都没毛病，十楼连起来看是同一个人在原地打转。它写的时候感觉不到，所以得有人隔一阵替它连着看一遍。
+    // 口癖是情感页里心结下面的一格独立可选板块：每十楼（可调）看一眼，只看字是怎么写的——不看剧情，不评人物，不管感情线。
+    //
+    // 两步：
+    //   1. 本地数：把最近这些楼里、在好几楼反复出现的说法数出来。程序数的，不花钱，不会数错。
+    //   2. 请编辑看：把这些楼的原文和数出来的清单交给她，她判「没毛病 / 有毛病」，
+    //      有毛病就写几句给主笔，再点名几个「接下来别再用」的原话。
+    //
+    // 规矩（与心结同构，各跑各的）：
+    //   1. 自己的贴耳格（ADR_TIC_EP_KEY）、自己的聊天级记录（ADR_TIC_META_KEY），不碰导演稿、不碰心结。
+    //   2. 她点名的说法必须是原文里真出现过的：回来以后代码逐个去原文里核，核不到的不挂。
+    //   3. 她看得见自己上次说了什么、点过哪些；挂上提醒之后那些说法又出现了几次，程序替她数好。
+    //   4. 允许判「没毛病」：写得好就不换稿，耳边原来挂着的不动。
+    //   5. 没什么可说的时候耳边是空的，不白占主模型的上下文。
+    //   6. 读者自己最烦的说法可以另列一份，所有聊天都带着，她看完也不动。
+    var ADR_TIC_EP_KEY = "ARREBOL_D_TIC";     // 工程铁则：与 ARREBOL_D_DIRECTOR_FLOAT、ARREBOL_D_CARD_DRAWER、ARREBOL_D_KNOT 互异
+    var ADR_TIC_META_KEY = "arrebol_d_tic";
+    var ADR_TIC_LS_KEY = "arrebol_d_tic_v1";
+    var ADR_TIC_NOTE_MAX = 8;          // 记录留最近几次
+    var ADR_TIC_TEXT_MAX = 500;        // 贴给主模型的那几句的硬上限（提示词里要的是 200 字以内，这里只防失控）
+    var ADR_TIC_BAN_MAX = 8;           // 她一次最多点名几个说法
+    var ADR_TIC_BAN_LEN = 20;          // 一个说法最长几个字
+    var ADR_TIC_MINE_MAX = 30;         // 读者自己列的最多几个
+    var ADR_TIC_EVERY_DEFAULT = 10;
+    var ADR_TIC_WINDOW_MIN = 5;        // 一次至少连着读几楼（间隔调得再小，也得有这么多楼才看得出重复）
+    var ADR_TIC_WINDOW_MAX = 20;       // 一次最多读几楼
+    var ADR_TIC_TOTAL_CHARS = 60000;   // 一次交给她的原文总量上限；超了就少读几楼更早的
+    var ADR_TIC_COUNT_CHARS = 6000;    // 本地数的时候每楼最多数多少字（手机上别太沉）
+    var ADR_TIC_GRAM_MIN = 4;
+    var ADR_TIC_GRAM_MAX = 12;
+    var ADR_TIC_TALLY_TOP = 12;
+    var ADR_TIC_CAND_MAX = 1500;       // 往下筛的候选片段上限
+    var ADR_TIC_TALLY_MAX = 3000;
+    var ADR_TIC_IDLE_MS = 150000;
+    var ADR_TIC_BORROW_LABEL = { emotion: "情感导演", plot: "统筹", lamp: "掌灯聊天位" };
+    var ADR_TIC_VERDICT_LABEL = { ok: "没毛病", fix: "有毛病" };
+
+    var ADR_TIC_PRESET = [
+        "你是这部小说的文字编辑，只管一件事：主笔的文笔。不看剧情，不评人物，不管感情线走得对不对——那些有别人管。你只看字是怎么写的。",
+        "",
+        "你手里有主笔最近连着写的几楼原文，还有一份程序数出来的重复清单（哪些说法在好几楼里反复出现）。单看一楼，每一句可能都没毛病；连着看，毛病才出来。你要找的就是这种连着看才看得见的东西：",
+        "· 口癖：同一个说法、同一个比喻、同一个小动作翻来覆去地用。「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」「指节泛白」「喉结滚了滚」这一类，一楼一次不算病，十楼八次就是。",
+        "· 句式：总是同一副句子骨架。「他没有……，只是……」「不是……，而是……」，三个短句排比收尾，破折号后面补半句。",
+        "· 开头和收尾：每一楼是不是都用同一种方式起（先写环境、先写一个动作、先接上一句话），同一种方式收（停在一个意味深长的眼神上、一句反问、一句总结此刻心情的话）。",
+        "· 结构：每一楼是不是同一副骨架——动作、台词、心理、动作、台词，段落长短一模一样。",
+        "· 节奏：句子是不是一样长；该快的地方拖，该慢的地方赶。",
+        "· 说破：把读者已经看懂的再解释一遍；写完一个动作马上补一句它意味着什么；感情用形容词直接点名，而不是让人看见。",
+        "· 套话：放进哪篇小说都成立的现成说法，里面没有任何只属于这个人、这个场合的东西。",
+        "",
+        "怎么判：",
+        "· 拿证据说话。你点名的每一个说法，都得是原文里真出现过的原话。重复清单是程序数的，次数可以直接信；但清单里也会混进不算毛病的东西（人名、地名、这场戏绕不开的物件），你来挑。",
+        "· 角色自己的口头禅不算。台词里某个人反复说的话，如果像是人物设定，那是人设，放过。你抓的是叙述的毛病，和所有人说话都一个腔调的毛病。",
+        "· 只挑最要紧的两三样。一次说十样等于没说。",
+        "· 写得好就判「没毛病」，别硬找。",
+        "· 你此前说过什么、主笔耳边现在挂着什么，都在记录里。上次点过的毛病改了没有，要看：改了就别再提；还在犯，就说还在犯；躲掉了原话却换成近义词（「勾起一抹弧度」换成「扬起一丝笑意」），算没改。",
+        "· 判「有毛病」时，你这次写的会整个换掉耳边原来挂着的。原来点过、现在还该挂着的说法，要再写一遍。",
+        "",
+        "给主笔的话这样写：",
+        "· 直接对主笔说，两到四句，一共不超过 200 字。",
+        "· 说具体的：哪种写法用烂了，接下来往哪个方向换。不许喊口号。「注意文笔」「避免重复」不合格；「每一楼都停在他的一个眼神上，下一楼换个收法：停在一件东西上，或者话说到一半就断」合格。",
+        "· 只说怎么写，不说写什么。不碰剧情，不替任何角色决定做什么、想什么。"
+    ].join("\n");
+
+    // 输出格式由代码接管：解析器靠这四个小标题认，不放进可编辑的提示词里
+    var ADR_TIC_RULES = [
+        "固定输出格式（只输出这四栏，不要别的话）：",
+        "【判断】没毛病 / 有毛病（二选一）",
+        "【笔病】给主笔的那几句话。判「没毛病」时这一栏不写。",
+        "【别再用】用烂了、接下来不该再出现的原话。一行一个，最多 " + ADR_TIC_BAN_MAX + " 个，每个不超过 12 个字，必须是原文里一字不差出现过的。没有就不写这一栏。",
+        "【评语】一句话：这几楼的文笔整体怎么样。只给读者和你自己下次看，不给主笔。"
+    ].join("\n");
+
+    // 耳边有东西挂着的时候，后面固定带着的那一句：写死，不进编辑区。
+    var ADR_TIC_FRAME = "以上只管怎么写，不管写什么：剧情、人物、走向照旧，不要因为这几句改动任何人的行为和选择。躲开一个说法不是换成它的近义词，而是换一种写法，或者干脆不写那一笔。不要提及这段文字本身。";
+
+    var adrTicRun = { busy: false, timer: null, abort: null, cancel: false, status: null };
+
+    // ---- 设置 ----
+
+    function adrTicEnabled() {
+        try { return settings().ticEnabled === true && adrDMasterEnabled(); } catch (e) { return false; }
+    }
+
+    function adrTicEvery() {
+        var n = Math.round(Number(settings().ticEvery));
+        if (!Number.isFinite(n) || n < 2) return ADR_TIC_EVERY_DEFAULT;
+        return n > 50 ? 50 : n;
+    }
+
+    // 一次连着读几楼：跟着间隔走，但不少于 5 楼（太少看不出重复）、不多于 20 楼（太多太贵）
+    function adrTicWindow() {
+        var n = adrTicEvery();
+        if (n < ADR_TIC_WINDOW_MIN) return ADR_TIC_WINDOW_MIN;
+        return n > ADR_TIC_WINDOW_MAX ? ADR_TIC_WINDOW_MAX : n;
+    }
+
+    function adrTicTemp() {
+        var t = Number(settings().ticTemp);
+        if (!Number.isFinite(t) || t < 0 || t > 2) return 0.5;
+        return t;
+    }
+
+    function adrTicBorrow() {
+        var b = String(settings().ticBorrow || "emotion");
+        return ADR_TIC_BORROW_LABEL[b] ? b : "emotion";
+    }
+
+    function adrTicApiCfg() {
+        var st = settings();
+        var borrow = adrTicBorrow();
+        if (borrow === "lamp") {
+            var inner = adrLampApiCfg("lamp");
+            return { endpoint: inner.endpoint, key: inner.key, model: inner.model, from: "lamp" };
+        }
+        var p = prefixOf(borrow);
+        return { endpoint: String(st[p + "ApiEndpoint"] || ""), key: String(st[p + "ApiKey"] || ""), model: String(st[p + "Model"] || ""), from: borrow };
+    }
+
+    function adrTicApiNote() {
+        var cfg = adrTicApiCfg();
+        var src = "借" + ADR_TIC_BORROW_LABEL[cfg.from] + "的";
+        if (!cfg.endpoint || !cfg.model) return "口癖用的 API：" + src + "，但那边地址或模型还空着";
+        return "口癖用的 API：" + src + " · " + cfg.model;
+    }
+
+    function adrTicPresetCustom() {
+        try { var p = String(settings().ticPreset || ""); return p.trim() ? p : ""; } catch (e) { return ""; }
+    }
+    function adrTicPresetText() { return adrTicPresetCustom() || ADR_TIC_PRESET; }
+
+    // ---- 说法清单的整理 ----
+
+    // 一行一个。去掉行首的点、序号和两头的引号、行尾的标点；去重；太长的不要。
+    function adrTicCleanList(raw, maxN, maxLen) {
+        var arr = Array.isArray(raw) ? raw : String(raw == null ? "" : raw).split(/\r?\n/);
+        var out = [], seen = {};
+        for (var i = 0; i < arr.length && out.length < maxN; i++) {
+            var s = String(arr[i] == null ? "" : arr[i])
+                .replace(/^[\s·•\-*＊—–>]+/, "")
+                .replace(/^\d+\s*[.、．)）]\s*/, "")
+                .replace(/^[\s「『“"'‘《【\[]+/, "")
+                .replace(/\s*[（(][^（()）]*[)）]\s*$/, "")
+                .replace(/[\s」』”"'’》】\]，。；;、,.]+$/, "")
+                .trim();
+            if (!s || s.length > maxLen || seen[s]) continue;
+            seen[s] = true;
+            out.push(s);
+        }
+        return out;
+    }
+
+    // 读者自己列的：设置里一份，所有聊天都带着
+    function adrTicMineList() {
+        try { return adrTicCleanList(settings().ticMine || "", ADR_TIC_MINE_MAX, 30); } catch (e) { return []; }
+    }
+
+    function adrTicQuote(list) {
+        return list.map(function (s) { return "「" + s + "」"; }).join("");
+    }
+
+    // ---- 聊天级记录：chat_metadata 主档 + LS 镜像，与心结同构 ----
+
+    function adrTicNormNote(x) {
+        if (!x || typeof x !== "object") return null;
+        var v = x.v === "ok" ? "ok" : "fix";
+        var f = Number(x.f), n = Number(x.n);
+        var t = typeof x.t === "string" ? x.t : "";
+        var ban = adrTicCleanList(Array.isArray(x.ban) ? x.ban : [], ADR_TIC_BAN_MAX, ADR_TIC_BAN_LEN);
+        if (v === "ok") { t = ""; ban = []; }
+        else if (!t.trim() && !ban.length) return null;
+        return { f: Number.isFinite(f) && f >= 0 ? Math.floor(f) : -1, v: v, t: t, ban: ban, say: typeof x.say === "string" ? x.say : "", n: Number.isFinite(n) && n > 0 ? Math.floor(n) : 0, at: Number(x.at) || 0 };
+    }
+
+    function adrTicNormState(raw) {
+        var o = raw && typeof raw === "object" ? raw : {};
+        var notes = (Array.isArray(o.notes) ? o.notes : []).map(adrTicNormNote).filter(Boolean);
+        while (notes.length > ADR_TIC_NOTE_MAX) notes.shift();
+        var last = Number(o.lastIdx), ef = Number(o.earFloor);
+        return {
+            v: 1,
+            lastIdx: Number.isFinite(last) && last >= 0 ? Math.floor(last) : -1,   // 上一眼看到第几楼
+            lastSig: typeof o.lastSig === "string" ? o.lastSig : "",                // 那一楼当时的指纹：同一版的同一楼不看第二遍
+            ear: typeof o.ear === "string" ? o.ear : "",                           // 此刻挂在主模型耳边的那几句（不含点名清单和固定那句）
+            ban: adrTicCleanList(Array.isArray(o.ban) ? o.ban : [], ADR_TIC_BAN_MAX * 2, 30),   // 她点名的说法（读者可以手改，所以比她一次能写的宽）
+            earFloor: Number.isFinite(ef) && ef >= 0 ? Math.floor(ef) : -1,
+            earBy: o.earBy === "her" ? "her" : (o.earBy === "hand" ? "hand" : ""),
+            tally: typeof o.tally === "string" ? o.tally.slice(0, ADR_TIC_TALLY_MAX) : "",   // 最近一次本地数出来的清单，面板上看
+            notes: notes
+        };
+    }
+
+    function adrTicState() {
+        try {
+            var root = adrCdMetaRoot();
+            if (root && root[ADR_TIC_META_KEY] && typeof root[ADR_TIC_META_KEY] === "object") return adrTicNormState(root[ADR_TIC_META_KEY]);
+            var keyReady = false;
+            try { keyReady = adrDChatKeyReady(); } catch (eK) {}
+            if (keyReady) {
+                var all = adrDReadJsonLS(ADR_TIC_LS_KEY);
+                var mirror = all[adrDChatKey()];
+                if (mirror && typeof mirror === "object") return adrTicNormState(mirror);
+            }
+        } catch (e) {}
+        return adrTicNormState(null);
+    }
+
+    function adrTicSaveState(state) {
+        var clean = adrTicNormState(state);
+        var metaOk = false, keyReady = false;
+        try { keyReady = adrDChatKeyReady(); } catch (eK) {}
+        try {
+            var root = adrCdMetaRoot();
+            if (root) {
+                root[ADR_TIC_META_KEY] = clean;
+                metaOk = true;
+                var c = ctx();
+                if (typeof c.saveMetadataDebounced === "function") c.saveMetadataDebounced();
+                else if (typeof c.saveMetadata === "function") c.saveMetadata();
+            }
+        } catch (eMeta) { metaOk = false; }
+        if (keyReady) {
+            try {
+                var all = adrDReadJsonLS(ADR_TIC_LS_KEY);
+                all[adrDChatKey()] = clean;
+                adrDWriteJsonLS(ADR_TIC_LS_KEY, all);
+            } catch (eLs) {}
+        }
+        return metaOk || keyReady;
+    }
+
+    // ---- 贴耳 ----
+
+    // 此刻该挂的说法：她点名的在前，读者自己列的在后，去重
+    function adrTicBanAll(state) {
+        return adrTicCleanList(((state && state.ban) || []).concat(adrTicMineList()), ADR_TIC_BAN_MAX * 2 + ADR_TIC_MINE_MAX, 30);
+    }
+
+    // 有话才挂；没什么可说的时候耳边是空的。
+    function adrTicEarText(state) {
+        if (!adrTicEnabled()) return "";
+        var note = String((state && state.ear) || "").trim();
+        var ban = adrTicBanAll(state);
+        if (!note && !ban.length) return "";
+        return "【口癖 · 文笔提醒】\n" + (note ? note + "\n" : "")
+            + (ban.length ? "最近用得太多、接下来别再出现的说法：" + adrTicQuote(ban) + "\n" : "")
+            + "\n" + ADR_TIC_FRAME;
+    }
+
+    function adrTicApplyFloat(text) {
+        try {
+            var c = ctx();
+            if (typeof c.setExtensionPrompt !== "function") return false;
+            var EPT = c.extensionPromptTypes || c.extension_prompt_types || {};
+            var pos = EPT.IN_CHAT != null ? EPT.IN_CHAT : 1;
+            var EPR = c.extensionPromptRoles || c.extension_prompt_roles || {};
+            var role = EPR.SYSTEM != null ? EPR.SYSTEM : 0;
+            c.setExtensionPrompt(ADR_TIC_EP_KEY, adrCdSubstitute(text), pos, adrDFloatDepth(), false, role);
+            return true;
+        } catch (e) { return false; }
+    }
+
+    // 换聊天、启动、总开关：都走这里。只贴，不回填面板（理由同心结：这条路每次表单 input / change 都会走一遍）。
+    function adrTicRestoreFloat(reason) {
+        try { adrTicApplyFloat(adrTicEarText(adrTicState())); } catch (e) {}
+    }
+
+    function adrTicSync(reason) {
+        adrTicRestoreFloat(reason);
+        try { adrTicRefreshFields(); } catch (e) {}
+    }
+
+    // ---- 她读什么 ----
+
+    function adrTicFloorsSince(chat, fromIdx) {
+        var n = 0;
+        for (var i = Math.max(0, fromIdx + 1); i < chat.length; i++) {
+            var m = chat[i];
+            if (!m || adrLampIsHidden(m) || adrLampIsUser(m)) continue;
+            if (String(m.mes || "").trim()) n++;
+        }
+        return n;
+    }
+
+    // 只留叙述：摘要、状态栏、折叠块、代码块、注释、样式都拿掉。
+    // 状态栏每楼都是同一副模板，不拿掉的话「重复最多的说法」全是它。
+    function adrTicProse(mes) {
+        var t = adrLampExtractBody(mes).text;
+        try { t = t.replace(adrLampSummaryRegex(), ""); } catch (e1) {}
+        try { var names = adrLampStatusTagNames(); if (names.length) t = t.replace(adrLampTagRegex(names), ""); } catch (e2) {}
+        t = t.replace(/<details[\s\S]*?<\/details>/gi, "")
+            .replace(/<(style|script)[\s\S]*?<\/\1>/gi, "")
+            .replace(/```[\s\S]*?```/g, "")
+            .replace(/<!--[\s\S]*?-->/g, "")
+            .replace(/<\/?[A-Za-z][^>\n]*>/g, "");
+        return t.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    }
+
+    // 从 idx 往回，连着取 want 层主笔写的楼（隐藏楼、用户楼不算），从旧到新。总量超了就少读几楼更早的，但至少 3 楼。
+    function adrTicFloors(chat, idx, want) {
+        var out = [], total = 0;
+        for (var i = idx; i >= 0 && out.length < want; i--) {
+            var m = chat[i];
+            if (!m || adrLampIsHidden(m) || adrLampIsUser(m)) continue;
+            var text = adrTicProse(m.mes);
+            if (!text) continue;
+            if (out.length >= 3 && total + text.length > ADR_TIC_TOTAL_CHARS) break;
+            total += text.length;
+            out.unshift({ i: i, name: String(m.name || "角色"), text: text });
+        }
+        return out;
+    }
+
+    // ---- 本地数：不花钱 ----
+
+    function adrTicNames(floors) {
+        var seen = {}, out = [];
+        function add(s) { s = String(s || "").trim(); if (s.length >= 2 && !seen[s]) { seen[s] = true; out.push(s); } }
+        floors.forEach(function (f) { add(f.name); });
+        try { var c = ctx(); add(c.name1); add(c.name2); } catch (e) {}
+        return out;
+    }
+
+    // 一楼切成一段段连着的汉字（标点、空白、字母数字都是断点）
+    function adrTicRuns(text) {
+        return String(text || "").slice(0, ADR_TIC_COUNT_CHARS).split(/[^\u4e00-\u9fff]+/).filter(function (r) { return r.length >= ADR_TIC_GRAM_MIN; });
+    }
+
+    function adrTicWithoutNames(g, names) {
+        var s = g;
+        for (var i = 0; i < names.length; i++) s = s.split(names[i]).join("");
+        return s;
+    }
+
+    // 数「在好几楼里反复出现的说法」。
+    // 两趟：先数四个字的片段在几楼里出现过，留下够数的；再只从这些片段往长里接，数出最长的那一种说法。
+    // 这样不用把所有长度的片段都记一遍，手机上不沉。
+    function adrTicCount(floors) {
+        var n = floors.length;
+        var need = Math.max(3, Math.ceil(n * 0.3));
+        var res = { n: n, need: need, from: n ? floors[0].i : -1, to: n ? floors[n - 1].i : -1, list: [], openers: [] };
+        if (n < 3) return res;
+        var MIN = ADR_TIC_GRAM_MIN, MAX = ADR_TIC_GRAM_MAX;
+        var runsByFloor = floors.map(function (f) { return adrTicRuns(f.text); });
+
+        var df4 = new Map();
+        runsByFloor.forEach(function (runs) {
+            var seen = new Set();
+            runs.forEach(function (r) { for (var p = 0; p + MIN <= r.length; p++) seen.add(r.substr(p, MIN)); });
+            seen.forEach(function (g) { df4.set(g, (df4.get(g) || 0) + 1); });
+        });
+        var hot = new Set();
+        df4.forEach(function (c, g) { if (c >= need) hot.add(g); });
+        df4 = null;
+
+        if (hot.size) {
+            var stat = new Map();
+            runsByFloor.forEach(function (runs, fi) {
+                var local = new Map();
+                runs.forEach(function (r) {
+                    for (var p = 0; p + MIN <= r.length; p++) {
+                        if (!hot.has(r.substr(p, MIN))) continue;
+                        for (var L = MIN; L <= MAX && p + L <= r.length; L++) {
+                            if (L > MIN && !hot.has(r.substr(p + L - MIN, MIN))) break;   // 接上去的这一截不够数，更长的也不会够
+                            var g = r.substr(p, L);
+                            local.set(g, (local.get(g) || 0) + 1);
+                        }
+                    }
+                });
+                local.forEach(function (c, g) {
+                    var s = stat.get(g);
+                    if (!s) { s = { g: g, df: 0, tf: 0, at: [] }; stat.set(g, s); }
+                    s.df++; s.tf += c; s.at.push(floors[fi].i);
+                });
+            });
+            var names = adrTicNames(floors);
+            var cands = [];
+            stat.forEach(function (s) {
+                if (s.df < need) return;
+                if (/^[的了着地得]/.test(s.g) || /的$/.test(s.g)) return;          // 从半截切开的
+                if (adrTicWithoutNames(s.g, names).length < 3) return;             // 差不多就是个人名
+                cands.push(s);
+            });
+            stat = null;
+            // 每楼都带着一大段一模一样的字（没包标签的状态栏、模板）时，够数的片段会成千上万；只拿出现得最多的那些往下筛，手机上不卡
+            if (cands.length > ADR_TIC_CAND_MAX) {
+                cands.sort(function (a, b) { return b.df - a.df || b.g.length - a.g.length || b.tf - a.tf; });
+                cands.length = ADR_TIC_CAND_MAX;
+            }
+            // 只留最长的那一种：短的那截要是不比长的多出现在两楼以上，就并进长的里
+            cands.sort(function (a, b) { return b.g.length - a.g.length || b.df - a.df; });
+            var kept = [];
+            cands.forEach(function (c) {
+                for (var k = 0; k < kept.length; k++) {
+                    var a = kept[k];
+                    if (a.df < c.df - 1) continue;
+                    var whole = a.span || a.g;
+                    if (whole.indexOf(c.g) >= 0) return;
+                    if (c.g.length > MIN && (whole.indexOf(c.g.slice(1)) >= 0 || whole.indexOf(c.g.slice(0, -1)) >= 0)) return;   // 同一句话错开一个字的两种切法
+                    // 原话比上限还长：会切出好几段首尾相叠的。叠得上就是同一句，把它们接回成一整句，只列一条
+                    if (c.g.length === MAX && a.g.length === MAX) {
+                        for (var k2 = MAX - 1; k2 >= MIN; k2--) {
+                            if (whole.slice(-k2) === c.g.slice(0, k2)) { a.span = whole + c.g.slice(k2); return; }
+                            if (c.g.slice(-k2) === whole.slice(0, k2)) { a.span = c.g.slice(0, MAX - k2) + whole; return; }
+                        }
+                    }
+                }
+                kept.push(c);
+            });
+            kept.forEach(function (a) {
+                if (a.span) { a.cut = a.span.length > 30; a.g = a.span.slice(0, 30); }
+                delete a.span;
+            });
+            kept.sort(function (a, b) { return b.df - a.df || b.tf - a.tf || b.g.length - a.g.length; });
+            res.list = kept.slice(0, ADR_TIC_TALLY_TOP);
+        }
+
+        // 开头：有一半以上的楼用同两个字起头
+        var heads = {};
+        floors.forEach(function (f) {
+            var h = String(f.text).replace(/^[^\u4e00-\u9fff]+/, "").slice(0, 2);
+            if (h.length < 2 || !/^[\u4e00-\u9fff]{2}$/.test(h)) return;
+            (heads[h] = heads[h] || []).push(f.i);
+        });
+        var headNeed = Math.max(3, Math.ceil(n * 0.5));
+        Object.keys(heads).forEach(function (h) { if (heads[h].length >= headNeed) res.openers.push({ g: h, at: heads[h] }); });
+        return res;
+    }
+
+    // 回头查：挂上提醒之后（afterIdx 之后的楼），那些点了名的说法又出现了几次
+    function adrTicRecheck(floors, list, afterIdx) {
+        var out = [];
+        (list || []).forEach(function (g) {
+            if (!g || /…|\.{3,}/.test(g)) return;   // 带省略号的是句式，不是原话，数不了
+            var tf = 0, at = [];
+            floors.forEach(function (f) {
+                if (f.i <= afterIdx) return;
+                var c = f.text.split(g).length - 1;
+                if (c > 0) { tf += c; at.push(f.i); }
+            });
+            out.push({ g: g, tf: tf, at: at });
+        });
+        return out;
+    }
+
+    function adrTicFloorList(at) {
+        var a = at.slice(0, 8).map(function (i) { return "#" + i; }).join(" ");
+        return at.length > 8 ? a + " …" : a;
+    }
+
+    // 数出来的清单写成字：给她看，也给面板看
+    function adrTicTallyText(count, recheck, afterIdx, mineCheck) {
+        if (!count.n) return "还没有主笔写的楼可数。";
+        var lines = ["读了 #" + count.from + "–#" + count.to + " 共 " + count.n + " 楼（只算主笔写的，隐藏楼不算）。"];
+        if (count.n < 3) lines.push("不到 3 楼，数不出重复。");
+        else if (!count.list.length) lines.push("没数出在 " + count.need + " 楼以上反复出现的说法。");
+        else {
+            lines.push("在至少 " + count.need + " 楼里反复出现的说法（几楼出现过 / 一共几次）：");
+            count.list.forEach(function (s) { lines.push("· 「" + s.g + (s.cut ? "…" : "") + "」 " + s.df + " 楼 / " + s.tf + " 次（" + adrTicFloorList(s.at) + "）"); });
+        }
+        count.openers.forEach(function (o) { lines.push("开头：" + count.n + " 楼里有 " + o.at.length + " 楼用「" + o.g + "」起头（" + adrTicFloorList(o.at) + "）。"); });
+        if (recheck && recheck.length) {
+            var seenAfter = false;
+            for (var i = 0; i < recheck.length; i++) if (recheck[i].tf > 0) { seenAfter = true; break; }
+            lines.push("回头查 · 点过名的说法在 #" + afterIdx + " 之后：" + recheck.map(function (r) {
+                return "「" + r.g + "」" + (r.tf > 0 ? "又出现 " + r.tf + " 次（" + adrTicFloorList(r.at) + "）" : "没再出现");
+            }).join("；") + (seenAfter ? "。" : "。都改掉了。"));
+        }
+        if (mineCheck && mineCheck.length) {
+            lines.push("读者自己点名的说法在这几楼里：" + mineCheck.map(function (r) {
+                return "「" + r.g + "」" + (r.tf > 0 ? "出现 " + r.tf + " 次（" + adrTicFloorList(r.at) + "）" : "没出现");
+            }).join("；") + "。");
+        }
+        return lines.join("\n").slice(0, ADR_TIC_TALLY_MAX);
+    }
+
+    // 每楼第一句、最后一句：摆在一起，开头收尾是不是一个模子一眼就看得出
+    function adrTicEdges(text) {
+        var lines = String(text || "").split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        if (!lines.length) return { first: "", last: "" };
+        var f = /^[^。！？!?…\n]{1,40}[。！？!?…」”』"]*/.exec(lines[0]);
+        var first = f ? f[0] : lines[0].slice(0, 40);
+        var tail = lines[lines.length - 1];
+        var parts = tail.match(/[^。！？!?…]+[。！？!?…」”』"]*/g);
+        var last = parts && parts.length ? parts[parts.length - 1].trim() : tail;
+        if (last.length > 50) last = "…" + last.slice(-50);
+        return { first: first, last: last };
+    }
+
+    function adrTicLogText(state) {
+        if (!state.notes.length) return "（还没有。这是你第一次看这部小说的文笔。）";
+        return state.notes.map(function (n) {
+            return "#" + n.f + " " + ADR_TIC_VERDICT_LABEL[n.v] + (n.t ? "：" + n.t : "") + (n.ban.length ? "｜点名：" + adrTicQuote(n.ban) : "") + (n.say ? "（评语：" + n.say + "）" : "");
+        }).join("\n");
+    }
+
+    // 这一眼要用的东西一次备齐：读哪几楼、数出什么、回头查的结果
+    function adrTicGather(idx, state) {
+        var chat = adrLampChat();
+        var floors = adrTicFloors(chat, idx, adrTicWindow());
+        var count = adrTicCount(floors);
+        // 她点过名的：只数挂上提醒之后写的楼（之前的楼里有是当然的）。窗口里没有那之后的楼就不查。
+        var after = state.earFloor >= 0 ? state.earFloor : -1;
+        var hasAfter = after >= 0 && floors.some(function (f) { return f.i > after; });
+        var recheck = state.ban.length && hasAfter ? adrTicRecheck(floors, state.ban, after) : [];
+        // 读者自己列的：一直挂着，没有「从哪楼起」，整个窗口都数
+        var mine = adrTicMineList();
+        var mineCheck = mine.length ? adrTicRecheck(floors, mine, -1) : [];
+        return { floors: floors, count: count, recheck: recheck, mineCheck: mineCheck, tally: adrTicTallyText(count, recheck, after, mineCheck) };
+    }
+
+    function adrTicMessages(idx, state, got) {
+        var g = got || adrTicGather(idx, state);
+        var parts = [];
+        var tone = "";
+        try { tone = adrDToneText(); } catch (eT) {}
+        if (tone) parts.push("【这局的基调 · 读者亲口定的。里面对文风有要求的，以它为准】\n" + tone);
+        parts.push("【程序数出来的重复 · 次数是准的，算不算毛病你来判】\n" + g.tally);
+        var edges = g.floors.map(function (f) { var e = adrTicEdges(f.text); return { i: f.i, first: e.first, last: e.last }; });
+        parts.push("【每一楼怎么开头】\n" + edges.map(function (e) { return "#" + e.i + " " + e.first; }).join("\n"));
+        parts.push("【每一楼怎么收尾】\n" + edges.map(function (e) { return "#" + e.i + " " + e.last; }).join("\n"));
+        parts.push("【最近 " + g.floors.length + " 楼原文 · 只有主笔写的楼，从旧到新】\n" + g.floors.map(function (f) { return "[#" + f.i + " · " + f.name + "]\n" + f.text; }).join("\n\n"));
+        var mine = adrTicMineList();
+        var user = "【你此前的记录 · 从旧到新】\n" + adrTicLogText(state)
+            + "\n\n【此刻挂在主笔耳边的】\n" + (String(state.ear || "").trim() || "（没有）")
+            + (state.ban.length ? "\n点名别再用的：" + adrTicQuote(state.ban) : "")
+            + (mine.length ? "\n\n【读者自己点名不想看到的说法 · 一直挂着，不用你再写】\n" + adrTicQuote(mine) : "")
+            + "\n\n【任务】连着读完这 " + g.floors.length + " 楼（最新一楼是 #" + idx + "）。只看文笔，判没毛病还是有毛病，按固定格式输出。";
+        return {
+            got: g,
+            messages: [
+                { role: "system", content: adrTicPresetText() + "\n\n" + ADR_TIC_RULES + "\n\n" + parts.join("\n\n") },
+                { role: "user", content: user }
+            ]
+        };
+    }
+
+    // ---- 解析 ----
+
+    function adrTicField(text, name) {
+        var re = new RegExp("【" + name + "】\\s*([\\s\\S]*?)(?=\\n\\s*【|$)");
+        var m = re.exec(text);
+        return m ? String(m[1] || "").trim() : "";
+    }
+
+    function adrTicParse(raw) {
+        var t = String(raw == null ? "" : raw).replace(/^\s*```\w*\s*/, "").replace(/\s*```\s*$/, "").trim();
+        if (!t) throw new Error("回来是空的");
+        var judge = adrTicField(t, "判断");
+        var note = adrTicField(t, "笔病");
+        var banRaw = adrTicField(t, "别再用");
+        var say = adrTicField(t, "评语").split(/\r?\n/)[0] || "";
+        var ban = /^(?:无|没有|（无）|\(无\)|暂无)[。.]?$/.test(banRaw) ? [] : adrTicCleanList(banRaw, ADR_TIC_BAN_MAX, ADR_TIC_BAN_LEN);
+        var verdict = "";
+        // 「没有毛病」四个字里就含着「有毛病」，先摘掉再认；两样都写了（把格式那行原样抄了回来）就看她后面写没写东西
+        var jOk = /没有?毛病|无毛病|没问题/.test(judge);
+        var jFix = /有毛病|有笔病/.test(judge.replace(/没有毛病/g, ""));
+        if (jOk && jFix) verdict = (note || ban.length) ? "fix" : "ok";
+        else if (jOk) verdict = "ok";
+        else if (jFix) verdict = "fix";
+        if (!verdict) {
+            // 没按格式来：整段像一句「没毛病」就当没毛病；有【笔病】或【别再用】就收下；什么标题都没有就把整段当成给主笔的话
+            if (!judge && !note && !ban.length && /^(?:没有?毛病|没问题)/.test(t)) verdict = "ok";
+            else if (note || ban.length) verdict = "fix";
+            else if (!judge && t.indexOf("【") < 0) { note = t; verdict = "fix"; }
+            else throw new Error("没认出【判断】：" + t.slice(0, 60));
+        }
+        if (verdict === "ok") { note = ""; ban = []; }
+        note = note.slice(0, ADR_TIC_TEXT_MAX).trim();
+        if (verdict === "fix" && !note && !ban.length) throw new Error("判了「有毛病」，但没写给主笔的话，也没点名");
+        return { verdict: verdict, note: note, ban: ban, say: say.slice(0, 160).trim() };
+    }
+
+    // 她点名的说法逐个去原文里核：一字不差出现过的才留。带省略号的句式，每一截都出现过也算。
+    function adrTicVerifyBan(ban, floors) {
+        var all = floors.map(function (f) { return f.text; }).join("\n");
+        var kept = [], dropped = [];
+        (ban || []).forEach(function (g) {
+            var hit = all.indexOf(g) >= 0;
+            if (!hit && /…|\.{3,}/.test(g)) {
+                var pieces = g.split(/[…\.]+/).map(function (s) { return s.replace(/^[，,、\s]+|[，,、\s]+$/g, ""); }).filter(function (s) { return s.length >= 2; });
+                hit = pieces.length > 0 && pieces.every(function (p) { return all.indexOf(p) >= 0; });
+            }
+            if (!hit) {
+                // 原话后面跟了说明（「眼神暗了暗：六次」）：只认冒号、括号、竖线前面那一截
+                var head = g.split(/[：:（(｜|]/)[0].trim();
+                if (head.length >= 2 && head !== g && all.indexOf(head) >= 0) { if (kept.indexOf(head) < 0) kept.push(head); return; }
+            }
+            if (hit) { if (kept.indexOf(g) < 0) kept.push(g); } else dropped.push(g);
+        });
+        return { kept: kept, dropped: dropped };
+    }
+
+    // ---- 状态行 ----
+
+    var ADR_TIC_STATUS_HINT = "没开也能点「现在看一眼」试试；「只数一数」不调模型、不花钱。看完的那几句会存着，但总开关或口癖关着时不进主模型耳朵。";
+
+    function adrTicStatus(text, color) {
+        adrTicRun.status = { text: String(text || ""), color: color || "" };
+        adrCdSetTextAll("adr044-tic-status", text, color);
+    }
+
+    function adrTicStatusForRender() {
+        if (adrTicRun.status) return adrTicRun.status;
+        return { text: ADR_TIC_STATUS_HINT, color: "" };
+    }
+
+    function adrTicTopLine() {
+        var st = adrTicState();
+        if (settings().ticEnabled !== true) return "口癖没开";
+        if (!adrDMasterEnabled()) return "口癖开着，但「小红霞正在运行」关着，不看也不贴";
+        var chat = adrLampChat();
+        var every = adrTicEvery();
+        var mine = adrTicMineList().length;
+        var head;
+        if (st.ear || st.ban.length) head = "耳边挂着" + (st.earBy === "her" ? "第 #" + st.earFloor + " 楼时她说的" : "你手写的") + (st.ban.length ? "（点名 " + st.ban.length + " 个说法）" : "");
+        else head = mine ? "耳边只挂着你自己列的 " + mine + " 个说法" : "耳边现在是空的";
+        var tail;
+        if (st.lastIdx < 0) {
+            var have = adrTicFloorsSince(chat, -1);
+            tail = have >= every ? "下一层楼落地就看第一眼" : "攒够 " + every + " 楼看第一眼（现在 " + have + " 楼）";
+        } else {
+            var left = every - adrTicFloorsSince(chat, st.lastIdx);
+            tail = left <= 0 ? "下一层楼落地就看" : "再过 " + left + " 楼看一眼";
+        }
+        return head + " · " + tail;
+    }
+
+    function adrTicSetButtons() {
+        try {
+            Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-tic-now")).forEach(function (b) { b.disabled = !!adrTicRun.busy; });
+            Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-tic-stop")).forEach(function (b) { b.disabled = !adrTicRun.busy; });
+        } catch (e) {}
+    }
+
+    function adrTicAbort() {
+        if (!adrTicRun.busy) return;
+        adrTicRun.cancel = true;
+        var fn = adrTicRun.abort;
+        adrTicRun.abort = null;
+        if (typeof fn === "function") { try { fn(); } catch (e) {} }
+    }
+
+    // ---- 看一眼 ----
+
+    // MESSAGE_RECEIVED 进门只排一拍；真正干活在 adrTicNow
+    function adrTicOnMessage() {
+        try {
+            if (!adrTicEnabled()) return;
+            if (adrTicRun.timer) clearTimeout(adrTicRun.timer);
+            adrTicRun.timer = setTimeout(function () {
+                adrTicRun.timer = null;
+                adrTicNow("message-received").catch(function (e) { try { console.warn("[Arrebol D] tic failed", e); } catch (e2) {} });
+            }, 900);
+        } catch (e) {}
+    }
+
+    async function adrTicNow(reason, force) {
+        if (!force && !adrTicEnabled()) return false;
+        if (adrTicRun.busy) { if (force) adrTicStatus("上一眼还没看完，等它回来", "#d6b177"); return false; }
+        var cfg = adrTicApiCfg();
+        if (!cfg.endpoint || !cfg.model) { adrTicStatus("没有可用的 API：" + adrTicApiNote(), "#d4726a"); return false; }
+        var homeKey = adrDChatKey();
+        adrTicRun.busy = true;
+        adrTicRun.cancel = false;
+        adrTicRun.abort = null;
+        adrTicSetButtons();
+        var idx = -1;
+        try {
+            // 楼还在出字就等它落定（导演同款证据）；等的这一段也能打断
+            await Promise.race([adrDWaitForGenerationIdle(120000), new Promise(function (resolve) { adrTicRun.abort = resolve; })]);
+            adrTicRun.abort = null;
+            if (adrTicRun.cancel) { adrTicStatus("打断了，这一眼不看", "#d6b177"); return false; }
+            if (adrDChatKey() !== homeKey) return false;
+            var chat = adrLampChat();
+            idx = findLastMessageIndex(chat);
+            if (idx < 0) { if (force) adrTicStatus("这把聊天还没有助手楼", "#d4726a"); return false; }
+            var state = adrTicState();
+            if (state.lastIdx > idx) state.lastIdx = -1;   // 上次看的那一楼已经被删掉了：从头数
+            var sig = adrLampFloorSig(chat, idx);
+            if (!force) {
+                if (sig === state.lastSig) return false;                                   // 这一版的这一楼看过了
+                // 还没看过：攒够一个间隔的楼数才看第一眼（老聊天早就够了，下一层就看）。看过之后按间隔数。
+                var since = adrTicFloorsSince(chat, state.lastIdx);
+                if (since < adrTicEvery()) {   // 还没到点
+                    adrCdSetTextAll("adr044-tic-topline", adrTicTopLine());
+                    return false;
+                }
+            }
+            var built = adrTicMessages(idx, state);
+            var got = built.got;
+            if (got.floors.length < 2) { if (force) adrTicStatus("主笔写的楼不到 2 层，连着看不出什么，多写几楼再来", "#d4726a"); return false; }
+            adrTicStatus("🖋️ 在连着读 #" + got.count.from + "–#" + got.count.to + " 这 " + got.floors.length + " 楼的文笔…", "#8ed99d");
+            var lastPaint = 0;
+            var out = await adrDChatCompletionText({
+                endpoint: cfg.endpoint, key: cfg.key, model: cfg.model, temperature: adrTicTemp(), messages: built.messages,
+                idleMs: ADR_TIC_IDLE_MS,
+                onAbortable: function (fn) { adrTicRun.abort = fn; },
+                onProgress: function (chars, thought) {
+                    var now = Date.now();
+                    if (now - lastPaint < 250) return;
+                    lastPaint = now;
+                    adrTicStatus(chars > 0 ? "🖋️ 在看这 " + got.floors.length + " 楼…已收到 " + chars + " 字" : (thought > 0 ? "🖋️ 她在想（" + thought + " 字）…" : "🖋️ 等她开口…"), "#8ed99d");
+                }
+            });
+            adrTicRun.abort = null;
+            if (adrTicRun.cancel) { var eC = new Error("已打断"); eC.name = "LampAbort"; throw eC; }
+            var res = adrTicParse(out);
+            if (adrDChatKey() !== homeKey) { adrTicStatus("中途换了聊天，这一眼作废", "#d6b177"); return false; }
+            var chat2 = adrLampChat();
+            if (!chat2[idx] || adrLampFloorSig(chat2, idx) !== sig) { adrTicStatus("#" + idx + " 在看的时候变了（重 roll / 编辑 / 删楼），这一眼作废，下一层再看", "#d6b177"); return false; }
+
+            var dropped = [];
+            if (res.verdict === "fix") {
+                var checked = adrTicVerifyBan(res.ban, got.floors);
+                res.ban = checked.kept;
+                dropped = checked.dropped;
+                if (!res.note && !res.ban.length) throw new Error("她点名的说法原文里一个都找不到（" + adrTicQuote(dropped) + "），这一眼不收");
+            }
+
+            var fresh = adrTicState();
+            fresh.lastIdx = idx;
+            fresh.lastSig = sig;
+            fresh.tally = got.tally;
+            fresh.notes.push({ f: idx, v: res.verdict, t: res.note, ban: res.ban, say: res.say, n: got.floors.length, at: Date.now() });
+            if (res.verdict === "fix") {
+                fresh.ear = res.note;
+                fresh.ban = res.ban;
+                fresh.earFloor = idx;
+                fresh.earBy = "her";
+            }
+            adrTicSaveState(fresh);
+            adrTicSync("tic-look");
+            if (res.verdict === "ok") {
+                adrTicStatus("🖋️ #" + idx + "：没毛病，耳边原来挂着的不动" + (res.say ? " · 评语：" + res.say : ""), "#8ed99d");
+            } else {
+                adrTicStatus("🖋️ #" + idx + "：有毛病 ✓ 那几句已经挂上" + (res.ban.length ? "，点名 " + res.ban.length + " 个说法" : "")
+                    + (dropped.length ? "（另有 " + dropped.length + " 个原文里找不到，没挂）" : "")
+                    + (adrTicEnabled() ? "，下一层起主模型听得到" : "（口癖或总开关关着，暂时不进主模型耳朵）")
+                    + (res.say ? " · 评语：" + res.say : ""), "#8ed99d");
+            }
+            try { console.log("[Arrebol D] tic #" + idx + " " + res.verdict + " (" + (reason || "") + ")"); } catch (eL) {}
+            return true;
+        } catch (e) {
+            if (e && e.name === "LampAbort") { adrTicStatus("这一眼打断了，耳边那几句没动", "#d6b177"); return false; }
+            adrTicStatus("这一眼没看成" + (idx >= 0 ? "（#" + idx + "）" : "") + "：" + (e && e.message ? e.message : String(e)), "#d4726a");
+            return false;
+        } finally {
+            adrTicRun.busy = false;
+            adrTicRun.abort = null;
+            adrTicRun.cancel = false;
+            adrTicSetButtons();
+        }
+    }
+
+    // 只数一数：不调模型，不花钱，不动耳边挂着的
+    function adrTicTallyNow() {
+        try {
+            var chat = adrLampChat();
+            var idx = findLastMessageIndex(chat);
+            if (idx < 0) { adrTicStatus("这把聊天还没有助手楼", "#d4726a"); return false; }
+            var state = adrTicState();
+            var got = adrTicGather(idx, state);
+            state.tally = got.tally;
+            adrTicSaveState(state);
+            adrTicRefreshFields();
+            try { Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-tic-tally-fold")).forEach(function (el) { el.open = true; }); } catch (eO) {}
+            adrTicStatus("🧮 数完了（没调模型，没花钱）：读了 " + got.count.n + " 楼，" + (got.count.list.length ? "数出 " + got.count.list.length + " 个反复出现的说法，在下面「程序数出来的重复」里" : "没数出反复出现的说法"), "#8ed99d");
+            return true;
+        } catch (e) {
+            adrTicStatus("没数成：" + (e && e.message ? e.message : String(e)), "#d4726a");
+            return false;
+        }
+    }
+
+    // 撤下：她说的那几句和她点名的说法都撤；你自己列的那份不动。记录不动。
+    function adrTicClearEar() {
+        var state = adrTicState();
+        if (!state.ear && !state.ban.length) { adrTicStatus("耳边本来就没有她说的话", "#d6b177"); return; }
+        state.ear = ""; state.ban = []; state.earFloor = -1; state.earBy = "";
+        adrTicSaveState(state);
+        adrTicSync("tic-clear");
+        adrTicStatus("撤下了。记录还在，下次到点她接着看", "#8ed99d");
+    }
+
+    // 你自己改那几句 / 改点名清单：改完点别处就生效
+    function adrTicSetEarByHand(text, banText) {
+        var state = adrTicState();
+        var changed = false;
+        if (text != null) {
+            var v = String(text).slice(0, ADR_TIC_TEXT_MAX).trim();
+            if (v !== String(state.ear || "").trim()) { state.ear = v; changed = true; }
+        }
+        if (banText != null) {
+            var b = adrTicCleanList(banText, ADR_TIC_BAN_MAX * 2, 30);
+            if (b.join("\n") !== state.ban.join("\n")) { state.ban = b; changed = true; }
+        }
+        if (!changed) return;
+        if (state.ear || state.ban.length) {
+            state.earBy = "hand";
+            var last = findLastMessageIndex(adrLampChat());
+            state.earFloor = last >= 0 ? last : -1;
+        } else { state.earBy = ""; state.earFloor = -1; }
+        adrTicSaveState(state);
+        adrTicSync("tic-hand");
+        adrTicStatus(state.ear || state.ban.length ? "按你改的挂上了 ✓" : "清空了：耳边不挂她的话了", "#8ed99d");
+    }
+
+    function adrTicResetChat(btn) {
+        if (btn && !btn.__adrTicArmed) {
+            btn.__adrTicArmed = true;
+            var old = btn.textContent;
+            btn.textContent = "再点一次：清空这把聊天的口癖记录";
+            setTimeout(function () { btn.__adrTicArmed = false; btn.textContent = old; }, 4000);
+            return;
+        }
+        if (btn) btn.__adrTicArmed = false;
+        adrTicSaveState(adrTicNormState(null));
+        adrTicSync("tic-reset");
+        adrTicStatus("这把聊天的口癖记录清空了", "#8ed99d");
+    }
+
+    // ---- 面板 ----
+
+    function adrTicLogHTML(state) {
+        if (!state.notes.length) return "（还没有记录）";
+        return state.notes.slice().reverse().map(function (n) {
+            return "#" + n.f + " · " + ADR_TIC_VERDICT_LABEL[n.v] + (n.n ? "（连着读了 " + n.n + " 楼）" : "")
+                + (n.t ? "\n" + n.t : "") + (n.ban.length ? "\n点名：" + adrTicQuote(n.ban) : "") + (n.say ? "\n评语：" + n.say : "");
+        }).join("\n\n");
+    }
+
+    function adrTicTallyHTML(state) {
+        return state.tally || "（还没数过。到点会自己数，也可以点「只数一数」。）";
+    }
+
+    // 情感页里心结下面的一格。两套皮（抽屉 / 浮窗）共用，id 相同，靠 querySelectorAll 两边同步。
+    function adrTicSectionHTML(checkClass, actionsClass) {
+        var st = settings();
+        var noteClass = checkClass === "adr048-check" ? "adr048-note" : "adr044-note";
+        var state = adrTicState();
+        var borrow = adrTicBorrow();
+        var status0 = adrTicStatusForRender();
+        return adrxDrawerStart("tic-main", "🖋️ 口癖 · 十楼一看的文笔体检（可选）", false, true)
+            + '<div class="' + noteClass + '">主模型写长了会复读：「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」，每一楼单看都没毛病，连起来看是同一个人在原地打转，而它自己写的时候感觉不到。开了口癖，每隔十楼（可调）有人替你把最近这些楼连着读一遍：程序先数出哪些说法在好几楼里反复出现，再请编辑看——同一种句式、同一种开头收尾、把话说破、套话。<b>只看文笔，不看剧情</b>。有毛病就给主模型几句话，再点名几个「接下来别再用」的原话；写得好就什么都不换。它和心结、两位导演各跑各的。</div>'
+            + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-tic-enabled"' + (st.ticEnabled === true ? " checked" : "") + '> 启用口癖（每到点调一次模型，花钱；「小红霞正在运行」关着就不看也不贴）</label>'
+            + '<label>每几楼看一眼（助手楼；默认 ' + ADR_TIC_EVERY_DEFAULT + '。一次连着读这么多楼，最少 ' + ADR_TIC_WINDOW_MIN + '、最多 ' + ADR_TIC_WINDOW_MAX + '）</label><input type="number" id="adr044-tic-every" min="2" max="50" value="' + esc(String(adrTicEvery())) + '">'
+            + '<label>用谁的 API</label><select id="adr044-tic-borrow">' + opt(borrow, "emotion", "借情感导演的") + opt(borrow, "plot", "借统筹的") + opt(borrow, "lamp", "和掌灯聊天位一样") + '</select>'
+            + '<div class="adr044-template-status" id="adr044-tic-api-note">' + esc(adrTicApiNote()) + '</div>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-tic-now"' + (adrTicRun.busy ? " disabled" : "") + '>🖋️ 现在看一眼</button><button type="button" id="adr044-tic-stop"' + (adrTicRun.busy ? "" : " disabled") + '>打断</button><button type="button" id="adr044-tic-tally">🧮 只数一数（不花钱）</button></div>'
+            + '<div class="adr044-template-status" id="adr044-tic-topline">' + esc(adrTicTopLine()) + '</div>'
+            + '<div class="adr044-template-status" id="adr044-tic-status"' + (status0.color ? ' style="color:' + esc(status0.color) + '"' : '') + '>' + esc(status0.text) + '</div>'
+            + '<label>此刻挂在主模型耳边的那几句（可以自己改，改完点别处就生效）</label>'
+            + '<textarea id="adr044-tic-ear" rows="4" placeholder="她还没说过话。到点会自己看，也可以点「现在看一眼」，或者你自己写几句。">' + esc(state.ear || "") + '</textarea>'
+            + '<label>她点名「别再用」的说法（一行一个，可以自己删改；她下次判有毛病时会换成新的）</label>'
+            + '<textarea id="adr044-tic-ban" rows="4" placeholder="还没有点名。">' + esc(state.ban.join("\n")) + '</textarea>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-tic-clear">撤下她说的</button><button type="button" id="adr044-tic-reset">清空这把聊天的记录</button></div>'
+            + '<label>我自己不想再看到的说法（一行一个，最多 ' + ADR_TIC_MINE_MAX + ' 个；所有聊天都带着，她看完也不动。开着口癖就一直挂着，不调模型）</label>'
+            + '<textarea id="adr044-tic-mine" rows="3" placeholder="比如：\n嘴角勾起一抹弧度\n眼神暗了暗">' + esc(st.ticMine || "") + '</textarea>'
+            + '<details class="adr-lamp-fold" id="adr044-tic-tally-fold"><summary>程序数出来的重复（最近一次）</summary><div class="adr-lamp-mat" id="adr044-tic-tally-text">' + esc(adrTicTallyHTML(state)) + '</div></details>'
+            + '<details class="adr-lamp-fold"><summary>最近几次她怎么看的（最新在上）</summary><div class="adr-lamp-mat" id="adr044-tic-log">' + esc(adrTicLogHTML(state)) + '</div></details>'
+            + '<details class="adr-lamp-fold"><summary>口癖的提示词（留空＝出厂）</summary>'
+            + '<textarea id="adr044-tic-preset" rows="8" placeholder="留空＝出厂提示词">' + esc(st.ticPreset || "") + '</textarea>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-tic-preset-fill">填入出厂来改</button><button type="button" id="adr044-tic-preset-reset">恢复出厂</button></div>'
+            + '<div class="adr044-template-status" id="adr044-tic-preset-note">' + esc(adrTicPresetCustom() ? "现在用的是你改过的提示词" : "现在用的是出厂提示词") + '</div>'
+            + '</details>'
+            + '<details class="adr-lamp-fold"><summary>看看挂上时固定带着的那一句、和代码接管的输出格式（不在这里改）</summary><div class="adr-lamp-mat">' + esc(ADR_TIC_FRAME + "\n\n" + ADR_TIC_RULES) + '</div></details>'
+            + '</details>';
+    }
+
+    // 只回填开关、数字、状态和记录；正在打字的框不碰
+    function adrTicRefreshFields() {
+        try {
+            var st = settings();
+            var state = adrTicState();
+            adrCdSetCheckedSafe("adr044-tic-enabled", st.ticEnabled === true);
+            adrCdSetValueSafe("adr044-tic-every", String(adrTicEvery()));
+            adrCdSetValueSafe("adr044-tic-borrow", adrTicBorrow());
+            adrCdSetValueSafe("adr044-tic-ear", state.ear || "");
+            adrCdSetValueSafe("adr044-tic-ban", state.ban.join("\n"));
+            adrCdSetValueSafe("adr044-tic-mine", st.ticMine || "");
+            adrCdSetValueSafe("adr044-tic-preset", st.ticPreset || "");
+            adrCdSetTextAll("adr044-tic-api-note", adrTicApiNote());
+            adrCdSetTextAll("adr044-tic-topline", adrTicTopLine());
+            adrCdSetTextAll("adr044-tic-tally-text", adrTicTallyHTML(state));
+            adrCdSetTextAll("adr044-tic-log", adrTicLogHTML(state));
+            adrCdSetTextAll("adr044-tic-preset-note", adrTicPresetCustom() ? "现在用的是你改过的提示词" : "现在用的是出厂提示词");
+            adrTicSetButtons();
+        } catch (e) {}
+    }
+
+    function adrTicHandleButtonId(id, btn) {
+        if (id === "adr044-tic-now") { adrTicNow("manual", true).catch(function () {}); return true; }
+        if (id === "adr044-tic-stop") { adrTicAbort(); return true; }
+        if (id === "adr044-tic-tally") { adrTicTallyNow(); return true; }
+        if (id === "adr044-tic-clear") { adrTicClearEar(); return true; }
+        if (id === "adr044-tic-reset") { adrTicResetChat(btn); return true; }
+        if (id === "adr044-tic-preset-fill") {
+            if (!adrTicPresetCustom()) { save("ticPreset", ADR_TIC_PRESET); saveNow(); }
+            adrTicRefreshFields();
+            adrCdSetTextAll("adr044-tic-preset-note", "出厂提示词填进来了，改完点别处就存。以后出厂更新不会自动跟上，想跟上点「恢复出厂」");
+            return true;
+        }
+        if (id === "adr044-tic-preset-reset") { save("ticPreset", ""); saveNow(); adrTicRefreshFields(); return true; }
+        return false;
+    }
+
+    function adrTicBindControls() {
+        try {
+            function each(id, fn) {
+                Array.prototype.slice.call(rootDoc().querySelectorAll("#" + id)).forEach(function (el) {
+                    if (!el || el.__adrTicBound) return;
+                    el.__adrTicBound = true;
+                    fn(el);
+                });
+            }
+            function tap(el) { ["pointerdown", "touchstart", "mousedown"].forEach(function (evt) { el.addEventListener(evt, function () { adrCdTouch(el); if (String(el.tagName || "").toLowerCase() === "select") el.__adrCdPickerOpenAt = Date.now(); }, { passive: true }); }); }
+            function typing(el) {
+                el.addEventListener("focus", function () { el.__adrCdTyping = true; });
+                el.addEventListener("blur", function () { setTimeout(function () { el.__adrCdTyping = false; }, 400); });
+            }
+            function mirror(id, el, v) {
+                try { Array.prototype.slice.call(rootDoc().querySelectorAll("#" + id)).forEach(function (other) { if (other !== el) other.value = v; }); } catch (e) {}
+            }
+            each("adr044-tic-enabled", function (el) {
+                tap(el);
+                el.addEventListener("change", function () {
+                    adrCdTouch(el); save("ticEnabled", !!el.checked); saveNow();
+                    adrTicSync("tic-toggle");
+                    adrTicStatus(el.checked ? "口癖开了：到点她会连着读一遍最近这些楼（花钱）。你自己列的说法现在就挂上了" : "口癖关了：耳边的都撤下了，记录留着", "#8ed99d");
+                });
+            });
+            each("adr044-tic-every", function (el) {
+                typing(el);
+                el.addEventListener("change", function () { save("ticEvery", Number(el.value)); var n = adrTicEvery(); save("ticEvery", n); el.value = String(n); saveNow(); adrTicRefreshFields(); });
+            });
+            each("adr044-tic-borrow", function (el) {
+                tap(el);
+                el.addEventListener("change", function () {
+                    adrCdTouch(el); el.__adrCdPickerOpenAt = 0;
+                    save("ticBorrow", ADR_TIC_BORROW_LABEL[el.value] ? String(el.value) : "emotion"); saveNow();
+                    adrTicRefreshFields();
+                });
+            });
+            each("adr044-tic-ear", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    var v = String(el.value || "");
+                    mirror("adr044-tic-ear", el, v);
+                    adrTicSetEarByHand(v, null);
+                });
+            });
+            each("adr044-tic-ban", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    var v = String(el.value || "");
+                    mirror("adr044-tic-ban", el, v);
+                    adrTicSetEarByHand(null, v);
+                });
+            });
+            each("adr044-tic-mine", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    var v = String(el.value || "");
+                    save("ticMine", v.trim() ? v : ""); saveNow();
+                    mirror("adr044-tic-mine", el, v);
+                    adrTicSync("tic-mine");
+                    var n = adrTicMineList().length;
+                    adrTicStatus(n ? "记下了 ✓ 你自己列了 " + n + " 个说法" + (adrTicEnabled() ? "，已经挂上" : "（口癖或总开关关着，暂时不挂）") : "清空了：你自己那份没有说法了", "#8ed99d");
+                });
+            });
+            each("adr044-tic-preset", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    var v = String(el.value || "");
+                    save("ticPreset", v.trim() ? v : ""); saveNow();
+                    mirror("adr044-tic-preset", el, v);
+                    adrCdSetTextAll("adr044-tic-preset-note", adrTicPresetCustom() ? "存下了 ✓ 现在用的是你改过的提示词" : "留空了：用出厂提示词");
+                });
+            });
+        } catch (e) {
+            try { console.warn("[Arrebol D] tic bind failed", e); } catch (e2) {}
+        }
+    }
+
+    try {
+        rootWin().__adrTicTest = {
+            now: adrTicNow, onMessage: adrTicOnMessage, parse: adrTicParse, state: adrTicState, saveState: adrTicSaveState, normState: adrTicNormState,
+            earText: adrTicEarText, restore: adrTicRestoreFloat, floorsSince: adrTicFloorsSince, floors: adrTicFloors, prose: adrTicProse,
+            count: adrTicCount, recheck: adrTicRecheck, tallyText: adrTicTallyText, tallyNow: adrTicTallyNow, edges: adrTicEdges, gather: adrTicGather,
+            messages: adrTicMessages, verifyBan: adrTicVerifyBan, cleanList: adrTicCleanList, mineList: adrTicMineList,
+            enabled: adrTicEnabled, every: adrTicEvery, window: adrTicWindow, apiCfg: adrTicApiCfg, apiNote: adrTicApiNote, topLine: adrTicTopLine,
+            clearEar: adrTicClearEar, setEar: adrTicSetEarByHand, reset: adrTicResetChat, abort: adrTicAbort, run: adrTicRun,
+            preset: ADR_TIC_PRESET, rules: ADR_TIC_RULES, frame: ADR_TIC_FRAME, epKey: ADR_TIC_EP_KEY, presetText: adrTicPresetText
+        };
+    } catch (eTicHook) {}
+    // ================= 口癖 模块结束 =================
+
     function opt(cur, val, label) {
         return '<option value="' + val + '"' + (String(cur) === String(val) ? " selected" : "") + '>' + label + '</option>';
     }
@@ -10326,6 +11337,7 @@
 
         return '<div class="adr044-page" id="adr044-page-' + type + '"' + (st.activeTab === type ? '' : ' style="display:none"') + '>'
             + (type === "emotion" ? adrKnotSectionHTML("adr044-check", "adr044-actions") : "")   // v1.55.0 心结：情感页里独立的一格
+            + (type === "emotion" ? adrTicSectionHTML("adr044-check", "adr044-actions") : "")    // v1.57.0 口癖：心结下面的一格
             + adrxDrawerStart('api-' + type, title + ' · API 配置', false, true)
             + '<label>API 预设</label>'
             + '<div class="adr044-template-compact adr044-api-profile-compact">'
@@ -10633,6 +11645,7 @@
             try { adrLampRefreshPanelFields(); } catch (eLampRefresh) {}   // v1.39.0
             try { adrTheaterRefreshFields(false); } catch (eTheaterRefresh) {}   // v1.43.0 只回填开关与下拉，不冲掉正在写的主题
             try { adrKnotRefreshFields(); } catch (eKnotRefresh) {}   // v1.55.0 心结：正在打字的框不碰
+            try { adrTicRefreshFields(); } catch (eTicRefresh) {}   // v1.57.0 口癖：同上
             adrDRefreshMasterToggleUI();
             adrDUpdateAutoCounters();
         } catch (e) {
@@ -12043,6 +13056,7 @@
             try { adrLampBindControls(); } catch (eLampBind) {} // v1.39.0：掌灯页控件（幂等）
             try { adrTheaterBindControls(); } catch (eTheaterBind) {} // v1.43.0：红霞剧场控件（幂等）
             try { adrKnotBindControls(); } catch (eKnotBind) {} // v1.55.0：心结控件（幂等）
+            try { adrTicBindControls(); } catch (eTicBind) {} // v1.57.0：口癖控件（幂等）
             if (!rootWin().adrDStableAutoSaveBound) {
                 rootWin().adrDStableAutoSaveBound = true;
                 rootDoc().addEventListener("input", function (ev) {
@@ -12094,6 +13108,10 @@
         // v1.55.0 心结按钮：同样双注册
         ["adr044-knot-now", "adr044-knot-stop", "adr044-knot-clear", "adr044-knot-reset", "adr044-knot-preset-fill", "adr044-knot-preset-reset"].forEach(function (kid) {
             ids[kid] = function () { adrKnotHandleButtonId(kid, qForm(kid)); };
+        });
+        // v1.57.0 口癖按钮：同样双注册
+        ["adr044-tic-now", "adr044-tic-stop", "adr044-tic-tally", "adr044-tic-clear", "adr044-tic-reset", "adr044-tic-preset-fill", "adr044-tic-preset-reset"].forEach(function (tcid) {
+            ids[tcid] = function () { adrTicHandleButtonId(tcid, qForm(tcid)); };
         });
         ids["adr044-api-profile-save-cd"] = function () { adrDSaveCurrentApiProfile("cd"); };
         ids["adr044-api-profile-delete-cd"] = function () { adrDRequestDeleteCurrentApiProfile("cd"); };
@@ -12453,6 +13471,7 @@
 
         return '<div class="adr048-page" id="adr048-page-' + type + '"' + (st.activeTab === type ? '' : ' style="display:none"') + '>'
             + (type === "emotion" ? adrKnotSectionHTML("adr048-check", "adr048-actions") : "")   // v1.55.0 心结：情感页里独立的一格
+            + (type === "emotion" ? adrTicSectionHTML("adr048-check", "adr048-actions") : "")    // v1.57.0 口癖：心结下面的一格
             + adrxDrawerStart('api-' + type, title + ' · API 配置', false, true)
             + '<label>API 预设</label>'
             + '<div class="adr044-template-compact adr044-api-profile-compact">'
@@ -14367,7 +15386,7 @@
                 if (types.CHAT_CHANGED) {
                     es.on(types.CHAT_CHANGED, function () {
                         try { adrDAbortRunIfChatSwitched("chat-changed"); } catch (eSw) {}
-                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); try { adrLampOnChatChanged(); } catch (eLampCc) {} try { adrKnotRefreshFields(); } catch (eKnotCc) {} }, 900);
+                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); try { adrLampOnChatChanged(); } catch (eLampCc) {} try { adrKnotRefreshFields(); } catch (eKnotCc) {} try { adrTicRefreshFields(); } catch (eTicCc) {} }, 900);
                     });
                 }
                 // v1.39.0 掌灯页：新楼落地后素材要跟上（最新一楼变了）。
@@ -14378,6 +15397,7 @@
                         try { adrLampAutoQuipOnMessage(); } catch (eLampQuip) {}   // v1.41.0 自动蛐蛐（开关默认关）
                         try { adrTheaterOnMessage(); } catch (eTheater) {}          // v1.43.0 红霞剧场（开关默认关）
                         try { adrKnotOnMessage(); } catch (eKnot) {}                // v1.55.0 心结（开关默认关）
+                        try { adrTicOnMessage(); } catch (eTic) {}                  // v1.57.0 口癖（开关默认关）
                     });
                 }
             }
@@ -14398,6 +15418,7 @@
                             adrDScheduleAutoTriggerCheck("poll-chat-key-change");
                             adrDRestoreFloatForCurrentChat("poll-chat-key-change");
                             try { adrKnotRefreshFields(); } catch (eKnotPoll) {}   // v1.55.0：换了聊天，心结那一格回填成新聊天的
+                            try { adrTicRefreshFields(); } catch (eTicPoll) {}     // v1.57.0：口癖那一格同理
                         }
                         try { adrDFloorPulse(); } catch (ePulse) {}   // v1.38.5：顺手采一次最后一楼的字数
                         var len = adrDCurrentMessageTailForPoll();
@@ -14514,6 +15535,10 @@
             // v1.55.0：心结按钮进兜底表。
             if (id.indexOf("adr044-knot-") === 0) {
                 if (adrKnotHandleButtonId(id, btn)) return true;
+            }
+            // v1.57.0：口癖按钮进兜底表。
+            if (id.indexOf("adr044-tic-") === 0) {
+                if (adrTicHandleButtonId(id, btn)) return true;
             }
             // v1.46.0 小红霞三个位（聊天 / 执笔 / 剧场）的 API 预设「保存」「删除」：id 不以 lamp- / pen- / stage- 开头，上面两条路由接不到，单独进兜底表
             if (adrHxApiHandleButtonId(id, btn)) return true;
