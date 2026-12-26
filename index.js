@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.57.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.58.0｜ripple & GPT & Claude
+ * v1.58.0 第十一套配色「隔雾看霞」：浮窗里垫的是酒馆正在用的那张壁纸，位置和外面对齐，上面一层雾；壁纸换了它跟着换，深浅、字色、主题色都从壁纸上量，保证字看得清。雾有多厚自己拉（共享设置里一条滑杆，只在这套配色下出现）。浮标、内嵌抽屉、放大编辑一起换。壁纸只在换的时候读一次、在小画布上糊好当静态底图，不用实时毛玻璃（提议 江「增加一个 ui，透明，底色适配酒馆背景那种透明的，或者一层雾，自适应，包括浮标」；施工 Claude）
  * v1.57.0 口癖：统筹页最上面一格独立的可选板块（情感配心结，统筹配口癖）。每十层助手楼（可调）把最近这些楼连着读一遍，只看文笔、不看剧情，看两层——说法：程序先数出在好几楼里反复出现的说法（不花钱），编辑再看句式、说破和套话；结构：程序量出每一楼的骨架（几段、怎么起头、收在什么上），编辑再看是不是每楼同一种开头、同一种收尾、同一副排法，结构不换也算毛病。有毛病就给主模型几句话（说法怎么改、结构怎么换着来），并点名几个「别再用」的原话（逐个去原文里核过才挂），写得好就不换稿；读者自己最烦的说法可以另列一份一直挂着；自己的贴耳格和聊天级记录，默认关（提议 江「来一个格子就专门，十篇一看，就检查写作能力，不看剧情，就看写作质量」「情感导演搭配心结，统筹才应该搭配口癖」「结构不换也要求换换，比如结尾也是多样化的」；施工 Claude）
  * v1.56.1 蛐蛐减负：每记一笔不再立刻催酒馆把整份聊天重存一遍，一来一回合并成一次（她还在出字就等，切后台立刻存，这一笔先落本机镜像，文件比镜像旧时用镜像）；本机镜像只留最近 8 把聊天，不再越攒越沉；对话区只画最近 40 句，更早的收成一行、点了才全画，发给她的历史一句不少。
  * v1.56.0 蛐蛐里她替你写的回复单独放进一个框：她把可以原样发出去的那段用 [[回复]]…[[/回复]] 包起来，面板把标记里的字另摆在对话区下面，能改两笔、一点就复制、也能直接放进酒馆输入框；一次给了几个回法可以换着看；气泡里画成小卡、标记不显示。对话记录存的仍是带标记的原话，上下文不断（提议 江「仿照改写那一块，有一个单独的框……现在是在一大段话里复制，特别麻烦」「我又怕上下文不连贯」；施工 Claude）
@@ -136,7 +137,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.57.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.58.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -156,7 +157,8 @@
         popupClearVeil: true,       // 浮窗周围不盖毛玻璃。v1.49.0 是默认关的试验开关；江在 iPhone 上两枚都验过没事，v1.50.0 起默认开，开关留着当退路
         popupSkinV150: false,       // 一次性迁移记号：v1.49.0 存下来的「关」是那一版的默认值，不是谁选的；升上来时打开一次，之后听人的
         // 留白版式 v1.49.0–1.50.0 也有一枚开关（popupAiry）；v1.50.1 起它就是浮窗的样子，不再能退回旧版式，开关和这个设置都撤了
-        themePalette: "",          // dusk / sunset / pearl / celadon / wine / morandi / skyrose / ink / pine / scarlet; empty migrates the previous light switch.
+        themePalette: "",          // dusk / sunset / pearl / celadon / wine / morandi / skyrose / ink / pine / scarlet / glass; empty migrates the previous light switch.
+        glassFog: 35,               // v1.58.0 「隔雾看霞」的雾有多厚：0 = 清透，100 = 浓雾。只有这一套配色用它
         dawnTheme: false,           // v1.14.4 开灯：浮窗朝霞浅色皮，默认关（暗河红霞）
         showAutoTriggerPopup: true,
         streamEnabled: true,        // v1.27.1 导演请求流式接收；中转站不支持流式时可关
@@ -922,6 +924,9 @@
 
         var pcv = qForm("adr044-popup-clear-veil");
         if (pcv) save("popupClearVeil", !!pcv.checked);
+
+        var gfog = qForm("adr044-glass-fog");
+        if (gfog) save("glassFog", adrGlassFog(gfog.value));
 
         adr048ApplyFabTheme();
 
@@ -11549,6 +11554,7 @@
             + '<label class="adr044-check"><input type="checkbox" id="adr044-show-floating-window"' + (st.showFloatingWindow ? " checked" : "") + '> 显示小红霞浮窗</label>'
             + '<label class="adr044-check"><input type="checkbox" id="adr044-fab-motion"' + (st.fabMotion !== false ? " checked" : "") + '> 浮标流动动效（怀疑手机发烫可以关掉对比）</label>'
             + '<label class="adr044-check"><input type="checkbox" id="adr044-popup-clear-veil"' + (adr048PopupFlag("popupClearVeil") ? " checked" : "") + '> 浮窗周围不盖毛玻璃（浮窗打不开或不对劲，就到酒馆扩展页的小红霞抽屉里取消这一枚）</label>'
+            + adrGlassFogRowHTML()
             + '<label class="adr044-check"><input type="checkbox" id="adr044-show-auto-trigger-popup"' + (st.showAutoTriggerPopup !== false ? " checked" : "") + '> 导演上岗前先打个招呼</label>'
             + '<label class="adr044-check"><input type="checkbox" id="adr044-stream-enabled"' + (st.streamEnabled !== false ? " checked" : "") + '> 流式接收导演稿（thinking 模型建议开；中转站不支持流式就关掉）</label>'
             + adrxDrawerStart("shared-adv", "⚙️ 进阶开关（默认已调好，一般不用动）", false)
@@ -11700,6 +11706,7 @@
             adrDSetAllById("adr044-show-floating-window", "", st.showFloatingWindow);
             adrDSetAllById("adr044-fab-motion", "", st.fabMotion !== false);
             adrDSetAllById("adr044-popup-clear-veil", "", adr048PopupFlag("popupClearVeil"));
+            adrGlassSyncFogFields();
             adrDSetAllById("adr044-float-inject", "", st.floatInjectEnabled !== false);
             adrDSetAllById("adr044-float-keep-both", "", st.floatKeepBoth !== false);
             adrDSetAllById("adr044-float-depth", String(st.floatDepth != null ? st.floatDepth : 2));
@@ -13057,6 +13064,7 @@
             ov.id = "adrx-editor";
             ov.setAttribute("data-arb-theme", theme);
             ov.setAttribute("data-adr-palette", adr048Palette());
+            try { adrGlassPaintEditor(ov, theme); } catch (eGlassEd) {}
             ov.setAttribute("role", "dialog");
             ov.setAttribute("aria-modal", "true");
             ov.innerHTML = ''
@@ -13322,6 +13330,8 @@
                 adr048ApplyFabTheme();   // 立即生效，不重建浮标
             });
         }
+
+        adrGlassBindFog();
 
         // 「不盖毛玻璃」开关：一改就落盘（万一打开后页面不对，刷新回来还是这次选的，能去抽屉里关），并立刻套到开着的浮窗上
         [["adr044-popup-clear-veil", "popupClearVeil"]].forEach(function (pair) {
@@ -13669,6 +13679,7 @@
             + '<label class="adr048-check"><input type="checkbox" id="adr044-show-floating-window"' + (st.showFloatingWindow ? " checked" : "") + '> 显示小红霞浮窗</label>'
             + '<label class="adr048-check"><input type="checkbox" id="adr044-fab-motion"' + (st.fabMotion !== false ? " checked" : "") + '> 浮标流动动效（怀疑手机发烫可以关掉对比）</label>'
             + '<label class="adr048-check"><input type="checkbox" id="adr044-popup-clear-veil"' + (adr048PopupFlag("popupClearVeil") ? " checked" : "") + '> 浮窗周围不盖毛玻璃（浮窗打不开或不对劲，就到酒馆扩展页的小红霞抽屉里取消这一枚）</label>'
+            + adrGlassFogRowHTML()
             + '<label class="adr048-check"><input type="checkbox" id="adr044-show-auto-trigger-popup"' + (st.showAutoTriggerPopup !== false ? " checked" : "") + '> 导演上岗前先打个招呼</label>'
             + '<label class="adr048-check"><input type="checkbox" id="adr044-stream-enabled"' + (st.streamEnabled !== false ? " checked" : "") + '> 流式接收导演稿（thinking 模型建议开；中转站不支持流式就关掉）</label>'
 
@@ -13848,7 +13859,8 @@
             var dawn = !adr048IsDarkPalette(palette);
             var wine = palette === "wine";
             var pine = palette === "pine", inkPal = palette === "ink";
-            var ownDark = wine || pine;   // 自带整套令牌的深色配色：壳体的底和字走变量，不用夜色那套行内值
+            var glass = palette === "glass";
+            var ownDark = wine || pine || glass;   // 自带整套令牌的深色配色：壳体的底和字走变量，不用夜色那套行内值
             p.setAttribute("data-arb-theme", dawn ? "dawn" : "dusk");
             p.setAttribute("data-adr-palette", palette);
 
@@ -13864,7 +13876,7 @@
                 var veil = palette === "celadon" ? "rgba(205,220,228,.42)"
                     : (palette === "morandi" ? "rgba(214,192,196,.42)"
                     : (palette === "skyrose" ? "rgba(226,214,234,.40)"
-                    : (inkPal ? "rgba(238,238,236,.46)" : (palette === "scarlet" ? "rgba(240,214,218,.42)" : "rgba(228,207,224,.40)"))));
+                    : (inkPal ? "rgba(238,238,236,.46)" : (palette === "scarlet" ? "rgba(240,214,218,.42)" : (glass ? "rgba(255,255,255,.16)" : "rgba(228,207,224,.40)")))));
                 if (mode.clear) {
                     // 不盖毛玻璃：幕布透明，而且不接点击——浮窗万一没画出来，页面也不会被一层看不见的东西盖死。
                     // transform 是为了让幕布继续当浮窗的定位参照：原来靠 backdrop-filter 顺带当着，去掉模糊以后这层关系要自己留住。
@@ -13899,6 +13911,14 @@
                         : (wine ? "0 26px 70px rgba(30,3,15,.62), 0 0 0 1px rgba(226,166,186,.08)" : "0 26px 70px rgba(5,3,20,.58), 0 0 0 1px rgba(183,157,220,.06)")));
             }
             if (!mode.airy) { try { var tabsOff = p.querySelector(".adr-top-tabs[data-hx-stuck]"); if (tabsOff) tabsOff.removeAttribute("data-hx-stuck"); } catch (eTabs) {} }
+
+            if (shell) {
+                if (glass) {
+                    adr048SetImportant(shell, "border", dawn ? "1px solid rgba(255,255,255,.62)" : "1px solid rgba(255,255,255,.20)");
+                    if (mode.clear) adr048SetImportant(shell, "box-shadow", dawn ? "0 30px 60px -30px rgba(20,24,40,.46), 0 8px 24px -14px rgba(20,24,40,.26)" : "0 30px 60px -28px rgba(0,0,0,.70), 0 8px 24px -14px rgba(0,0,0,.44)");
+                }
+                adrGlassPaintPanel(p, shell);
+            }
 
             var tg = d.querySelector("#adr048-theme-toggle");
             if (tg) {
@@ -14142,12 +14162,14 @@
     // v1.51.0：第八套「素笺墨白」（ink），浅色，纯黑白；第九套「松烟月色」（pine），深色组第三员，松烟墨绿打底、月色淡金点睛。
     // 顺序：夜色 → 粉霞 → 雾珠 → 天青 → 红霞 → 烟粉 → 晴空 → 墨白 → 松烟 → 回到夜色。这两套的浮标各有自己的图案。
     // v1.54.0：第十套「绯霞星屑」（scarlet），浅色。红云、白雾、一带星屑和几片彩虹光斑；台头压在红云上，字是白的。接在松烟后面。
-    var ADR_PALETTES = ["dusk", "sunset", "pearl", "celadon", "wine", "morandi", "skyrose", "ink", "pine", "scarlet"];
+    // v1.58.0：第十一套「隔雾看霞」（glass），没有自己的底色：透出酒馆的壁纸，上面一层雾；深浅跟着壁纸走。接在绯霞后面。
+    var ADR_PALETTES = ["dusk", "sunset", "pearl", "celadon", "wine", "morandi", "skyrose", "ink", "pine", "scarlet", "glass"];
     var ADR_DARK_PALETTES = ["dusk", "wine", "pine"];
-    var ADR_PALETTE_LABEL = { dusk: "暗河夜色", sunset: "粉霞水光", pearl: "雾珠月汐", celadon: "天青如梦", wine: "暗河红霞", morandi: "莫兰迪烟粉", skyrose: "晴空粉霞", ink: "素笺墨白", pine: "松烟月色", scarlet: "绯霞星屑" };
-    var ADR_PALETTE_ICON = { dusk: "🌙", sunset: "🌸", pearl: "🫧", celadon: "🕊️", wine: "🌹", morandi: "🎀", skyrose: "🌤️", ink: "◐", pine: "🌲", scarlet: "✨" };
+    var ADR_PALETTE_LABEL = { dusk: "暗河夜色", sunset: "粉霞水光", pearl: "雾珠月汐", celadon: "天青如梦", wine: "暗河红霞", morandi: "莫兰迪烟粉", skyrose: "晴空粉霞", ink: "素笺墨白", pine: "松烟月色", scarlet: "绯霞星屑", glass: "隔雾看霞" };
+    var ADR_PALETTE_ICON = { dusk: "🌙", sunset: "🌸", pearl: "🫧", celadon: "🕊️", wine: "🌹", morandi: "🎀", skyrose: "🌤️", ink: "◐", pine: "🌲", scarlet: "✨", glass: "🌫️" };
 
-    function adr048IsDarkPalette(palette) { return ADR_DARK_PALETTES.indexOf(palette) >= 0; }
+    // 「隔雾看霞」没有固定的深浅：壁纸暗就是深色，壁纸亮就是浅色（adrGlassDark 说了算）
+    function adr048IsDarkPalette(palette) { return palette === "glass" ? adrGlassDark() : ADR_DARK_PALETTES.indexOf(palette) >= 0; }
 
     // Keep the previous light/dark attribute for shared layout; palette selects the colors.
     function adr048Palette() {
@@ -14155,6 +14177,547 @@
         if (ADR_PALETTES.indexOf(st.themePalette) !== -1) return st.themePalette;
         return st.dawnTheme === true ? "sunset" : "dusk";
     }
+
+    // ===== v1.58.0 第十一套配色「隔雾看霞」（glass）=====
+    // 这一套没有自己的底色：找到酒馆正在用的壁纸，照原来的位置铺在浮窗底下，上面盖一层雾，看上去就是透的。
+    // 为什么不直接把底改成半透明、或者用实时毛玻璃（backdrop-filter）：
+    //   · 半透明会把背后楼里的字一起透上来，和面板的字叠在一起，读不了；
+    //   · 实时毛玻璃要跟着背后的楼一帧一帧重算，手机上费电；v1.48.0 浮窗换皮后 iPhone 卡死过，原因没查实，不去碰它。
+    // 做法：壁纸读一次，缩成一张长边 480 像素的小画布；雾要多糊就在这张小图上糊好，当一张静态底图贴回去。
+    // 自适应：同一张小图拿来量明暗和主色——壁纸暗就用深雾浅字，壁纸亮就用浅雾深字；
+    //   雾的下限按「最不好读的那片壁纸上，字也还看得清」算，所以花的壁纸雾会自己厚一点。
+    // 壁纸、酒馆主题、屏幕尺寸变了就重量一次；换到别的配色时，监听、底图、变量全部收走。
+    var ADR_GLASS_LONG = 480;
+    var ADR_GLASS_VARS = ["fog", "a", "ink", "muted", "faint", "acc", "acc2", "acc-ink", "base", "wall-img", "wall-size", "tab-pos", "fab-fog", "fab-a", "fab-ink", "veil"];
+    var adrGlass = { on: false, seq: 0, key: "", state: "none", wall: null, img: null, url: "", sharp: null, soft: null, tone: "", look: null, timer: 0, tries: 0, mo: null, raf: 0 };
+
+    function adrGlassFog(v) {
+        var raw = v === undefined ? settings().glassFog : v;
+        var n = raw === null || raw === "" || raw === undefined ? 35 : Number(raw);
+        return isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 35;
+    }
+    function adrGlassOn() { try { return adr048Palette() === "glass"; } catch (e) { return false; } }
+
+    // —— 颜色 ——
+    function adrGlassRGBA(str) {
+        var s = String(str || "").trim().toLowerCase();
+        if (s === "transparent") return [0, 0, 0, 0];
+        var m = s.match(/^(rgba?|color)\((.*)\)$/);
+        if (!m) return null;
+        var srgb = m[1] === "color";
+        if (srgb && m[2].indexOf("srgb ") !== 0) return null;
+        var n = m[2].replace(/^srgb /, "").match(/-?[\d.]+(?:e-?\d+)?%?/g) || [];
+        if (n.length < 3) return null;
+        var k = srgb ? 255 : 1;
+        var a = n.length > 3 ? parseFloat(n[3]) / (/%$/.test(n[3]) ? 100 : 1) : 1;
+        return [parseFloat(n[0]) * k, parseFloat(n[1]) * k, parseFloat(n[2]) * k, a];
+    }
+    function adrGlassOver(top, under, a) {
+        var k = a === undefined ? (top.length > 3 ? top[3] : 1) : a;
+        return [top[0] * k + under[0] * (1 - k), top[1] * k + under[1] * (1 - k), top[2] * k + under[2] * (1 - k)];
+    }
+    function adrGlassLum(c) {
+        var f = function (v) { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]);
+    }
+    function adrGlassContrast(a, b) {
+        var x = adrGlassLum(a), y = adrGlassLum(b);
+        return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    }
+    function adrGlassFromHSL(h, s, l) {
+        var f = function (n) {
+            var k = (n + h / 30) % 12;
+            return 255 * (l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1)));
+        };
+        return [f(0), f(8), f(4)];
+    }
+    function adrGlassToHSL(c) {
+        var r = c[0] / 255, g = c[1] / 255, b = c[2] / 255;
+        var mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+        if (d < 1e-6) return [0, 0, l];
+        var h = mx === r ? ((g - b) / d + 6) % 6 : (mx === g ? (b - r) / d + 2 : (r - g) / d + 4);
+        return [h * 60, d / (1 - Math.abs(2 * l - 1)), l];
+    }
+    function adrGlassTriple(c) { return Math.round(c[0]) + ", " + Math.round(c[1]) + ", " + Math.round(c[2]); }
+
+    // —— 酒馆这一边 ——
+    function adrGlassView() {
+        var d = rootDoc(), w = rootWin();
+        return { w: w.innerWidth || (d.documentElement && d.documentElement.clientWidth) || 0, h: w.innerHeight || (d.documentElement && d.documentElement.clientHeight) || 0 };
+    }
+    function adrGlassBase() {
+        var c = [255, 255, 255];
+        try {
+            var d = rootDoc(), w = rootWin();
+            [d.documentElement, d.body].forEach(function (el) {
+                var bg = adrGlassRGBA(w.getComputedStyle(el).backgroundColor);
+                if (bg) c = adrGlassOver(bg, c);
+            });
+        } catch (e) {}
+        return c;
+    }
+    // 酒馆主题的字是浅的，就当它是深色主题。壁纸量不出来、或者深浅两种雾都差不多时听它的
+    function adrGlassThemeDark() {
+        try {
+            var c = adrGlassRGBA(rootWin().getComputedStyle(rootDoc().body).color);
+            if (c) return adrGlassLum(c) > 0.3;
+        } catch (e) {}
+        return true;
+    }
+    function adrGlassDark() { return adrGlass.tone ? adrGlass.tone === "dark" : adrGlassThemeDark(); }
+
+    // 按最外层的逗号拆（多层背景）
+    function adrGlassSplit(text) {
+        var out = [], depth = 0, quote = "", cur = "", s = String(text || "");
+        for (var i = 0; i < s.length; i++) {
+            var ch = s.charAt(i);
+            if (quote) { if (ch === "\\") { cur += ch + s.charAt(++i); continue; } if (ch === quote) quote = ""; }
+            else if (ch === '"' || ch === "'") quote = ch;
+            else if (ch === "(") depth++;
+            else if (ch === ")") depth--;
+            else if (ch === "," && !depth) { out.push(cur.trim()); cur = ""; continue; }
+            cur += ch;
+        }
+        if (cur.trim()) out.push(cur.trim());
+        return out;
+    }
+    // 找正在显示的那张壁纸：聊天区自己铺了整张图的美化优先，然后是酒馆的壁纸层，再是写在页面上的
+    function adrGlassFindWall() {
+        var d = rootDoc(), w = rootWin(), v = adrGlassView();
+        var list = [["#chat", "", 1], ["#sheld", "", 1], ["#bg_custom", ""], ["#bg1", ""], ["body", "::before"], ["body", ""], ["html", ""]];
+        for (var i = 0; i < list.length; i++) {
+            try {
+                var el = d.querySelector(list[i][0]);
+                if (!el) continue;
+                var cs = w.getComputedStyle(el, list[i][1] || null);
+                if (!cs || cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) < 0.05) continue;
+                if (list[i][1] && (!cs.content || cs.content === "none" || cs.content === "normal")) continue;
+                var image = cs.backgroundImage || "";
+                if (/cross-fade\(/.test(image)) return { pending: true };   // 酒馆换壁纸有一段渐变，等它换完
+                var layers = adrGlassSplit(image), at = -1;
+                for (var j = 0; j < layers.length; j++) if (/^url\(/.test(layers[j])) { at = j; break; }
+                if (at < 0) continue;
+                var m = layers[at].match(/^url\(\s*"((?:[^"\\]|\\.)*)"\s*\)/) || layers[at].match(/^url\(\s*'?([^')]*)'?\s*\)/);
+                var url = m ? m[1].replace(/\\(.)/g, "$1") : "";
+                if (!url) continue;
+                var pick = function (prop) { var p = adrGlassSplit(prop); return p.length ? p[at % p.length] : ""; };
+                var size = pick(cs.backgroundSize) || "auto";
+                var whole = /^(body|html)$/.test(list[i][0]) || pick(cs.backgroundAttachment) === "fixed";
+                var r = whole ? null : el.getBoundingClientRect();
+                var area = r ? { x: r.left, y: r.top, w: r.width, h: r.height } : { x: 0, y: 0, w: v.w, h: v.h };
+                if (!(area.w > 0) || !(area.h > 0)) continue;
+                if (list[i][2] && (!/cover|100%/.test(size) || area.w * area.h < v.w * v.h * 0.6)) continue;   // 聊天区角上的小花纹不算壁纸
+                return { url: url, area: area, size: size, pos: pick(cs.backgroundPosition) || "0% 0%", repeat: pick(cs.backgroundRepeat) || "repeat",
+                    opacity: Math.min(1, Number(cs.opacity) || 1), filter: cs.filter && cs.filter !== "none" ? cs.filter : "" };
+            } catch (e) {}
+        }
+        return null;
+    }
+    // 照 background-size / position 的规矩算出图画在哪儿（屏幕坐标）
+    function adrGlassPlace(wall, iw, ih) {
+        var A = wall.area, w, h, s;
+        iw = iw || A.w; ih = ih || A.h;
+        if (wall.size === "cover" || wall.size === "contain") {
+            s = wall.size === "cover" ? Math.max(A.w / iw, A.h / ih) : Math.min(A.w / iw, A.h / ih);
+            w = iw * s; h = ih * s;
+        } else {
+            var t = wall.size.split(/\s+/);
+            var len = function (tok, full) { return !tok || tok === "auto" ? null : (/%$/.test(tok) ? parseFloat(tok) / 100 * full : parseFloat(tok)); };
+            w = len(t[0], A.w); h = len(t[1], A.h);
+            if (!(w > 0) && !(h > 0)) { w = iw; h = ih; }
+            else if (!(h > 0)) h = w * ih / iw;
+            else if (!(w > 0)) w = h * iw / ih;
+        }
+        var off = function (tok, room) {
+            var sum = 0;
+            String(tok || "0%").replace(/(-?[\d.]+)(%|px)/g, function (_, n, u) { sum += u === "%" ? parseFloat(n) / 100 * room : parseFloat(n); });
+            return sum;
+        };
+        var p = String(wall.pos).match(/calc\([^)]*\)|\S+/g) || [];
+        return { x: A.x + off(p[0], A.w - w), y: A.y + off(p[1] || "50%", A.h - h), w: w, h: h };
+    }
+
+    // —— 小画布 ——
+    function adrGlassDraw() {
+        var v = adrGlassView(), wall = adrGlass.wall, base = adrGlassBase();
+        if (!(v.w > 0) || !(v.h > 0)) return null;
+        var k = Math.min(1, ADR_GLASS_LONG / Math.max(v.w, v.h));
+        var cv = rootDoc().createElement("canvas");
+        cv.width = Math.max(1, Math.round(v.w * k)); cv.height = Math.max(1, Math.round(v.h * k));
+        var g = cv.getContext && cv.getContext("2d", { willReadFrequently: true });
+        if (!g) return null;
+        g.fillStyle = "rgb(" + adrGlassTriple(base) + ")";
+        g.fillRect(0, 0, cv.width, cv.height);
+        if (wall && adrGlass.img) {
+            var q = adrGlassPlace(wall, adrGlass.img.naturalWidth, adrGlass.img.naturalHeight), A = wall.area;
+            g.save();
+            g.scale(k, k);
+            g.beginPath(); g.rect(A.x, A.y, A.w, A.h); g.clip();
+            g.globalAlpha = wall.opacity;
+            if (wall.filter && "filter" in g) g.filter = wall.filter;
+            var rx = !/^(no-repeat|repeat-y)/.test(wall.repeat), ry = !/no-repeat$|^repeat-x/.test(wall.repeat);
+            var x0 = q.x, y0 = q.y, n = 0;
+            if (rx) while (x0 > A.x) x0 -= q.w;
+            if (ry) while (y0 > A.y) y0 -= q.h;
+            for (var y = y0; y < A.y + A.h && n < 400; y += q.h) {
+                for (var x = x0; x < A.x + A.w && n < 400; x += q.w) { g.drawImage(adrGlass.img, x, y, q.w, q.h); n++; if (!rx) break; }
+                if (!ry) break;
+            }
+            g.restore();
+        }
+        return { cv: cv, g: g, w: cv.width, h: cv.height, k: k, data: g.getImageData(0, 0, cv.width, cv.height).data };   // 别的站的图在这里会抛错
+    }
+    // 三遍方框模糊，近似高斯；边上按边缘的颜色延出去
+    function adrGlassBlur(src, w, h, r) {
+        var a = new Uint8ClampedArray(src), b = new Uint8ClampedArray(src.length);
+        var pass = function (from, to, lines, count, stepLine, step) {
+            var div = r * 2 + 1;
+            for (var i = 0; i < lines; i++) for (var c = 0; c < 3; c++) {
+                var o = i * stepLine + c, last = o + (count - 1) * step, sum = from[o] * (r + 1), j;
+                for (j = 1; j <= r; j++) sum += from[o + Math.min(j, count - 1) * step];
+                for (j = 0; j < count; j++) {
+                    to[o + j * step] = sum / div;
+                    sum += (j + r + 1 < count ? from[o + (j + r + 1) * step] : from[last]) - (j - r > 0 ? from[o + (j - r) * step] : from[o]);
+                }
+            }
+        };
+        for (var t = 0; t < 3; t++) { pass(a, b, h, w, w * 4, 4); pass(b, a, w, h, 4, w * 4); }
+        for (var i = 3; i < a.length; i += 4) a[i] = 255;
+        return a;
+    }
+    // 这一档雾用的底图：清透的一端直接用原图，往上用糊好的小图
+    function adrGlassSoft(fog) {
+        var S = adrGlass.sharp;
+        if (!S) return null;
+        var px = fog <= 4 ? 0 : 3 + fog / 100 * 27, r = Math.round(px * S.k / 1.7);
+        if (r < 1) return null;
+        if (adrGlass.soft && adrGlass.soft.r === r) return adrGlass.soft;
+        var data = adrGlassBlur(S.data, S.w, S.h, r);
+        var out = S.g.createImageData(S.w, S.h);
+        out.data.set(data);
+        S.g.putImageData(out, 0, 0);
+        adrGlass.soft = { r: r, w: S.w, h: S.h, k: S.k, data: data, url: S.cv.toDataURL("image/jpeg", 0.9) };
+        return adrGlass.soft;
+    }
+    // 量一块地方：暗的那 5%、亮的那 5% 各是什么颜色，平均色，最有颜色的那个色相
+    function adrGlassMeasure(pic, box) {
+        var x0 = Math.max(0, Math.floor(box.x * pic.k)), y0 = Math.max(0, Math.floor(box.y * pic.k));
+        var x1 = Math.min(pic.w, Math.max(x0 + 1, Math.ceil((box.x + box.w) * pic.k))), y1 = Math.min(pic.h, Math.max(y0 + 1, Math.ceil((box.y + box.h) * pic.k)));
+        var bins = [], hues = [], n = 0, sum = [0, 0, 0], color = 0, i, x, y;
+        for (i = 0; i < 64; i++) bins.push([0, 0, 0, 0]);
+        for (i = 0; i < 24; i++) hues.push([0, 0, 0]);
+        for (y = y0; y < y1; y++) for (x = x0; x < x1; x++) {
+            var o = (y * pic.w + x) * 4, c = [pic.data[o], pic.data[o + 1], pic.data[o + 2]];
+            var b = bins[Math.min(63, Math.floor(Math.sqrt(adrGlassLum(c)) * 64))];
+            b[0] += c[0]; b[1] += c[1]; b[2] += c[2]; b[3]++;
+            sum[0] += c[0]; sum[1] += c[1]; sum[2] += c[2]; n++;
+            if ((x + y) % 2) continue;
+            var hsl = adrGlassToHSL(c), chroma = hsl[1] * (1 - Math.abs(2 * hsl[2] - 1)), q = hues[Math.min(23, Math.floor(hsl[0] / 15))];
+            q[0] += chroma * chroma; q[1] += hsl[0] * chroma * chroma; color += chroma;
+        }
+        if (!n) return null;
+        var end = function (list) {
+            var need = Math.max(1, n * 0.05), got = [0, 0, 0, 0];
+            for (var j = 0; j < list.length && got[3] < need; j++) for (var c2 = 0; c2 < 4; c2++) got[c2] += list[j][c2];
+            return [got[0] / got[3], got[1] / got[3], got[2] / got[3]];
+        };
+        var best = 0;
+        for (i = 1; i < 24; i++) if (hues[i][0] > hues[best][0]) best = i;
+        return { lo: end(bins), hi: end(bins.slice().reverse()), mean: [sum[0] / n, sum[1] / n, sum[2] / n], hue: hues[best][0] ? hues[best][1] / hues[best][0] : 0, color: color / (n / 2) };
+    }
+
+    // —— 配色 ——
+    function adrGlassInks(tint, dark) {
+        var h = tint[0], s = tint[1];
+        return dark
+            ? { fog: adrGlassFromHSL(h, Math.min(s, 0.34), 0.10), ink: adrGlassFromHSL(h, Math.min(s, 0.24), 0.965), muted: adrGlassFromHSL(h, Math.min(s, 0.20), 0.90), faint: adrGlassFromHSL(h, Math.min(s, 0.16), 0.80) }
+            : { fog: adrGlassFromHSL(h, Math.min(s, 0.42), 0.955), ink: adrGlassFromHSL(h, Math.min(s, 0.34), 0.13), muted: adrGlassFromHSL(h, Math.min(s, 0.24), 0.22), faint: adrGlassFromHSL(h, Math.min(s, 0.18), 0.30) };
+    }
+    // 这片底上至少要多厚的雾，正字才有 5.5:1、小字才有 4.5:1
+    function adrGlassNeed(inks, under) {
+        for (var a = 0; a < 0.96; a += 0.02) {
+            var c = adrGlassOver(inks.fog, under, a);
+            if (adrGlassContrast(inks.ink, c) >= 5.5 && adrGlassContrast(inks.muted, c) >= 4.5) return a;
+        }
+        return 0.96;
+    }
+    // 深雾浅字还是浅雾深字：哪种要的雾少用哪种；差不多就跟酒馆主题走
+    function adrGlassPickDark(tint, lo, hi) {
+        var light = adrGlassNeed(adrGlassInks(tint, false), lo), dark = adrGlassNeed(adrGlassInks(tint, true), hi);
+        return Math.abs(light - dark) < 0.1 ? adrGlassThemeDark() : dark < light;
+    }
+    function adrGlassAccent(hue, sat, dark, under) {
+        var goal = dark ? 5.2 : 4.6, l = dark ? 0.66 : 0.50, c;
+        hue = (hue + 360) % 360;
+        if (!dark && hue > 14 && hue < 80) hue = 10;   // 橘和黄压深了是一团土褐，换成霞红
+        for (var i = 0; i < 40; i++) {
+            c = adrGlassFromHSL(hue, sat, l);
+            if (adrGlassContrast(c, under) >= goal) break;
+            l = dark ? Math.min(0.94, l + 0.01) : Math.max(0.10, l - 0.01);
+        }
+        return c;
+    }
+    function adrGlassShellBox() { var v = adrGlassView(); return { x: 10, y: 64, w: Math.max(1, v.w - 20), h: Math.max(1, v.h - 128) }; }
+    function adrGlassCompute() {
+        var fog = adrGlassFog(), t = fog / 100, S = adrGlass.sharp, soft = null, sharp = null, now = null;
+        try {
+            sharp = S && adrGlassMeasure(S, adrGlassShellBox());
+            soft = adrGlassSoft(fog);
+            now = soft ? adrGlassMeasure(soft, adrGlassShellBox()) : sharp;
+        } catch (e) { sharp = null; now = null; }
+        var base = adrGlassBase();
+        var tint = adrGlassToHSL(sharp ? sharp.mean : base);
+        var dark = sharp ? adrGlassPickDark(tint, sharp.lo, sharp.hi) : adrGlassThemeDark();
+        var inks = adrGlassInks(tint, dark);
+        // 量不到壁纸（别的站的图、还没读完）时不知道底下有多花，雾给厚一点
+        var floor = now ? Math.max(0.08, adrGlassNeed(inks, dark ? now.hi : now.lo)) : 0.66;
+        var a = floor + (0.94 - floor) * Math.pow(t, 1.15);
+        var under = adrGlassOver(inks.fog, now ? now.mean : base, a);
+        // 壁纸有明显的颜色就用它的色相；灰的、黑白的就用小红霞自己的玫瑰红
+        var own = !!(sharp && sharp.color > 0.07), hue = own ? sharp.hue : 343, sat = own ? 0.58 : 0.62;
+        var acc = adrGlassAccent(hue, sat, dark, under), acc2 = adrGlassAccent(hue + 34, sat * 0.8, dark, under);
+        var white = [255, 255, 255], deep = adrGlassFromHSL(hue, 0.4, 0.10);
+        adrGlass.tone = dark ? "dark" : "light";
+        adrGlass.look = { dark: dark, inks: inks, a: a, acc: acc, acc2: acc2, accInk: adrGlassContrast(white, acc) >= adrGlassContrast(deep, acc) ? white : deep, base: base, tint: tint, t: t, soft: soft, floor: floor };
+        adrGlass.seq++;
+        return adrGlass.look;
+    }
+    function adrGlassVar(el, name, value) {
+        if (el.style.getPropertyValue("--gl-" + name) !== value) el.style.setProperty("--gl-" + name, value);
+    }
+    function adrGlassPutLook(el, L) {
+        adrGlassVar(el, "fog", adrGlassTriple(L.inks.fog));
+        adrGlassVar(el, "a", L.a.toFixed(3));
+        adrGlassVar(el, "ink", adrGlassTriple(L.inks.ink));
+        adrGlassVar(el, "muted", adrGlassTriple(L.inks.muted));
+        adrGlassVar(el, "faint", adrGlassTriple(L.inks.faint));
+        adrGlassVar(el, "acc", adrGlassTriple(L.acc));
+        adrGlassVar(el, "acc2", adrGlassTriple(L.acc2));
+        adrGlassVar(el, "acc-ink", adrGlassTriple(L.accInk));
+        adrGlassVar(el, "base", adrGlassTriple(L.base));
+    }
+    function adrGlassWipe(el) {
+        if (!el || !el.style) return;
+        ADR_GLASS_VARS.forEach(function (n) { try { el.style.removeProperty("--gl-" + n); } catch (e) {} });
+        el.removeAttribute("data-gl-tone");
+    }
+
+    // —— 上色：浮窗 / 抽屉 / 浮标 / 放大编辑 ——
+    function adrGlassPaintPanel(p, shell) {
+        try {
+            var layer = shell && shell.querySelector("#adr048-glass-wall");
+            if (!adrGlassOn()) {
+                if (layer) { layer.parentNode.removeChild(layer); adrGlassWipe(p); }
+                return;
+            }
+            var L = adrGlass.look || adrGlassCompute(), d = rootDoc();
+            adrGlassPutLook(p, L);
+            p.setAttribute("data-gl-tone", L.dark ? "dark" : "light");
+            if (!layer) {
+                layer = d.createElement("div");
+                layer.id = "adr048-glass-wall";
+                layer.setAttribute("aria-hidden", "true");
+                layer.appendChild(d.createElement("i"));
+                shell.appendChild(layer);
+            }
+            var pic = layer.firstChild, ready = adrGlass.state === "ready" || adrGlass.state === "foreign";
+            var foreign = adrGlass.state === "foreign", wall = adrGlass.wall, v = adrGlassView();
+            var img = "none", size = "auto", x = 0, y = 0, rep = "no-repeat", css = "";
+            if (ready && L.soft) { img = 'url("' + L.soft.url + '")'; size = v.w + "px " + v.h + "px"; }
+            else if (ready && wall && adrGlass.img) {
+                var q = adrGlassPlace(wall, adrGlass.img.naturalWidth, adrGlass.img.naturalHeight);
+                img = 'url("' + adrGlass.img.src.replace(/"/g, "%22") + '")'; size = q.w.toFixed(1) + "px " + q.h.toFixed(1) + "px"; x = q.x; y = q.y; rep = wall.repeat;
+                css = wall.filter;
+                if (foreign && L.t > 0.04) css = (css ? css + " " : "") + "blur(" + Math.round(3 + L.t * 27) + "px)";   // 读不了像素的图，只好让浏览器糊这一张静态的底
+            }
+            layer.style.inset = /blur\(/.test(css) ? "-64px" : "0";   // 糊过的边会发虚，往外多铺一圈，外壳会裁掉
+            pic.style.filter = css || "none";
+            pic.style.opacity = !L.soft && wall && wall.opacity < 1 ? String(wall.opacity) : "1";
+            pic.style.backgroundImage = img;
+            pic.style.backgroundSize = size;
+            pic.style.backgroundRepeat = rep;
+            var r = pic.getBoundingClientRect();
+            pic.style.backgroundPosition = (x - r.left).toFixed(1) + "px " + (y - r.top).toFixed(1) + "px";
+            // 吸顶的页签要挡住从底下滚过去的字，又不能是一条实色：给它同一张底图、对齐同一个位置
+            var body = shell.querySelector("#adr048-popup-body"), br = body && body.getBoundingClientRect();
+            var plain = !br || css || rep !== "no-repeat" || (!L.soft && wall && wall.opacity < 1);
+            adrGlassVar(p, "wall-img", plain || img === "none" ? "linear-gradient(rgb(" + adrGlassTriple(adrGlassOver(L.inks.fog, L.base, 0.9)) + "), rgb(" + adrGlassTriple(adrGlassOver(L.inks.fog, L.base, 0.9)) + "))" : img);
+            adrGlassVar(p, "wall-size", plain || img === "none" ? "100% 100%" : size);
+            adrGlassVar(p, "tab-pos", plain || img === "none" ? "0 0" : (x - br.left).toFixed(1) + "px " + (y - br.top).toFixed(1) + "px");
+        } catch (e) { try { console.warn("[Arrebol D] glass panel", e); } catch (e2) {} }
+    }
+    // 某一点底下是什么颜色：从上往下把盖着的半透明底色叠起来，叠到实底或者壁纸为止。楼里的气泡会滚动，不算
+    function adrGlassUnder(els, box) {
+        var w = rootWin(), chat = rootDoc().querySelector("#chat"), stack = [], solid = false;
+        for (var i = 0; i < els.length && !solid; i++) {
+            var el = els[i];
+            if (/^(bg1|bg_custom)$/.test(el.id) || /^(BODY|HTML)$/.test(el.tagName)) break;
+            if (chat && el !== chat && chat.contains(el)) continue;
+            var c = adrGlassRGBA(w.getComputedStyle(el).backgroundColor);
+            if (c && c[3] > 0) { stack.push(c); solid = c[3] > 0.985; }
+        }
+        var S = adrGlass.sharp, m = null;
+        if (!solid && S) { try { m = adrGlassMeasure(S, box); } catch (e) {} }
+        var under = m ? m.mean : adrGlassBase();
+        while (stack.length) under = adrGlassOver(stack.pop(), under);
+        return under;
+    }
+    function adrGlassPaintFab(btn, force) {
+        if (!btn) return;
+        if (!adrGlassOn()) { if (btn.getAttribute("data-gl-tone")) { adrGlassWipe(btn); btn.__adrGlassSeen = ""; } return; }
+        var seen = adrGlass.seq + "|" + (btn.parentNode && btn.parentNode.id || "");
+        if (!force && btn.__adrGlassSeen === seen) return;   // 表单每动一下都会走到这儿，没变就不量
+        btn.__adrGlassSeen = seen;
+        var L = adrGlass.look || adrGlassCompute(), d = rootDoc(), r = btn.getBoundingClientRect(), under = null;
+        try {
+            var els = r.width > 0 && d.elementsFromPoint ? d.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2) : [];
+            var panel = d.querySelector("#adr048-popup-panel");
+            els = Array.prototype.filter.call(els, function (el) { return !btn.contains(el) && !(panel && panel.contains(el)); });
+            if (els.length) under = adrGlassUnder(els, { x: r.left, y: r.top, w: r.width, h: r.height });
+        } catch (e) {}
+        if (!under) under = adrGlassBase();
+        var dark = adrGlassPickDark(L.tint, under, under), inks = adrGlassInks(L.tint, dark);
+        var need = Math.max(0.16, adrGlassNeed(inks, under));
+        btn.setAttribute("data-gl-tone", dark ? "dark" : "light");
+        adrGlassVar(btn, "fab-fog", adrGlassTriple(inks.fog));
+        adrGlassVar(btn, "fab-a", (need + (0.80 - need) * (0.06 + 0.64 * L.t)).toFixed(3));
+        adrGlassVar(btn, "fab-ink", adrGlassTriple(inks.ink));
+        adrGlassVar(btn, "acc", adrGlassTriple(adrGlassAccent(adrGlassToHSL(L.acc)[0], 0.6, dark, adrGlassOver(inks.fog, under, need))));
+    }
+    // 酒馆那块面板自己能不能挡住后面楼里的字：底够实，或者它自己带着毛玻璃
+    function adrGlassPanelHides(els) {
+        var through = 1, w = rootWin();
+        for (var i = 0; i < els.length; i++) {
+            if (/^(BODY|HTML)$/.test(els[i].tagName)) break;
+            var cs = w.getComputedStyle(els[i]), c = adrGlassRGBA(cs.backgroundColor), m = String(cs.backdropFilter || cs.webkitBackdropFilter || "").match(/blur\(([\d.]+)px/);
+            if (m && parseFloat(m[1]) >= 5) return true;
+            if (c) through *= 1 - c[3];
+        }
+        return through < 0.12;
+    }
+    // 内嵌抽屉嵌在酒馆自己的面板里，不铺壁纸，只透出酒馆那块面板的颜色；面板挡不住后面的字时，抽屉自己垫一层同色的底
+    function adrGlassPaintDrawer() {
+        try {
+            var box = rootDoc().querySelector("#adr044-drawer");
+            if (!box) return;
+            if (!adrGlassOn()) { if (box.getAttribute("data-gl-tone")) adrGlassWipe(box); return; }
+            var L = adrGlass.look || adrGlassCompute(), up = [], el = box.parentNode;
+            while (el && el.nodeType === 1) { up.push(el); el = el.parentNode; }
+            var v = adrGlassView(), under = adrGlassUnder(up, { x: 0, y: 0, w: v.w, h: v.h });
+            var dark = adrGlassPickDark(L.tint, under, under), inks = adrGlassInks(L.tint, dark), a = Math.max(0.10, adrGlassNeed(inks, under));
+            var seen = adrGlassOver(inks.fog, under, a), hue = adrGlassToHSL(L.acc)[0], hides = adrGlassPanelHides(up);
+            var acc = adrGlassAccent(hue, 0.58, dark, seen), white = [255, 255, 255], deep = adrGlassFromHSL(hue, 0.4, 0.10);
+            box.setAttribute("data-gl-tone", dark ? "dark" : "light");
+            adrGlassVar(box, "veil", adrGlassTriple(hides ? inks.fog : seen));
+            adrGlassPutLook(box, { inks: inks, a: hides ? a : 0.95, acc: acc, acc2: adrGlassAccent(hue + 34, 0.46, dark, seen), accInk: adrGlassContrast(white, acc) >= adrGlassContrast(deep, acc) ? white : deep, base: seen });
+        } catch (e) {}
+    }
+    // 放大编辑是拿来写字的，底要实：用这一层雾的颜色，不透
+    function adrGlassPaintEditor(ov, theme) {
+        if (!adrGlassOn()) return;
+        var L = adrGlass.look || adrGlassCompute(), dark = theme === "dusk", inks = adrGlassInks(L.tint, dark), hue = adrGlassToHSL(L.acc)[0];
+        ov.setAttribute("data-gl-tone", dark ? "dark" : "light");
+        adrGlassPutLook(ov, { inks: inks, a: 1, acc: adrGlassAccent(hue, 0.58, dark, inks.fog), acc2: adrGlassAccent(hue + 34, 0.46, dark, inks.fog), accInk: dark ? adrGlassFromHSL(hue, 0.4, 0.10) : [255, 255, 255], base: inks.fog });
+    }
+
+    // —— 什么时候重量 ——
+    function adrGlassRepaint() {
+        adrGlassCompute();
+        adr048ApplyPanelTheme();   // 里面会顺带刷浮标
+        adrGlassPaintDrawer();
+    }
+    function adrGlassBuild() {
+        adrGlass.soft = null;
+        try { adrGlass.sharp = adrGlassDraw(); adrGlass.state = "ready"; }
+        catch (e) { adrGlass.sharp = null; adrGlass.state = "foreign"; }
+        adrGlassRepaint();
+    }
+    function adrGlassLoad(url) {
+        var w = rootWin(), abs = url, foreign = false;
+        try { var u = new w.URL(url, rootDoc().baseURI); abs = u.href; foreign = /^https?:$/.test(u.protocol) && u.origin !== w.location.origin; } catch (e) {}
+        adrGlass.url = url; adrGlass.img = null; adrGlass.state = "loading";
+        var go = function (cors) {
+            var img = new w.Image();
+            if (cors) img.crossOrigin = "anonymous";
+            img.onload = function () { if (adrGlass.on && adrGlass.url === url) { adrGlass.img = img; adrGlassBuild(); } };
+            img.onerror = function () {
+                if (!adrGlass.on || adrGlass.url !== url) return;
+                if (cors) { go(false); return; }
+                adrGlass.wall = null; adrGlass.img = null; adrGlassBuild();   // 图读不出来：按页面自己的底色来
+            };
+            img.src = abs;
+        };
+        go(foreign);
+    }
+    function adrGlassRefresh() {
+        adrGlass.timer = 0;
+        if (!adrGlass.on || !adrGlassOn()) return;
+        var wall = adrGlassFindWall();
+        if (wall && wall.pending) { if (adrGlass.tries++ < 12) { adrGlassLater(300); return; } wall = null; }
+        adrGlass.tries = 0;
+        var v = adrGlassView(), key = JSON.stringify([wall, v, adrGlassBase(), adrGlassThemeDark()]);
+        if (key === adrGlass.key) { adrGlassPaintDrawer(); adrGlassPaintFab(rootDoc().querySelector("#adr048-fab"), true); return; }
+        adrGlass.key = key; adrGlass.wall = wall;
+        if (!wall) { adrGlass.url = ""; adrGlass.img = null; adrGlassBuild(); }
+        else if (wall.url === adrGlass.url && adrGlass.img) adrGlassBuild();
+        else { if (wall.url !== adrGlass.url) adrGlassLoad(wall.url); }
+    }
+    function adrGlassLater(ms) {
+        if (adrGlass.timer) clearTimeout(adrGlass.timer);
+        adrGlass.timer = setTimeout(adrGlassRefresh, typeof ms === "number" ? ms : 450);
+    }
+    function adrGlassOnResize() { adrGlassLater(260); }
+    // 每次换配色都会走到：是这一套就开始盯着壁纸，不是就全部收走
+    function adrGlassSync() {
+        var on = adrGlassOn(), d = rootDoc(), w = rootWin();
+        if (on === adrGlass.on) return;
+        adrGlass.on = on;
+        if (on) {
+            try {
+                if (typeof w.MutationObserver === "function") {
+                    adrGlass.mo = new w.MutationObserver(function () { adrGlassLater(); });
+                    ["#bg_custom", "#bg1"].forEach(function (s) { var el = d.querySelector(s); if (el) adrGlass.mo.observe(el, { attributes: true, attributeFilter: ["style", "class"] }); });
+                    adrGlass.mo.observe(d.documentElement, { attributes: true, attributeFilter: ["style"] });   // 酒馆换主题改的是这里的变量
+                }
+                w.addEventListener("resize", adrGlassOnResize);
+            } catch (e) {}
+            adrGlassLater(0);
+        } else {
+            try { if (adrGlass.mo) adrGlass.mo.disconnect(); w.removeEventListener("resize", adrGlassOnResize); } catch (e2) {}
+            if (adrGlass.timer) clearTimeout(adrGlass.timer);
+            adrGlass.mo = null; adrGlass.timer = 0; adrGlass.key = ""; adrGlass.url = ""; adrGlass.state = "none"; adrGlass.tone = "";
+            adrGlass.wall = adrGlass.img = adrGlass.sharp = adrGlass.soft = adrGlass.look = null;
+            adrGlassPaintDrawer();
+        }
+    }
+
+    // —— 「雾有多厚」那条滑杆：只在这一套配色下露出来，浮窗和抽屉里各一条 ——
+    function adrGlassFogRowHTML() {
+        var n = adrGlassFog();
+        return '<div class="adr-glass-row"><label>雾有多厚：<b class="adr-glass-val">' + n + '</b>（往左清透，往右浓；壁纸太花时会自己留一层底雾，保证字看得清）</label>'
+            + '<input type="range" id="adr044-glass-fog" min="0" max="100" step="1" value="' + n + '" aria-label="雾有多厚"></div>';
+    }
+    function adrGlassSyncFogFields() {
+        var n = String(adrGlassFog());
+        adrDSetAllById("adr044-glass-fog", n);
+        try { Array.prototype.forEach.call(rootDoc().querySelectorAll(".adr-glass-val"), function (el) { el.textContent = n; }); } catch (e) {}
+    }
+    function adrGlassBindFog() {
+        try {
+            Array.prototype.forEach.call(rootDoc().querySelectorAll("#adr044-glass-fog"), function (el) {
+                if (el.__adr044Bound) return;
+                el.__adr044Bound = true;
+                el.addEventListener("input", function () {
+                    save("glassFog", adrGlassFog(el.value));
+                    adrGlassSyncFogFields();
+                    if (adrGlass.raf || !adrGlass.on) return;
+                    adrGlass.raf = rootWin().requestAnimationFrame(function () { adrGlass.raf = 0; if (adrGlass.on) adrGlassRepaint(); });
+                });
+                el.addEventListener("change", function () { save("glassFog", adrGlassFog(el.value)); adrGlassSyncFogFields(); saveNow(); });
+            });
+        } catch (e) {}
+    }
+    try { window.__adrGlassTest = { state: function () { return adrGlass; }, refresh: adrGlassRefresh, place: adrGlassPlace, split: adrGlassSplit, rgba: adrGlassRGBA, contrast: adrGlassContrast, need: adrGlassNeed, inks: adrGlassInks, pickDark: adrGlassPickDark, blur: adrGlassBlur, measure: adrGlassMeasure, fog: adrGlassFog, find: adrGlassFindWall }; } catch (e) {}
 
     function adr048NextPalette(palette) {
         var i = ADR_PALETTES.indexOf(palette);
@@ -14171,6 +14734,7 @@
             var palette = adr048Palette();
             var drawer = d.querySelector("#adr044-drawer");
             if (drawer) drawer.setAttribute("data-adr-palette", palette);
+            try { if (typeof adrGlassSync === "function") adrGlassSync(); } catch (eGlass) {}   // 不是这一套就把它的东西收干净
             var btn = d.querySelector("#adr048-fab");
             if (!btn) return;
             btn.setAttribute("data-adr-palette", palette);
@@ -14178,6 +14742,7 @@
             btn.setAttribute("data-arb-motion", settings().fabMotion === false ? "off" : "on");
             var theme = adr048FabTheme();
             if (btn.getAttribute("data-arb-theme") !== theme) btn.setAttribute("data-arb-theme", theme);
+            try { if (typeof adrGlassPaintFab === "function") adrGlassPaintFab(btn); } catch (eGlassFab) {}
             // v1.45.1 换配色、开关动效时把灯的状态补一遍。放在最后且自带保险：补灯出什么岔子都不许挡住上面的换色。
             try { if (typeof adr048ApplyFabBusy === "function") adr048ApplyFabBusy(); } catch (eBusy) {}
         } catch (e) {}
@@ -14286,6 +14851,7 @@
             (d.body || d.documentElement).appendChild(btn);
             adr048ApplyFabTheme();
             adr048ApplyFabPosition(btn, adr048GetFabSavedPosition(), true);
+            try { adrGlassPaintFab(btn, true); } catch (eGlassPos) {}   // 位置定下来以后再量一次底下的明暗
 
             var dragging = false;
             var moved = false;
@@ -14331,6 +14897,7 @@
                 setImp("cursor", "grab");
                 if (moved) {
                     adr048SaveFabPosition(btn);
+                    try { adrGlassPaintFab(btn, true); } catch (eGlassMove) {}   // 挪到别处，底下的明暗可能不一样了
                 } else {
                     setTimeout(function () {
                         try { adr048OpenPopupPanel(); } catch (e) { console.error(e); }
