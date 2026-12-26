@@ -4698,7 +4698,7 @@ html #adr048-popup-panel[data-arb-theme] #adr048-popup-body .adrx-drawer .adr048
 html #adr048-popup-panel[data-arb-theme] #adr048-popup-body .adrx-drawer .adr044-check input[type="checkbox"]:checked {
     border-color: transparent !important;
     background:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%233a2c5a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
         linear-gradient(135deg, #e9b6d4, #bda2e6 60%, #97a5ea) !important;
     box-shadow: 0 2px 8px var(--arb-glow) !important;
 }
@@ -5330,7 +5330,7 @@ html #adr044-drawer .adrx-drawer .adr044-check input[type="checkbox"] {
 html #adr044-drawer .adrx-drawer .adr044-check input[type="checkbox"]:checked {
     border-color: transparent !important;
     background:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%233a2c5a' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
         linear-gradient(135deg, #e9b6d4, #bda2e6 60%, #97a5ea) !important;
     box-shadow: 0 2px 8px var(--adrx-glow) !important;
 }
@@ -7084,7 +7084,7 @@ html #adr048-popup-panel[data-arb-theme="dawn"][data-adr-palette="morandi"] #adr
 html #adr048-popup-panel[data-arb-theme="dawn"][data-adr-palette="morandi"] #adr048-popup-body .adrx-drawer .adr044-check input[type="checkbox"]:checked,
 html #adr044-drawer[data-adr-palette="morandi"] .adrx-drawer .adr044-check input[type="checkbox"]:checked {
     background:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%233a2829' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
         linear-gradient(135deg, #dec4c9, #b8949a 60%, #977272) !important;
 }
 /* 折叠卡里的主开关保持胶囊（与 v1.29.2 那条同形，只换渐变） */
@@ -7225,7 +7225,7 @@ html #adr048-popup-panel[data-arb-theme="dawn"][data-adr-palette="skyrose"] #adr
 html #adr048-popup-panel[data-arb-theme="dawn"][data-adr-palette="skyrose"] #adr048-popup-body .adrx-drawer .adr044-check input[type="checkbox"]:checked,
 html #adr044-drawer[data-adr-palette="skyrose"] .adrx-drawer .adr044-check input[type="checkbox"]:checked {
     background:
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23232f55' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat,
         linear-gradient(135deg, #ee97b0, #d98aa8 60%, #8a9cd0) !important;
 }
 html #adr048-popup-panel[data-arb-theme="dawn"][data-adr-palette="skyrose"] #adr048-popup-body .adrx-drawer:is([data-drawer-id="shared-main"], [data-drawer-id^="trigger-"], .adr-fold-card) > .adr048-check input[type="checkbox"]:checked,
@@ -9079,6 +9079,20 @@ html #adr048-fab[data-adr-palette="scarlet"].adr048-lamp-t::after {
 
 
 /* ============================================================
+   v1.58.1 酒馆自己画上来的黑勾 · 抽屉台头的箭头
+   · 酒馆给每一个勾选框都画一枚黑勾（input::before）。我们的开关有白圆钮、小方框有自己的勾，
+     两样叠在一起，十套配色都有。这里只把酒馆那一枚藏起来（位置还占着，拿掉的话每行会差一两个像素）。
+     小方框原来的白勾一直被黑勾盖着；浅底的几套（夜色 / 粉霞 / 雾珠 / 天青 / 红霞 / 莫兰迪 / 晴空）
+     白勾看不清，已经在各自的规则里换成深色的勾。
+   · 抽屉里「所有字用同一个字体」那条把图标字体也换掉了，箭头画不出来，成了一个方块。
+   ============================================================ */
+html #adr048-popup-panel #adr048-popup-shell input[type="checkbox"]::before,
+html #adr044-drawer input[type="checkbox"]::before { visibility: hidden !important; }
+html #adr044-drawer .inline-drawer-icon { font-family: "Font Awesome 6 Free", "Font Awesome 5 Free", "FontAwesome" !important; font-weight: 900 !important; }
+
+
+
+/* ============================================================
    v1.58.0 第十一套配色「隔雾看霞」（glass，深浅跟着壁纸走）
    江：「给咱们家小红霞增加一个 ui，透明，就是底色适配酒馆背景那种透明的，或者一层雾，自适应，包括浮标」。
    · 底：浮窗里垫一层 #adr048-glass-wall，铺的是酒馆正在用的那张壁纸，位置和外面对齐，上面一层雾。
@@ -9237,9 +9251,25 @@ html #adr044-drawer[data-adr-palette="glass"] .adrx-drawer:is([data-drawer-id="s
 html #adr048-popup-panel[data-arb-theme][data-adr-palette="glass"] #adr048-popup-body .arb-ct-bar i,
 html #adr044-drawer[data-adr-palette="glass"] .arb-ct-bar i { background: linear-gradient(90deg, rgb(var(--gl-acc, 240, 160, 185)), rgb(var(--gl-acc2, 200, 180, 230))) !important; }
 
-/* 真酒馆给每个勾选框都画了一枚黑勾（input::before），压在我们的开关上；这一套里不要它 */
-html #adr048-popup-panel[data-arb-theme][data-adr-palette="glass"] #adr048-popup-shell input[type="checkbox"]::before,
-html #adr044-drawer[data-adr-palette="glass"] .adr044-box input[type="checkbox"]::before { content: none !important; display: none !important; }
+/* 进阶开关里的小方框：底和勾都用量出来的主题色 */
+html #adr048-popup-panel[data-arb-theme][data-adr-palette="glass"] #adr048-popup-body .adrx-drawer .adr048-check input[type="checkbox"]:checked,
+html #adr044-drawer[data-adr-palette="glass"] .adrx-drawer .adr044-check input[type="checkbox"]:checked { background: linear-gradient(135deg, rgb(var(--gl-acc, 240, 160, 185)), rgb(var(--gl-acc2, 200, 180, 230))) !important; }
+html #adr048-popup-panel[data-arb-theme][data-adr-palette="glass"] #adr048-popup-body .adrx-drawer:not([data-drawer-id="shared-main"], [data-drawer-id^="trigger-"], .adr-fold-card) > .adr048-check input[type="checkbox"]:checked::before,
+html #adr044-drawer[data-adr-palette="glass"] .adrx-drawer:not([data-drawer-id="shared-main"], [data-drawer-id^="trigger-"], .adr-fold-card) > .adr044-check input[type="checkbox"]:checked::before {
+    content: "" !important;
+    display: block !important;
+    visibility: inherit !important;
+    position: absolute !important;
+    inset: 0 !important;
+    width: auto !important;
+    height: auto !important;
+    transform: none !important;
+    clip-path: none !important;
+    box-shadow: none !important;
+    background: rgb(var(--gl-acc-ink, 30, 14, 22)) !important;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-6.5' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 12px 12px no-repeat;
+}
 /* 说明文字在别的配色里是淡的；底下是壁纸，淡不起 */
 html #adr048-popup-panel[data-arb-theme][data-hx-skin="airy"][data-adr-palette="glass"] #adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body :is(.adr048-note, .adr044-template-status, label:not(.adr048-check)) { color: rgb(var(--gl-muted, 212, 214, 222)) !important; opacity: 1; }
 /* 小风铃的状态卡原来写死一层土黄 */

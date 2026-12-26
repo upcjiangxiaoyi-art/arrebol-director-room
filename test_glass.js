@@ -144,6 +144,13 @@ function build(saved, opts = {}) {
     check(part.length > 2000 && !/backdrop-filter/.test(part) && !/animation\s*:|@keyframes/.test(part) && !/filter:\s*blur/.test(part), '这一段样式：没有实时毛玻璃，没有新动画，没有实时模糊');
     check(/\.adr-glass-row \{ display: none; \}/.test(part), '「雾有多厚」平时藏着，只在这一套配色下露出来');
     check(part.split('}').filter(r => /\{/.test(r)).every(r => /glass/.test(r.split('{')[0])), '这一段每一条规则都只管「隔雾看霞」，碰不到另外十套');
+    // —— 九、v1.58.1：酒馆自己画的黑勾、抽屉台头的箭头 ——
+    const flat = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    check(/html #adr048-popup-panel #adr048-popup-shell input\[type="checkbox"\]::before,\s*html #adr044-drawer input\[type="checkbox"\]::before \{ visibility: hidden !important; \}/.test(flat), '酒馆给勾选框画的黑勾：浮窗和抽屉里都藏起来，位置还占着');
+    check(/html #adr044-drawer \.inline-drawer-icon \{ font-family: "Font Awesome 6 Free"[^}]*!important;/.test(flat), '抽屉台头的箭头用回图标字体');
+    const boxOf = (name, pal) => flat.split('}').filter(r => r.indexOf('stroke=') > 0 && /\.adrx-drawer \.adr04[48]-check input\[type="checkbox"\]:checked/.test(r.split('{')[0]) && (pal ? r.indexOf('data-adr-palette="' + pal + '"') > 0 : r.indexOf('data-adr-palette') < 0) && r.indexOf(name) > 0).pop() || '';
+    check(/%233a2c5a/.test(boxOf('html #adr048-popup-panel')) && /%233a2c5a/.test(boxOf('html #adr044-drawer')) && ['morandi', 'skyrose'].every(k => boxOf('html', k) && !/%23ffffff/.test(boxOf('html', k))), '浅底几套的小方框：自己的勾是深色的，不靠酒馆那一枚');
+    check(part.split('}').some(r => /\.adrx-drawer:not\(/.test(r) && /:checked::before/.test(r) && /mask:/.test(r) && /--gl-acc-ink/.test(r)), '「隔雾看霞」的小方框：勾用量出来的颜色画');
     console.log('\n✅ ' + passed + ' 项全过');
     process.exit(0);
 })().catch(err => { console.error(err); process.exit(1); });
