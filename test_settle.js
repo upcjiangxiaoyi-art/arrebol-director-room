@@ -1,7 +1,8 @@
 // v1.38.5 测试：导演不抢半楼。旧写法 GENERATION_STARTED 升旗、3 分钟没等到结束事件就强制降旗，
 // 慢模型一楼出 5 分钟，保险丝一烧导演就拿半楼开分析。现在看三样：旗子 / 酒馆停止按钮 / 最后一楼字数还在不在长，
 // 并且楼写完至少安静 4 秒才读。用 jsdom 真跑 index.js，模拟流式长楼、漏事件、只有停止按钮三种情形。
-// 跑法同其余几套：npm install jsdom && SPEED=10 node test_settle.js
+// v1.58.2 加一段：9 秒一次的巡查撞进等待期，不许把排好的那次往后推。
+// 跑法同其余几套：npm install jsdom && SPEED=10 node test_settle.js（原速也能跑，约 80 秒）
 const fs = require("fs");
 const { JSDOM } = require("jsdom");
 
@@ -16,6 +17,7 @@ function ok(c, name, extra) {
 function section(t) { console.log("\n── " + t + " ──"); }
 const SPEED = Number(process.env.SPEED || 1);
 const tick = ms => new Promise(r => setTimeout(r, Math.max(1, Math.round(ms / SPEED))));
+const ONE_WAIT = Math.round(4200 / SPEED);                       // 事件到了以后固定等的那一次
 const real = ms => new Promise(r => setTimeout(r, ms));           // 真实时间：安静期、保险丝按 Date.now() 算
 async function waitFor(fn, maxMs) {
     const t0 = Date.now();
@@ -54,10 +56,17 @@ function build(settings) {
         win.setTimeout = (fn, ms, ...a) => rT(fn, Math.max(0, Math.round((ms || 0) / SPEED)), ...a);
         win.setInterval = (fn, ms, ...a) => rI(fn, Math.max(1, Math.round((ms || 0) / SPEED)), ...a);
     }
+    // 记下「4.2 秒后开工」排了几次、有没有被掐掉；巡查那个函数留一份，要它什么时候转到就什么时候叫它
+    const due = []; let pollFn = null;
+    const sT = win.setTimeout.bind(win), cT = win.clearTimeout.bind(win), sI = win.setInterval.bind(win);
+    win.setTimeout = (fn, ms, ...a) => { if (ms !== 4200) return sT(fn, ms, ...a); const rec = { cleared: false }; rec.id = sT(fn, ms, ...a); due.push(rec); return rec.id; };
+    win.clearTimeout = id => { due.forEach(r => { if (r.id === id) r.cleared = true; }); return cT(id); };
+    win.setInterval = (fn, ms, ...a) => { if (ms === 9000) pollFn = fn; return sI(fn, ms, ...a); };
     try { win.localStorage.clear(); } catch (e) {}
     win.eval(SRC);
     return {
-        win, calls, chat, logs, prompts,
+        win, calls, chat, logs, prompts, due,
+        poll() { pollFn(); },
         setResponder(f) { responder = f; },
         addRound(userText, aiText) {
             chat.push({ is_user: true, mes: userText || "他把话说到一半就停住了。" });
@@ -128,8 +137,35 @@ const FINAL = "最后一句才是关键：他转身走了。";
         const t0 = Date.now();
         await waitFor(() => b.calls.length >= 1, 20000);
         ok(b.calls.length === 1, "楼落定后发了请求");
-        ok(Date.now() - t0 < 3000, "事件齐全就不多等安静期（< 3 秒）", String(Date.now() - t0));
+        ok(Date.now() - t0 < ONE_WAIT + 1500, "事件齐全就不多等安静期：固定等的那一次（4.2 秒）过了就发", (Date.now() - t0) + "ms，该在 " + ONE_WAIT + "ms 上下");
         ok(b.promptText().indexOf(FINAL) >= 0, "读到整楼");
+        b.stop();
+    }
+
+    section("巡查撞进等待期 · 楼写完正等着开工，9 秒一次的巡查转到了：不从头再等");
+    {
+        const b = build(DIRECTOR);
+        await baseline(b);
+        b.poll();                                        // 先让巡查认得现在有几楼
+        b.addRound(); b.addRound("下一句");               // 第 3 轮到点，两楼都是写完的
+        b.emit("message_received"); b.emit("generation_ended");
+        const t0 = Date.now(), mine = b.due[b.due.length - 1], n = b.due.length;
+        await tick(2500);
+        b.poll();                                        // 等到一半，巡查看见楼数变了
+        ok(!mine.cleared && b.due.length === n, "巡查没有掐掉排好的那次，也没有另排一次");
+        b.poll();                                        // 楼数没再变，但到点未跑，走的是补拍那条路
+        ok(!mine.cleared && b.due.length === n, "补拍那条路也一样");
+        await waitFor(() => b.calls.length >= 1, 20000);
+        ok(b.calls.length === 1 && b.calls[0].at - t0 < ONE_WAIT + 1500, "按原定时间发了请求，只发一次", (b.calls[0] ? b.calls[0].at - t0 : -1) + "ms，该在 " + ONE_WAIT + "ms 上下");
+        await real(300);
+        const m = b.due.length;
+        b.addRound();                                    // 事件全漏：只有巡查看得见
+        b.poll();
+        ok(b.due.length === m + 1, "没有排着的，巡查照样自己排一次（漏事件的兜底还在）");
+        b.emit("message_sent");                          // 用户刚发话，接着冒出一楼、却没有任何写完的事件
+        const sent = b.due[b.due.length - 1];
+        b.addRound(); b.poll();
+        ok(sent.cleared && b.due[b.due.length - 1] !== sent, "没收到写完的事件：巡查照旧重新计时，多留一段看楼还长不长");
         b.stop();
     }
 

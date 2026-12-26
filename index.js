@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.58.1｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.58.2｜ripple & GPT & Claude
+ * v1.58.2 到点以后不再白等：楼写完本来 4.2 秒后就开工，期间撞上 9 秒一次的后台巡查会被掐掉重排、从头再等一遍，最多拖到 8.4 秒；现在楼已经写完就按原定时间开工，没收到写完的事件时照旧多等一段、不抢半楼（提议 江「把 test_settle 那条老问题也修了吧」；施工 Claude）
  * v1.58.1 界面小修：开关上不再叠着酒馆自带的黑勾；进阶开关里的小方框只剩自己的一枚勾，浅底几套换成深色的勾；内嵌抽屉台头的箭头画得出来了；「隔雾看霞」抽屉里的小方框勾上后显示成圆点的毛病一并改掉（提议 江「把黑勾和箭头那两个小毛病也修了吧」；施工 Claude）
  * v1.58.0 第十一套配色「隔雾看霞」：浮窗里垫的是酒馆正在用的那张壁纸，位置和外面对齐，上面一层雾；壁纸换了它跟着换，深浅、字色、主题色都从壁纸上量，保证字看得清。雾有多厚自己拉（共享设置里一条滑杆，只在这套配色下出现）。浮标、内嵌抽屉、放大编辑一起换。壁纸只在换的时候读一次、在小画布上糊好当静态底图，不用实时毛玻璃（提议 江「增加一个 ui，透明，底色适配酒馆背景那种透明的，或者一层雾，自适应，包括浮标」；施工 Claude）
  * v1.57.0 口癖：统筹页最上面一格独立的可选板块（情感配心结，统筹配口癖）。每十层助手楼（可调）把最近这些楼连着读一遍，只看文笔、不看剧情，看两层——说法：程序先数出在好几楼里反复出现的说法（不花钱），编辑再看句式、说破和套话；结构：程序量出每一楼的骨架（几段、怎么起头、收在什么上），编辑再看是不是每楼同一种开头、同一种收尾、同一副排法，结构不换也算毛病。有毛病就给主模型几句话（说法怎么改、结构怎么换着来），并点名几个「别再用」的原话（逐个去原文里核过才挂），写得好就不换稿；读者自己最烦的说法可以另列一份一直挂着；自己的贴耳格和聊天级记录，默认关（提议 江「来一个格子就专门，十篇一看，就检查写作能力，不看剧情，就看写作质量」「情感导演搭配心结，统筹才应该搭配口癖」「结构不换也要求换换，比如结尾也是多样化的」；施工 Claude）
@@ -138,7 +139,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.58.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.58.2";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -14969,6 +14970,8 @@
 
 
     var adrDAutoTriggerTimer = null;
+    var adrDAutoTriggerReason = "";
+    var adrDAutoTriggerFloorDone = false;   // 排着的那一次，是不是收到「楼写完了」才排的
     var adrDLastChatLengthSeen = -1;
     var adrDAutoTriggerRunning = false;
     // v1.0.5.6.8.3.5：页面加载后短安全期。自动触发可以读数/对齐，但绝不生成注入，堵住 iOS 刷新抢跑竞态。
@@ -15736,11 +15739,18 @@
         };
     } catch (eGenHook) {}
 
-    function adrDScheduleAutoTriggerCheck(reason) {
+    // fromPatrol：9 秒一次的巡查用。楼已经写完、开工已经排好，就让它按原定时间跑，不掐掉重排——
+    // v1.58.2 之前，那 4.2 秒里只要撞上巡查，就要从头再等 4.2 秒。
+    // 不是写完事件排的（比如结束事件漏了）照旧重新计时：多留 4 秒看楼还长不长，不抢半楼。
+    function adrDScheduleAutoTriggerCheck(reason, fromPatrol) {
         try {
+            adrDAutoTriggerReason = reason || "scheduled";
+            if (fromPatrol && adrDAutoTriggerTimer && adrDAutoTriggerFloorDone) return;
+            adrDAutoTriggerFloorDone = reason === "MESSAGE_RECEIVED" || reason === "GENERATION_ENDED";
             if (adrDAutoTriggerTimer) clearTimeout(adrDAutoTriggerTimer);
             adrDAutoTriggerTimer = setTimeout(function () {
-                adrDCheckAutoTrigger(reason || "scheduled");
+                adrDAutoTriggerTimer = null;
+                adrDCheckAutoTrigger(adrDAutoTriggerReason);
             }, 4200);
         } catch (e) {}
     }
@@ -16079,10 +16089,10 @@
                             } else {
                                 adrDQueueFullAssistantRoundCountRefresh("poll-tail-change");
                             }
-                            adrDScheduleAutoTriggerCheck("poll-chat-length");
+                            adrDScheduleAutoTriggerCheck("poll-chat-length", true);
                         } else if (adrDShouldSchedulePendingAutoRetry()) {
                             adrDQueueFullAssistantRoundCountRefresh("poll-pending-retry");
-                            adrDScheduleAutoTriggerCheck("pending-retry");
+                            adrDScheduleAutoTriggerCheck("pending-retry", true);
                         }
                         adrDLastChatLengthSeen = len;
                         try { adrDFloatRefresh(); } catch (eFloatTick) {}   // v1.52.0：楼数变了就过一遍，「这几楼」到期的那段在这里撤下
