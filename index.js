@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.59.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.60.0｜ripple & GPT & Claude
+ * v1.60.0 你和角色的正文聊天，每次发最近多少轮给主模型自己订：共享设置里一个格子，默认 0 = 全带、不插手；填了数，更早的楼不发出去，楼本身一条不删，填回 0 又全带上。后台静默生成（酒馆自带的总结）不减。掌灯「往前读多少楼的摘要」出厂值 60 改成 0，和界面写的一致（提议 江「我和他的聊天能不能也自己订轮数丢」；施工 Claude）
  * v1.59.0 蛐蛐带多少轮聊天自己订：以前写死 300 条，超出的从最早一条删掉；现在记录一条不删，每次带最近几轮由格子说了算（默认 150 轮，和以前一样多；0 = 全部），格子底下写着存了几轮、下一句带几轮（提议 江「能不能开放格子自己订轮数」；施工 Claude）
  * v1.58.2 到点以后不再白等：楼写完本来 4.2 秒后就开工，期间撞上 9 秒一次的后台巡查会被掐掉重排、从头再等一遍，最多拖到 8.4 秒；现在楼已经写完就按原定时间开工，没收到写完的事件时照旧多等一段、不抢半楼（提议 江「把 test_settle 那条老问题也修了吧」；施工 Claude）
  * v1.58.1 界面小修：开关上不再叠着酒馆自带的黑勾；进阶开关里的小方框只剩自己的一枚勾，浅底几套换成深色的勾；内嵌抽屉台头的箭头画得出来了；「隔雾看霞」抽屉里的小方框勾上后显示成圆点的毛病一并改掉（提议 江「把黑勾和箭头那两个小毛病也修了吧」；施工 Claude）
@@ -140,7 +141,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.59.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.60.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -196,6 +197,7 @@
         customRange: 0,
         supplementMemory: "",
         contentTagNames: "content",
+        mainChatRounds: 0,          // v1.60.0 正文聊天每次发给主模型最近多少轮；0 = 全带，不插手
 
         emotionApiEndpoint: "",
         emotionApiKey: "",
@@ -246,7 +248,7 @@
         lampPreset: "",
         lampSummaryTags: "report",
         lampStatusTags: "status,StatusBlock,状态栏",   // v1.46.1 改稿时状态栏跟着正文一起更新；多个用逗号分隔，留空＝不管状态栏
-        lampSummaryFloors: 60,
+        lampSummaryFloors: 0,       // v1.60.0 60 → 0：v1.42.0 就说默认读全部，出厂值漏改了，界面写着 0 实际是 60
         lampGossipRounds: 150,      // v1.59.0 蛐蛐每次带最近多少轮聊天给她；0 = 全部。只管带多少，不删记录
         lampTemp: 0.8,
         lampResetAfterApply: true,  // v1.39.1 替换后这轮对话自动清空：这一楼改完了，下一次开口是新的指令
@@ -696,6 +698,7 @@
         try {
             var next = !adrDMasterEnabled();
             save("masterEnabled", next);
+            adrMainRefreshRounds();
             saveNow();
             try { adrDSaveLocalBackup(settings()); } catch (eBk) {}
             adrDRefreshMasterToggleUI();
@@ -9766,6 +9769,72 @@
     } catch (eLampHook) {}
     // ================= 小红霞掌灯 模块结束 =================
 
+    // ================= v1.60.0 正文聊天只带最近几轮 =================
+    // 提议：江「我和他的聊天能不能也自己订轮数丢，因为有可能我俩聊一张卡几百层，累积的 tokens 也很高」。
+    // 走酒馆的正门：manifest 里的 generate_interceptor。每次生成前，酒馆把要发出去的聊天副本交过来，这里从前面减掉几条。
+    // 减的只是那份副本——聊天文件、楼层、导演和掌灯读的都是原样；填回 0 就又全带上。
+    // 一轮＝角色回的一楼，连同它前面你说的那几句；你刚发、他还没回的那句不算轮数，一定带上。
+    // 后台静默生成（type = quiet，酒馆自带的总结走这条）不减：总结要是也只看得到最近几轮，更早的剧情就真丢了。
+    function adrMainRounds() {
+        var raw = settings().mainChatRounds;
+        var n = raw === "" || raw == null ? 0 : Number(raw);
+        return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    }
+    function adrMainIsReply(m) {
+        return !!m && !m.is_user && !m.is_system && !(m.extra && m.extra.type === "narrator");
+    }
+    // 从哪一条开始带；0 = 从头
+    function adrMainCutAt(chat, rounds, type) {
+        if (!rounds || !Array.isArray(chat)) return 0;
+        var seen = 0;
+        // 「继续」是接着写最后一楼，那一楼算正在写的，不算带的轮数
+        for (var i = chat.length - (type === "continue" ? 2 : 1); i >= 0; i--) {
+            if (adrMainIsReply(chat[i]) && ++seen > rounds) return i + 1;
+        }
+        return 0;
+    }
+    function adrMainTrim(chat, contextSize, abort, type) {
+        try {
+            if (type === "quiet" || !adrDMasterEnabled()) return;
+            var cut = adrMainCutAt(chat, adrMainRounds(), type);
+            if (cut > 0) chat.splice(0, cut);
+        } catch (e) { try { console.warn("[Arrebol D] main chat trim failed", e); } catch (e2) {} }
+    }
+    try { window.arrebolDTrimMainChat = adrMainTrim; } catch (eTrim) {}
+
+    function adrMainRoundsNote() {
+        var all = 0;
+        try { all = (ctx().chat || []).filter(adrMainIsReply).length; } catch (e) {}
+        var cap = adrMainRounds();
+        if (!cap) return "现在每次全带" + (all ? "（这把聊天 " + all + " 轮）" : "") + "。填个数，更早的就不发给主模型；楼不删，填回 0 又全带上。";
+        if (!adrDMasterEnabled()) return "小红霞暂停着，这一格不起作用，每次全带。";
+        if (all <= cap) return "这把聊天 " + all + " 轮，还没超过 " + cap + " 轮，全带上。";
+        return "这把聊天 " + all + " 轮，下一次只带最近 " + cap + " 轮；更早的 " + (all - cap) + " 轮他看不到，要他记得的事写进世界书或摘要。楼都还在。";
+    }
+    function adrMainRefreshRounds() {
+        adrCdSetValueSafe("adr044-main-rounds", String(adrMainRounds()));
+        adrCdSetTextAll("adr044-main-rounds-note", adrMainRoundsNote());
+    }
+    function adrMainRoundsHTML(noteClass) {
+        return '<label>你和角色的聊天，每次发最近多少轮给主模型（他回一楼算一轮；0 = 全带）</label>'
+            + '<input type="number" id="adr044-main-rounds" min="0" value="' + esc(String(adrMainRounds())) + '">'
+            + '<div class="' + noteClass + '" id="adr044-main-rounds-note">' + esc(adrMainRoundsNote()) + '</div>';
+    }
+    function adrMainBindRounds() {
+        Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-main-rounds")).forEach(function (el) {
+            if (el.__adr044Bound) return;
+            el.__adr044Bound = true;
+            el.addEventListener("change", function () {
+                save("mainChatRounds", String(el.value).trim());
+                save("mainChatRounds", adrMainRounds());
+                el.value = String(adrMainRounds());
+                saveNow();
+                adrMainRefreshRounds();
+            });
+        });
+    }
+    // ================= 正文聊天只带最近几轮 结束 =================
+
 
     // ================= v1.55.0 心结 =================
     // 提议 江；施工 Claude。
@@ -11601,6 +11670,7 @@
             + opt(st.range, "custom", "自定义")
             + '</select>'
             + '<input type="number" id="adr044-custom" placeholder="自定义轮数" value="' + esc(st.customRange || "") + '" style="display:' + (String(st.range) === "custom" ? "block" : "none") + '">'
+            + adrMainRoundsHTML("adr044-note")
             + adrDToneBlockHTML("adr044-actions")
             + '<label>角色卡要点 / 世界书 / 当前担心</label>'
             + '<textarea id="adr044-memory" rows="5" placeholder="这里会同时发给情感导演和统筹">' + esc(st.supplementMemory || "") + '</textarea>'
@@ -11758,6 +11828,7 @@
             adrDSetAllById("adr044-custom", st.customRange || "");
             adrDSetAllById("adr044-memory", st.supplementMemory || "");
             adrDRefreshToneFields();   // v1.30.0 基调按聊天走，从聊天文件回填
+            adrMainRefreshRounds();    // v1.60.0 格子底下那行也按聊天走
             adrDSetAllById("adr044-content-tags", st.contentTagNames || "content");
             adrDSetAllById("adr044-inject-mode", st.injectMode || "visible");
             adrDSetAllById("adr044-show-floating-window", "", st.showFloatingWindow);
@@ -13358,6 +13429,8 @@
             });
         }
 
+        adrMainBindRounds();   // v1.60.0
+
         var mode = qForm("adr044-inject-mode");
         if (mode && !mode.__adr044Bound) {
             mode.__adr044Bound = true;
@@ -13726,6 +13799,7 @@
             + opt(st.range, "custom", "自定义")
             + '</select>'
             + '<input type="number" id="adr044-custom" placeholder="自定义轮数" value="' + esc(st.customRange || "") + '" style="display:' + (String(st.range) === "custom" ? "block" : "none") + '">'
+            + adrMainRoundsHTML("adr048-note")
             + adrDToneBlockHTML("adr048-actions")
             + '<label>角色卡要点 / 世界书 / 当前担心</label>'
             + '<textarea id="adr044-memory" rows="5" placeholder="这里会同时发给情感导演和统筹">' + esc(st.supplementMemory || "") + '</textarea>'
@@ -16100,14 +16174,14 @@
                 if (types.CHAT_CHANGED) {
                     es.on(types.CHAT_CHANGED, function () {
                         try { adrDAbortRunIfChatSwitched("chat-changed"); } catch (eSw) {}
-                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); try { adrLampOnChatChanged(); } catch (eLampCc) {} try { adrKnotRefreshFields(); } catch (eKnotCc) {} try { adrTicRefreshFields(); } catch (eTicCc) {} }, 900);
+                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); adrMainRefreshRounds(); try { adrLampOnChatChanged(); } catch (eLampCc) {} try { adrKnotRefreshFields(); } catch (eKnotCc) {} try { adrTicRefreshFields(); } catch (eTicCc) {} }, 900);
                     });
                 }
                 // v1.39.0 掌灯页：新楼落地后素材要跟上（最新一楼变了）。
                 if (types.MESSAGE_RECEIVED) {
                     es.on(types.MESSAGE_RECEIVED, function () {
                         // v1.43.2 掌灯页不在眼前就不重算素材（全量角色卡 / 世界书 + 逐楼摘要），记一笔，等它露面再算
-                        setTimeout(function () { try { if (adrLampInView()) adrLampRefreshAll(); else adrLampDirty = true; } catch (eLampMr) {} }, 700);
+                        setTimeout(function () { try { if (adrLampInView()) adrLampRefreshAll(); else adrLampDirty = true; } catch (eLampMr) {} try { adrMainRefreshRounds(); } catch (eMainMr) {} }, 700);
                         try { adrLampAutoQuipOnMessage(); } catch (eLampQuip) {}   // v1.41.0 自动蛐蛐（开关默认关）
                         try { adrTheaterOnMessage(); } catch (eTheater) {}          // v1.43.0 红霞剧场（开关默认关）
                         try { adrKnotOnMessage(); } catch (eKnot) {}                // v1.55.0 心结（开关默认关）
