@@ -208,8 +208,64 @@ const gmsgs = (n, f) => Array.from({ length: n }, (_, i) => ({ r: i % 2 ? "a" : 
     e5.L().onChatChanged(); await tick(100);
     ok(bubbles() === 40, "换聊天以后回到只画 40 句");
 
+    // v1.59.0 带多少轮自己订：存和带分开，填小了只是少带，记录一条不删
+    section("带多少轮自己订");
+    const goss = (msgs, st) => build({ settings: Object.assign({ lampMode: "gossip" }, st || {}), meta: { arrebol_d_lamp: { v: 1, floor: -1, threads: {}, gossip: { msgs, at: 5 } } } });
+    const e8 = goss(gmsgs(800)); await boot(e8);   // 400 轮
+    const W8 = e8.win, P8 = s => e8.doc.querySelector("#adr048-popup-body " + s);
+    const say8 = async t => { await tick(60); P8("#adr044-lamp-input").value = t; click(W8, P8("#adr044-lamp-send")); await tick(300); return e8.calls[e8.calls.length - 1].body.messages; };
+    const box = P8("#adr044-lamp-gossip-rounds"), note = () => P8("#adr044-lamp-rounds-note").textContent;
+    const setBox = async v => { box.value = v; box.dispatchEvent(new W8.Event("change", { bubbles: true })); await tick(80); };
+    ok(box && box.value === "150" && !!e8.doc.querySelector("#adr044-drawer #adr044-lamp-gossip-rounds"), "素材一节里有格子，默认 150，抽屉和浮窗都有", box ? box.value : "没有");
+    ok(note().indexOf("存着 400 轮") >= 0 && note().indexOf("最近 150 轮") >= 0 && note().indexOf("250 轮") >= 0, "格子底下说清存了几轮、带几轮、几轮看不到", note());
+    let m8 = await say8("默认");
+    ok(m8.length === 1 + 300 + 1 && m8[1].content.indexOf("第500句") >= 0 && m8[m8.length - 1].content.indexOf("默认") >= 0, "默认：最近 150 轮 + 你刚说的这句", m8.length + " / " + m8[1].content);
+    ok(m8[1].role === "user" && m8[1].content.indexOf("（剧情现在在 #1）") === 0, "带的第一句是你说的，前面照样标剧情在哪一楼", m8[1].content);
+    ok(e8.meta().gossip.msgs.length === 802 && e8.meta().gossip.msgs[0].t === "第0句", "超过 300 条：最早的一条也没删", String(e8.meta().gossip.msgs.length));
+    await setBox("3");
+    ok(e8.st().lampGossipRounds === 3 && e8.doc.querySelector("#adr044-drawer #adr044-lamp-gossip-rounds").value === "3", "填 3：存下，另一份面板跟着变");
+    m8 = await say8("少带点");
+    ok(m8.length === 1 + 6 + 1, "填 3：只带最近 3 轮 + 这一句", String(m8.length));
+    ok(e8.meta().gossip.msgs.length === 804, "填小了只是少带，记录不删", String(e8.meta().gossip.msgs.length));
+    await setBox("0");
+    m8 = await say8("全带");
+    ok(m8.length === 1 + 804 + 1 && m8[1].content.indexOf("第0句") >= 0, "再填 0：全部带上，最早那句回来了", String(m8.length));
+    ok(note().indexOf("全带上") >= 0, "底下那行跟着改口", note());
+    await setBox("");
+    ok(e8.st().lampGossipRounds === 150 && box.value === "150", "清空格子：回到默认 150，不会变成全带", String(e8.st().lampGossipRounds));
+    await setBox("-5"); ok(e8.st().lampGossipRounds === 150, "填负数：回到默认");
+    await setBox("2.7"); ok(e8.st().lampGossipRounds === 2, "填小数：取整");
+    await e8.L().autoQuip("test", true); await tick(60);
+    m8 = e8.calls[e8.calls.length - 1].body.messages;
+    ok(m8.length === 1 + 4 + 1 && m8[5].content.indexOf("【自动蛐蛐】") >= 0, "自动蛐蛐也照这个数带", String(m8.length));
+    const mixed = [{ r: "u", t: "a" }, { r: "a", t: "b" }, { r: "n", t: "落地" }, { r: "a", t: "c", auto: true }, { r: "u", t: "没等到回答" }, { r: "u", t: "d" }, { r: "a", t: "e" }, { r: "u", t: "刚说的" }];
+    const pick = n => e8.L().recentRounds(mixed, n).filter(x => x.r !== "n").map(x => x.t).join();
+    ok(pick(1) === "没等到回答,d,e,刚说的" && pick(2) === "c,没等到回答,d,e,刚说的" && pick(3) === "a,b,c,没等到回答,d,e,刚说的" && pick(0) === pick(9), "一轮怎么算：她一句算一轮，自动的也算，没等到回答的并进下一轮", [pick(1), pick(2)].join(" | "));
+    e8.L().setMode("edit"); await tick(60);
+    ok(P8(".adr-lamp-gossip-only").classList.contains("adr-lamp-hide"), "改稿模式收起这个格子");
+    e8.L().setMode("gossip"); await tick(60);
+    ok(!P8(".adr-lamp-gossip-only").classList.contains("adr-lamp-hide"), "切回蛐蛐又出来");
+
+    section("记录很长时：点开分批画，镜像看总量");
+    const n8 = () => P8("#adr044-lamp-thread").querySelectorAll(".adr-lamp-msg:not(.n)").length, more8 = () => P8("#adr044-lamp-thread #adr044-lamp-thread-more");
+    const all8 = e8.meta().gossip.msgs.length;
+    ok(more8().textContent.indexOf("再看 300 句") >= 0, "还有很多时写「点开再看 300 句」", more8().textContent);
+    click(W8, more8()); await tick(120);
+    ok(P8("#adr044-lamp-thread").textContent.indexOf("第0句") < 0 && n8() > 300 && n8() <= 340 && more8().textContent.indexOf("前面还有 " + (all8 - 340)) >= 0, "点一下多画 300 句", n8() + " / " + more8().textContent);
+    click(W8, more8()); await tick(120); click(W8, more8()); await tick(120);
+    ok(P8("#adr044-lamp-thread").textContent.indexOf("第0句") >= 0 && more8().textContent.indexOf("只看最近 40 句") >= 0, "点到头：最早那句看得到，那一行变成收回");
+    click(W8, more8()); await tick(120);
+    ok(n8() <= 40, "再点收回 40 句", String(n8()));
+    const mk = (n, at) => ({ v: 1, rev: at, floor: -1, threads: {}, gossip: { msgs: gmsgs(n), at } });
+    const all = { old: mk(1000, 10), mid: mk(1000, 20), fresh: mk(900, 30), cur: mk(500, 5) };
+    e8.L().pruneMirror(all, "cur");
+    ok(Object.keys(all).sort().join() === "cur,fresh,mid" , "镜像总量超了：从最久没聊的清起，当前这把一定留", Object.keys(all).join());
+    const big = { cur: mk(5000, 5), other: mk(10, 30) };
+    e8.L().pruneMirror(big, "cur");
+    ok(Object.keys(big).join() === "cur" && big.cur.gossip.msgs.length === 5000, "当前这把再长也整份留");
+
     section("不出错");
-    [e, e3, e4, e5, e6, e7].forEach((x, i) => ok(x.logs.filter(l => l.indexOf("ERR ") === 0).length === 0, "第 " + (i + 1) + " 台全程没有 console.error", x.logs.filter(l => l.indexOf("ERR ") === 0).slice(0, 2).join(" | ")));
+    [e, e3, e4, e5, e6, e7, e8].forEach((x, i) => ok(x.logs.filter(l => l.indexOf("ERR ") === 0).length === 0, "第 " + (i + 1) + " 台全程没有 console.error", x.logs.filter(l => l.indexOf("ERR ") === 0).slice(0, 2).join(" | ")));
 
     console.log("\n" + "═".repeat(32));
     console.log("通过 " + PASS + " · 失败 " + FAIL);

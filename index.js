@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.58.2｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.59.0｜ripple & GPT & Claude
+ * v1.59.0 蛐蛐带多少轮聊天自己订：以前写死 300 条，超出的从最早一条删掉；现在记录一条不删，每次带最近几轮由格子说了算（默认 150 轮，和以前一样多；0 = 全部），格子底下写着存了几轮、下一句带几轮（提议 江「能不能开放格子自己订轮数」；施工 Claude）
  * v1.58.2 到点以后不再白等：楼写完本来 4.2 秒后就开工，期间撞上 9 秒一次的后台巡查会被掐掉重排、从头再等一遍，最多拖到 8.4 秒；现在楼已经写完就按原定时间开工，没收到写完的事件时照旧多等一段、不抢半楼（提议 江「把 test_settle 那条老问题也修了吧」；施工 Claude）
  * v1.58.1 界面小修：开关上不再叠着酒馆自带的黑勾；进阶开关里的小方框只剩自己的一枚勾，浅底几套换成深色的勾；内嵌抽屉台头的箭头画得出来了；「隔雾看霞」抽屉里的小方框勾上后显示成圆点的毛病一并改掉（提议 江「把黑勾和箭头那两个小毛病也修了吧」；施工 Claude）
  * v1.58.0 第十一套配色「隔雾看霞」：浮窗里垫的是酒馆正在用的那张壁纸，位置和外面对齐，上面一层雾；壁纸换了它跟着换，深浅、字色、主题色都从壁纸上量，保证字看得清。雾有多厚自己拉（共享设置里一条滑杆，只在这套配色下出现）。浮标、内嵌抽屉、放大编辑一起换。壁纸只在换的时候读一次、在小画布上糊好当静态底图，不用实时毛玻璃（提议 江「增加一个 ui，透明，底色适配酒馆背景那种透明的，或者一层雾，自适应，包括浮标」；施工 Claude）
@@ -139,7 +140,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.58.2";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.59.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -246,6 +247,7 @@
         lampSummaryTags: "report",
         lampStatusTags: "status,StatusBlock,状态栏",   // v1.46.1 改稿时状态栏跟着正文一起更新；多个用逗号分隔，留空＝不管状态栏
         lampSummaryFloors: 60,
+        lampGossipRounds: 150,      // v1.59.0 蛐蛐每次带最近多少轮聊天给她；0 = 全部。只管带多少，不删记录
         lampTemp: 0.8,
         lampResetAfterApply: true,  // v1.39.1 替换后这轮对话自动清空：这一楼改完了，下一次开口是新的指令
         lampMode: "edit",           // v1.40.0 edit 改稿 / gossip 蛐蛐（一起追剧，不清空，只聊不改）
@@ -6925,7 +6927,34 @@
         "",
         "语言像朋友发消息：短句、口语、可以有语气词和表情，不列大纲、不分点、不写标题。一次一两件事，有梗就接。不替这部小说写正文（回复建议里举一两句读者可以发出去的话不算）；不主动给修改意见，除非读者问「这里是不是该改」。"
     ].join("\n");
-    var ADR_LAMP_GOSSIP_MAX = 300;    // 蛐蛐记录最多存这么多句（v1.42.0 200 → 300；发请求时全带，不另截）
+    // v1.59.0 蛐蛐带多少轮自己订（提议：江「能不能开放格子自己订轮数」）。以前写死：账本最多存 300 条，超出的从最早一条删掉，
+    // 存着的全带。现在存和带分开——记录一条不删（只有「清空本轮对话」才删），每次带最近几轮由格子说了算，填小了再填大，旧的还在。
+    // 一轮＝她说的一句，连同它前面你说的那几句；她自动蛐蛐的一句也算一轮。记录行（「#N 落地」）不占轮数。
+    var ADR_LAMP_GOSSIP_ROUNDS_DEFAULT = 150;   // 和以前的 300 条一样多，老用户不改格子就没有变化
+    function adrLampGossipRounds() {
+        var raw = settings().lampGossipRounds;
+        var n = raw === "" || raw == null ? NaN : Number(raw);
+        return Number.isFinite(n) && n >= 0 ? Math.floor(n) : ADR_LAMP_GOSSIP_ROUNDS_DEFAULT;
+    }
+    function adrLampCountRounds(msgs) { return (msgs || []).filter(function (m) { return m && m.r === "a"; }).length; }
+    // 取最近 rounds 轮；末尾你刚说、她还没答的那句不算轮数，一定带上。0 = 全部
+    function adrLampRecentRounds(msgs, rounds) {
+        if (!rounds) return msgs;
+        var seen = 0;
+        for (var i = msgs.length - 1; i >= 0; i--) {
+            if (msgs[i].r === "a" && ++seen > rounds) return msgs.slice(i + 1);
+        }
+        return msgs;
+    }
+    // 格子底下那行：存着几轮、下一句带几轮
+    function adrLampRoundsNote() {
+        var all = 0;
+        try { all = adrLampCountRounds(adrLampState().gossip.msgs); } catch (e) {}
+        var cap = adrLampGossipRounds();
+        if (!all) return "这把聊天还没蛐蛐过。";
+        if (!cap || all <= cap) return "这把聊天存着 " + all + " 轮，下一句全带上。";
+        return "这把聊天存着 " + all + " 轮，下一句带最近 " + cap + " 轮；更早的 " + (all - cap) + " 轮她这次看不到，记录还在。";
+    }
 
     // v1.56.0 蛐蛐里她替读者写的回复，单独放进一个框（提议：江「仿照改写那一块，有一个单独的框……可以直接复制，
     // 现在是在一大段话里复制，特别麻烦」「我又怕上下文不连贯」）。
@@ -7186,7 +7215,6 @@
         // v1.40.0 蛐蛐模式：一把聊天一本账，不按楼分、不自动清，跟着剧情一路记
         var g = o.gossip && typeof o.gossip === "object" ? o.gossip : {};
         var gm = (Array.isArray(g.msgs) ? g.msgs : []).map(adrLampNormMsg).filter(Boolean);
-        while (gm.length > ADR_LAMP_GOSSIP_MAX) gm.shift();
         return { v: 1, rev: Number(o.rev) || 0, floor: Number.isFinite(floor) && floor >= 0 ? Math.floor(floor) : -1, threads: threads, gossip: { msgs: gm, at: Number(g.at) || 0 } };
     }
 
@@ -7232,17 +7260,31 @@
     }
     // 本机镜像只留最近聊过的 8 把聊天。以前从不清：聊过的每一把都攒在里面（一把最多几百句），
     // 而每记一笔都要把整份镜像重新打包写一遍，越攒越沉。主档在各自的聊天文件里，镜像只是近期的灾备，清掉旧的不丢东西。
+    // v1.59.0 蛐蛐记录不再封顶 300 条，镜像改看总量：还是以前最沉的那么多（8 把 × 300 条），超了就从最久没聊的那把清起，当前这把一定留。
     var ADR_LAMP_MIRROR_CHATS = 8;
+    var ADR_LAMP_MIRROR_MSGS = 2400;
+    function adrLampMirrorSize(x) {
+        var n = 0;
+        try { n += x.gossip.msgs.length; } catch (e) {}
+        try { Object.keys(x.threads).forEach(function (k) { n += ((x.threads[k] || {}).msgs || []).length; }); } catch (e2) {}
+        return n;
+    }
     function adrLampPruneMirror(all, keepKey) {
         try {
             var keys = Object.keys(all || {});
-            if (keys.length <= ADR_LAMP_MIRROR_CHATS) return 0;
+            var total = keys.reduce(function (n, k) { return n + adrLampMirrorSize(all[k]); }, 0);
+            if (keys.length <= ADR_LAMP_MIRROR_CHATS && total <= ADR_LAMP_MIRROR_MSGS) return 0;
             keys.sort(function (a, b) {
                 if (a === keepKey) return -1;
                 if (b === keepKey) return 1;
                 return adrLampStamp(all[b]) - adrLampStamp(all[a]);
             });
-            var drop = keys.slice(ADR_LAMP_MIRROR_CHATS);
+            var used = 0, full = false;
+            var drop = keys.filter(function (k, i) {
+                used += adrLampMirrorSize(all[k]);
+                if (i > 0 && (i >= ADR_LAMP_MIRROR_CHATS || used > ADR_LAMP_MIRROR_MSGS)) full = true;
+                return full;
+            });
             drop.forEach(function (k) { delete all[k]; });
             return drop.length;
         } catch (e) { return 0; }
@@ -7423,14 +7465,14 @@
     }
     function adrLampSetMode(mode) {
         var m = mode === "gossip" ? "gossip" : "edit";
-        adrLampThreadAll = false;
+        adrLampThreadExtra = 0;
         save("lampMode", m);
         saveNow();
         adrLampRefreshAll();
         adrLampStatus(m === "gossip" ? "蛐蛐模式：对话跟着剧情一直留着，只聊不改稿" : "改稿模式：对着一楼聊，聊完能改好替换", "#8ed99d");
     }
 
-    // 发给 API 的历史：记录行不进；蛐蛐模式只带最近 N 句，用户那句前面标剧情走到哪一楼了（换楼才标）
+    // 发给 API 的历史：记录行不进；用户那句前面标剧情走到哪一楼了（换楼才标）。蛐蛐带几轮由调用方先取好（adrLampRecentRounds）
     function adrLampApiHistory(msgs, gossip) {
         var list = msgs.filter(function (m) { return m.r !== "n"; });   // v1.42.0 全带，不截最近 N 句
         var lastF = -1;
@@ -7475,8 +7517,7 @@
         var state = adrLampState();
         var th = adrLampCurrentThread(state, mat.idx, true);
         th.msgs.push({ r: "u", t: text, at: Date.now(), f: mat.idx });
-        var cap = gossip ? ADR_LAMP_GOSSIP_MAX : ADR_LAMP_MSG_MAX;
-        while (th.msgs.length > cap) th.msgs.shift();
+        while (!gossip && th.msgs.length > ADR_LAMP_MSG_MAX) th.msgs.shift();   // v1.59.0 蛐蛐的记录不删，带多少在发的时候取
         th.at = Date.now();
         adrLampSaveState(state);
         adrCdSetValueSafe("adr044-lamp-input", "");
@@ -7490,7 +7531,7 @@
 
         // 改稿模式：人设（能改）+ 动笔手续（代码接管）+ 素材；蛐蛐模式：人设 + 素材，和以前一样
         var sysText = adrLampChatSystem(gossip, mat);
-        var messages = [{ role: "system", content: sysText }].concat(adrLampApiHistory(th.msgs, gossip));
+        var messages = [{ role: "system", content: sysText }].concat(adrLampApiHistory(gossip ? adrLampRecentRounds(th.msgs, adrLampGossipRounds()) : th.msgs, gossip));
         var partial = "";
         var outcome = "";
         var wantPen = false;   // v1.45.6 她在回复里写了 [[动笔]]：说完就接着让执笔位改
@@ -7546,8 +7587,7 @@
         var gossip = key === "gossip";
         var th = gossip ? state.gossip : adrLampThread(state, key, true);
         th.msgs.push({ r: "a", t: text, at: Date.now(), f: Number.isFinite(Number(f)) ? Number(f) : -1 });
-        var cap = gossip ? ADR_LAMP_GOSSIP_MAX : ADR_LAMP_MSG_MAX;
-        while (th.msgs.length > cap) th.msgs.shift();
+        while (!gossip && th.msgs.length > ADR_LAMP_MSG_MAX) th.msgs.shift();   // v1.59.0 蛐蛐的记录不删，带多少在发的时候取
         th.at = Date.now();
         adrLampSaveState(state);
     }
@@ -8010,7 +8050,7 @@
             var mat = adrLampMaterialsAt(idx);
             if (!mat.body) return false;
             var state = adrLampState();
-            var history = adrLampApiHistory(state.gossip.msgs.concat([{ r: "u", t: ADR_LAMP_QUIP_ASK, f: idx, at: Date.now() }]), true);
+            var history = adrLampApiHistory(adrLampRecentRounds(state.gossip.msgs, adrLampGossipRounds()).concat([{ r: "u", t: ADR_LAMP_QUIP_ASK, f: idx, at: Date.now() }]), true);
             var messages = [{ role: "system", content: adrLampChatSystem(true, mat) }].concat(history);
             // v1.42.0 不设 max_tokens：会思考的模型把配额先花在思考上，400 一到正文为空，自动蛐蛐就"不触发"
             var out = await adrDChatCompletionText({ endpoint: cfg.endpoint, key: cfg.key, model: cfg.model, temperature: adrLampTemp(), messages: messages });
@@ -8021,7 +8061,6 @@
             var st2 = adrLampState();
             st2.gossip.msgs.push({ r: "n", t: "📍 #" + idx + " 落地，她自己蛐蛐了一句", at: Date.now(), f: idx });
             st2.gossip.msgs.push({ r: "a", t: quip, at: Date.now(), f: idx, auto: true });
-            while (st2.gossip.msgs.length > ADR_LAMP_GOSSIP_MAX) st2.gossip.msgs.shift();
             st2.gossip.at = Date.now();
             adrLampSaveState(st2);
             try { adrLampQuipPush(idx, quip); } catch (ePop) {}   // v1.41.3 不自动关，点「朕已阅」
@@ -8140,10 +8179,13 @@
         return true;
     }
 
-    // v1.56.1 对话区只画最近 40 句。蛐蛐记录最多留 300 句，以前每来一句就把 300 句整个重画两遍（抽屉一份、浮窗一份），
+    // v1.56.1 对话区只画最近 40 句。蛐蛐记录那时最多留 300 句，以前每来一句就把 300 句整个重画两遍（抽屉一份、浮窗一份），
     // 手机上每句话多排版近百毫秒。更早的收成顶上一行「前面还有 N 句」，点了才全画；发给她的历史一句不少。
     var ADR_LAMP_THREAD_SHOW = 40;
-    var adrLampThreadAll = false;
+    // v1.59.0 记录不封顶了，点开也不能一次全画：一次多画 300 句，还有更早的就接着点；画到头了再点收回 40 句。
+    var ADR_LAMP_THREAD_STEP = 300;
+    var adrLampThreadExtra = 0;
+    function adrLampThreadSkip(len) { return Math.max(0, len - ADR_LAMP_THREAD_SHOW - adrLampThreadExtra); }
     function adrLampRenderThread() {
         try {
             var d = rootDoc();
@@ -8160,9 +8202,9 @@
             } else {
                 // 蛐蛐模式按楼号打分隔线，一眼看出这段话是追到哪一楼时聊的
                 var lastF = -1;
-                var skip = (!adrLampThreadAll && msgs.length > ADR_LAMP_THREAD_SHOW) ? msgs.length - ADR_LAMP_THREAD_SHOW : 0;
-                if (skip) html += '<button type="button" id="adr044-lamp-thread-more" class="adr-lamp-more">↑ 前面还有 ' + skip + ' 句，点开全看</button>';
-                else if (adrLampThreadAll && msgs.length > ADR_LAMP_THREAD_SHOW) html += '<button type="button" id="adr044-lamp-thread-more" class="adr-lamp-more">↓ 只看最近 ' + ADR_LAMP_THREAD_SHOW + ' 句（更省电）</button>';
+                var skip = adrLampThreadSkip(msgs.length);
+                if (skip) html += '<button type="button" id="adr044-lamp-thread-more" class="adr-lamp-more">↑ 前面还有 ' + skip + ' 句，' + (skip > ADR_LAMP_THREAD_STEP ? '点开再看 ' + ADR_LAMP_THREAD_STEP + ' 句' : '点开全看') + '</button>';
+                else if (adrLampThreadExtra && msgs.length > ADR_LAMP_THREAD_SHOW) html += '<button type="button" id="adr044-lamp-thread-more" class="adr-lamp-more">↓ 只看最近 ' + ADR_LAMP_THREAD_SHOW + ' 句（更省电）</button>';
                 (skip ? msgs.slice(skip) : msgs).forEach(function (m) {
                     if (gossip && m.r !== "n") {
                         var f = Number.isFinite(Number(m.f)) ? Number(m.f) : -1;
@@ -8196,15 +8238,18 @@
                 el.classList.toggle("adr-lamp-hide", !(draft && draft.status));
             });
             adrCdSetTextAll("adr044-lamp-topline", adrLampTopLineText(idx, msgs, draft, gossip));
+            if (gossip) adrCdSetTextAll("adr044-lamp-rounds-note", adrLampRoundsNote());
         } catch (e) {
             try { console.warn("[Arrebol D] lamp render failed", e); } catch (e2) {}
         }
     }
 
     function adrLampThreadMore() {
-        adrLampThreadAll = !adrLampThreadAll;
+        var state = adrLampState();
+        var th = adrLampCurrentThread(state, adrLampTargetFloor(), false);
+        adrLampThreadExtra = adrLampThreadSkip(th ? th.msgs.length : 0) ? adrLampThreadExtra + ADR_LAMP_THREAD_STEP : 0;
         adrLampRenderThread();
-        if (adrLampThreadAll) {   // 全画出来以后停在刚才那一行附近：滚到顶，从最早的看起
+        if (adrLampThreadExtra) {   // 全画出来以后停在刚才那一行附近：滚到顶，从最早的看起
             try { Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-lamp-thread")).forEach(function (el) { el.scrollTop = 0; }); } catch (e) {}
         }
     }
@@ -8261,6 +8306,7 @@
             adrCdSetValueSafe("adr044-lamp-summary-tags", st.lampSummaryTags || "report");
             adrCdSetValueSafe("adr044-lamp-status-tags", adrLampStatusTagsRaw());
             adrCdSetValueSafe("adr044-lamp-summary-floors", String(adrLampSummaryFloors()));
+            adrCdSetValueSafe("adr044-lamp-gossip-rounds", String(adrLampGossipRounds()));
             adrCdSetValueSafe("adr044-lamp-temp", String(adrLampTemp()));
             adrCdSetValueSafe("adr044-lamp-borrow", st.lampBorrow || "plot");
             adrCdSetValueSafe("adr044-pen-borrow", st.penBorrow || "lamp");
@@ -8288,6 +8334,7 @@
             var gossip = adrLampIsGossip();
             var d = rootDoc();
             Array.prototype.slice.call(d.querySelectorAll(".adr-lamp-edit-only")).forEach(function (el) { el.classList.toggle("adr-lamp-hide", gossip); });
+            Array.prototype.slice.call(d.querySelectorAll(".adr-lamp-gossip-only")).forEach(function (el) { el.classList.toggle("adr-lamp-hide", !gossip); });
             Array.prototype.slice.call(d.querySelectorAll("#adr044-lamp-mode-edit")).forEach(function (el) { el.classList.toggle("active", !gossip); el.setAttribute("aria-pressed", String(!gossip)); });
             Array.prototype.slice.call(d.querySelectorAll("#adr044-lamp-mode-gossip")).forEach(function (el) { el.classList.toggle("active", gossip); el.setAttribute("aria-pressed", String(gossip)); });
             Array.prototype.slice.call(d.querySelectorAll("#adr044-lamp-input")).forEach(function (el) {
@@ -8338,7 +8385,7 @@
         // v1.56.1 上一把聊天排着的那次存盘作废（到点存的会是这一把，白存）；那一笔在本机镜像里，回去时镜像更新就用镜像
         if (adrLampFileSaveTimer) { clearTimeout(adrLampFileSaveTimer); adrLampFileSaveTimer = null; }
         adrLampMirrorCheckedKey = "";
-        adrLampThreadAll = false;
+        adrLampThreadExtra = 0;
         adrLampRefreshAll();
     }
 
@@ -8383,6 +8430,9 @@
             + '<input type="text" id="adr044-lamp-status-tags" placeholder="' + esc(ADR_LAMP_STATUS_TAGS_DEFAULT) + '" value="' + esc(adrLampStatusTagsRaw()) + '">'
             + '<label>往前读多少楼的摘要（默认 0 = 全部未隐藏楼层；想省就填个数）</label>'
             + '<input type="number" id="adr044-lamp-summary-floors" min="0" max="999" value="' + esc(String(adrLampSummaryFloors())) + '">'
+            + '<div class="adr-lamp-gossip-only' + (gossip ? "" : " adr-lamp-hide") + '"><label>带最近多少轮聊天给她（你说她答算一轮，她自动蛐蛐一句也算一轮；默认 ' + ADR_LAMP_GOSSIP_ROUNDS_DEFAULT + '，0 = 全部）</label>'
+            + '<input type="number" id="adr044-lamp-gossip-rounds" min="0" value="' + esc(String(adrLampGossipRounds())) + '">'
+            + '<div class="' + noteClass + '" id="adr044-lamp-rounds-note">' + esc(adrLampRoundsNote()) + '</div></div>'
             + secClose()
 
             + secOpen("💬 和" + esc(adrLampName()) + "聊", false, "lamp-chat")
@@ -8571,6 +8621,10 @@
             each("adr044-lamp-summary-floors", function (el) {
                 guard(el);
                 el.addEventListener("change", function () { save("lampSummaryFloors", Number(el.value)); var v = adrLampSummaryFloors(); save("lampSummaryFloors", v); saveNow(); adrLampRefreshAll(); });
+            });
+            each("adr044-lamp-gossip-rounds", function (el) {
+                guard(el);
+                el.addEventListener("change", function () { save("lampGossipRounds", String(el.value).trim()); var v = adrLampGossipRounds(); save("lampGossipRounds", v); el.value = String(v); saveNow(); adrLampRefreshAll(); });
             });
             each("adr044-lamp-temp", function (el) {
                 guard(el);
@@ -9705,7 +9759,8 @@
             autoQuip: adrLampAutoQuipNow, quipAsk: ADR_LAMP_QUIP_ASK,
             quipPush: adrLampQuipPush, quipAck: adrLampQuipAck, quipQueue: adrLampQuipQueue,
             name: adrLampName, cleanName: adrLampCleanName, identity: adrLampIdentityText, chatSystem: adrLampChatSystem, namedPreset: adrLampNamedPreset,
-            fileSavePending: adrLampFileSavePending, fileSaveNow: adrLampFileSaveNow, fileSaveDelay: ADR_LAMP_FILE_SAVE_DELAY_MS, threadShow: ADR_LAMP_THREAD_SHOW, mirrorChats: ADR_LAMP_MIRROR_CHATS, stamp: adrLampStamp,
+            fileSavePending: adrLampFileSavePending, fileSaveNow: adrLampFileSaveNow, fileSaveDelay: ADR_LAMP_FILE_SAVE_DELAY_MS, threadShow: ADR_LAMP_THREAD_SHOW, threadStep: ADR_LAMP_THREAD_STEP, mirrorChats: ADR_LAMP_MIRROR_CHATS, mirrorMsgs: ADR_LAMP_MIRROR_MSGS,
+            recentRounds: adrLampRecentRounds, pruneMirror: adrLampPruneMirror, gossipRounds: adrLampGossipRounds, roundsNote: adrLampRoundsNote, stamp: adrLampStamp,
             saveState: adrLampSaveState, onChatChanged: adrLampOnChatChanged, renderThread: adrLampRenderThread
         };
     } catch (eLampHook) {}
