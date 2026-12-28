@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.64.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.64.1｜ripple & GPT & Claude
+ * v1.64.1 年纪那一句只当事实核对：主模型拿到以后老在正文里念「二十四岁……如今三十二岁」，补一句别刻意提、别强调（提议 江「仅仅是事实校对，不要在正文里刻意强调年龄之类的」；施工 Claude）
  * v1.64.0 让霞改总结：她发现世界书里的总结写错了，弹窗上多一枚「让霞改」，一次调用，只换错的那一句，存完读一遍核实，能改回去；不点就还是你自己改（提议 江「让霞发现不对和用户说了，直接让霞自己去改，也可以不调用，用户手动改」；施工 Claude）
  * v1.63.1 蛐蛐两处：加一枚「重 roll」，她胡说了就原地换一句，没钱没接上就接着答你那句、不用重打，新的没到之前旧的不丢；她替你写的回复，关掉浮窗再打开框里就空了，修好，翻到第几个回法、改过的两笔也都留着（提议 江「重 roll 一下」「我退出，粘贴框就没东西了，就得我一直守着页面」；施工 Claude）
  * v1.63.0 账本顺便记年月和年纪：角色卡写的是开场那一刻几岁，写到八百楼戏里过了十年，主模型还照着卡写 32。开场几岁、戏里走到哪天由统筹从原文里认，过了几年、现在几岁由程序算；离开场满一年起，一直给主模型带一句「开场2020年，现在2030年，满阳42岁（开场32）」，年纪没变一个字不动，变了只改这一句。同时给感情上了锁：分手、复合、出轨来多少次都只记账，永远不拿去提醒主模型（提议 江「就几 tokens 一下子岁月逻辑就正了」「绝对不干涉主角情感」；施工 Claude）
@@ -146,7 +147,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.64.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.64.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -12567,7 +12568,7 @@
         };
     }
 
-    // 一直给主模型带着的那一句。离开场不满一年、谁都没长岁数，就什么都不带
+    // 一直给主模型带着的那一句，只防它写错，不是要它写（v1.64.1）。离开场不满一年、谁都没长岁数，就什么都不带
     function adrBookYearsText(yr) {
         if (!yr.init || !yr.hist.length) return "";
         var now = adrBookYearsNow(yr);
@@ -12576,7 +12577,7 @@
         if (now.sure) head = now.od.label === now.nd.label ? ["现在" + now.nd.label] : ["开场" + now.od.label, "现在" + now.nd.label];
         if (now.years) head.push((now.years < 0 ? "比开场早" : (now.sure ? "过了" : "离开场已经")) + Math.abs(now.years) + "年");
         var who = now.ppl.filter(function (p) { return p.now >= 0; }).map(function (p) { return p.n + p.now + "岁" + (p.was >= 0 && p.grow ? "（开场" + p.was + "）" : ""); });
-        return "【岁月】" + [head.join("，"), who.join("，")].filter(Boolean).join("。") + "。年纪和日子按现在的写。";
+        return "【事实核对】" + [head.join("，"), who.join("，")].filter(Boolean).join("。") + "。以现在的为准，仅供核对，不要在正文里刻意提起或强调年龄。";
     }
 
     function adrBookYearsApply() {
@@ -12799,7 +12800,7 @@
         return '<div class="adr-book-yr"><div class="adr-book-say-h">🕰️ ' + esc([now.date, now.months != null ? adrBookPassText(now.months) : "没认出离开场多久"].filter(Boolean).join(" · ")) + '</div>'
             + (now.ppl.length ? '<div class="adr-book-ages">' + now.ppl.map(function (p) { return '<span>' + esc(p.n) + ' <b>' + (p.now < 0 ? "还没出生" : p.now) + '</b>' + (p.grow && p.was >= 0 ? '<i>开场 ' + p.was + '</i>' : "") + '</span>'; }).join("") + '</div>'
                 : '<div class="adr-book-say-t">设定里没认到谁几岁，可以自己填。</div>')
-            + '<div class="adr-book-say-h adr-book-yr-ear">' + (ear ? "一直给主模型带着：" + esc(ear.replace(/^【岁月】/, "")) : "年纪还没变，先不占主模型的字") + '</div>'
+            + '<div class="adr-book-say-h adr-book-yr-ear">' + (ear ? "一直给主模型带着：" + esc(ear.replace(/^【[^】]*】/, "")) : "年纪还没变，先不占主模型的字") + '</div>'
             + '<div class="adr-book-acts"><button type="button" id="adr044-book-yr-edit">改一改</button><button type="button" id="adr044-book-yr-ask">重新认一遍</button></div></div>';
     }
 
