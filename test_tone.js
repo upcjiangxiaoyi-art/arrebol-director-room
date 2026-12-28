@@ -1,4 +1,4 @@
-// v1.30.0 测试：基调仓。用户写下这局想玩什么，两位导演以它为第一要义压过角色卡。
+// v1.30.0 测试：基调仓。用户写下这局想玩什么，情感导演以它为第一要义压过角色卡。
 // 桩子沿用 test_hotfix.js。跑法：npm install jsdom && SPEED=10 node test_tone.js
 const fs = require("fs");
 const { JSDOM } = require("jsdom");
@@ -110,7 +110,7 @@ function tapFast(win, el) {
 function fire(win, el, type) { el.dispatchEvent(new win.Event(type, { bubbles: true })); }
 const DIRECTOR = {
     masterEnabled: true, autoInjectEmotion: true, autoTriggerEmotion: true, autoTriggerEmotionRange: "custom", autoTriggerEmotionCustomRange: 2,
-    autoInjectPlot: true, autoTriggerPlot: true, autoTriggerPlotRange: "custom", autoTriggerPlotCustomRange: 2,
+    bookEnabled: false,   // v1.62.0 出稿子的只剩情感导演；统筹记账，另有 test_book.js
     showAutoTriggerPopup: false, emotionApiEndpoint: "https://dir.example/v1", emotionApiKey: "k", emotionModel: "m",
     plotApiEndpoint: "https://dir.example/v1", plotApiKey: "k", plotModel: "m",
     cdEnabled: false
@@ -126,13 +126,13 @@ const TONE = "这局就是想谈恋爱，卡里的血海深仇只当背景。";
 
 (async () => {
     // ───────────────────────────────────────────────
-    section("提示词 · 有基调时两位导演都吃到，且在最前");
+    section("提示词 · 有基调时导演吃到，且在最前");
     {
         const b = build({ settings: Object.assign({}, DIRECTOR) });
         b.context.chatMetadata.arrebol_d = { v: 1, tone: { text: TONE, name: "甜甜恋爱", t: 1 } };
         b.setScript(() => "【情感方向】\n维持");
-        await primeDirector(b, 2);
-        ok(b.calls.length >= 2, "情感与统筹各触发了一次", "calls=" + b.calls.length);
+        await primeDirector(b, 1);
+        ok(b.calls.length === 1, "情感导演触发了一次", "calls=" + b.calls.length);
         b.calls.slice(0, 2).forEach(c => {
             ok(c.user.indexOf("【用户基调 · 第一要义】") === 0, "采买清单第一段就是基调", c.user.slice(0, 30));
             ok(c.user.indexOf(TONE) >= 0, "基调正文原样在");
@@ -147,7 +147,7 @@ const TONE = "这局就是想谈恋爱，卡里的血海深仇只当背景。";
     {
         const b = build({ settings: Object.assign({}, DIRECTOR) });
         b.setScript(() => "【情感方向】\n维持");
-        await primeDirector(b, 2);
+        await primeDirector(b, 1);
         b.calls.slice(0, 2).forEach(c => {
             ok(c.user.indexOf("基调") < 0, "采买清单不提基调");
             ok(c.sys.indexOf("基调") < 0, "系统消息不提基调");
@@ -157,7 +157,7 @@ const TONE = "这局就是想谈恋爱，卡里的血海深仇只当背景。";
 
     section("提示词 · 基调在一次性补充指令之前（长期的框 vs 临时插话）");
     {
-        const b = build({ settings: Object.assign({}, DIRECTOR, { autoTriggerPlot: false }) });
+        const b = build({ settings: Object.assign({}, DIRECTOR) });
         b.context.chatMetadata.arrebol_d = { v: 1, tone: { text: TONE, name: "", t: 1 } };
         b.setScript(() => "【情感方向】\n维持");
         b.emit("app_ready"); await tick(3000);

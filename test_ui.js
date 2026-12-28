@@ -16,8 +16,9 @@ function build() {
     const w = dom.window, d = w.document, chat = [], handlers = {};
     const extensionSettings = { [KEY]: { activeTab: 'emotion', dawnTheme: true, autoTriggerEmotion: true,
         autoTriggerPlot: true, autoTriggerEmotionRange: 'custom', autoTriggerEmotionCustomRange: 17,
-        autoTriggerPlotRange: '30', cdEnabled: true, cdN: 5, supplementMemory: '原始记忆', streamEnabled: false } };
+        autoTriggerPlotRange: '30', bookEvery: 30, cdEnabled: true, cdN: 5, supplementMemory: '原始记忆', streamEnabled: false } };
     const chatMetadata = { arrebol_d: { v: 1, auto: { emotion: { base: 30, mode: 'full-chat-v1' }, plot: { base: 24, mode: 'full-chat-v1' } } },
+        arrebol_d_book: { v: 1, lastIdx: 46, rows: [{ n: 1, a: 3, b: 5, d: '', t: '灯亮了', h: '', o: 0, by: 'her' }] },   // 记到第 24 楼正文（消息 47）
         arrebol_d_cd: { lastDrawAt: 32, history: [] } };
     for (let i = 0; i < 34; i++) chat.push({ is_user: true, mes: '继续' }, { is_user: false, mes: '<content>灯亮了。</content>' });
     const timers = [];
@@ -49,14 +50,13 @@ function build() {
             check(scope.firstElementChild.nextElementSibling.classList.contains('adr-top-tabs'), name + '总开关后为导演切换');
             check(scope.querySelector('.adr-top-tabs').nextElementSibling.classList.contains('adr-top-progress'), name + '进度紧跟切换');
             check(!scope.querySelector('[data-drawer-id="shared-main"]').open, name + '共享设置默认收起');
-            for (const type of ['emotion', 'plot']) {
-                for (const kind of ['api', 'preset']) {
-                    const fold = scope.querySelector('[data-drawer-id="' + kind + '-' + type + '"]');
-                    check(fold?.tagName === 'DETAILS' && !fold.open, name + type + kind + '默认折叠');
-                }
-                const calibrate = scope.querySelector('#adr044-' + type + '-calibrate-auto');
-                check(calibrate.closest('.adr-top-pane')?.dataset.director === type && !calibrate.closest('details'), name + type + '对表在顶部且无需展开');
+            for (const key of ['api-emotion', 'preset-emotion', 'api-plot', 'tic-main']) {
+                const fold = scope.querySelector('[data-drawer-id="' + key + '"]');
+                check(fold?.tagName === 'DETAILS' && !fold.open, name + key + '默认折叠');
             }
+            const calibrate = scope.querySelector('#adr044-emotion-calibrate-auto');
+            check(calibrate.closest('.adr-top-pane')?.dataset.director === 'emotion' && !calibrate.closest('details'), name + '情感对表在顶部且无需展开');
+            check(scope.querySelector('[data-drawer-id="book-main"]').open && !scope.querySelector('#adr044-plot-calibrate-auto') && !scope.querySelector('[data-drawer-id="preset-plot"]'), name + '统筹页一翻过去就是账本，没有对表和稿子的预设（v1.62.0）');
             for (const key of ['slots', 'library', 'api', 'envelope', 'help']) {
                 check(!scope.querySelector('[data-drawer-id="cd-' + key + '"]').open, name + '抽卡' + key + '默认收起');
             }
@@ -64,7 +64,7 @@ function build() {
             const ids = [...scope.querySelectorAll('[id]')].map(el => el.id);
             check(new Set(ids).size === ids.length, name + '内部没有新增重复 ID');
             check(counter(scope, 'emotion').querySelector('.arb-ct-nums b').textContent === '4', name + '原有情感进度 4/17 保留');
-            check(counter(scope, 'plot').querySelector('.arb-ct-nums b').textContent === '10', name + '原有统筹进度 10/30 保留');
+            check(counter(scope, 'plot').querySelector('.arb-ct-nums b').textContent === '10', name + '统筹顶上数的是账本：上一眼之后写定几楼 / 30');
             check(counter(scope, 'cd').querySelector('.arb-ct-nums b').textContent === '2', name + '抽卡按原 lastDrawAt 显示 2/5');
         }
         const before = JSON.stringify(e.chatMetadata);

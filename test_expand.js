@@ -40,14 +40,14 @@ function build(settings) {
     console.log("\n── 抽屉 ──");
     const drawerTas = d.querySelectorAll("#adr044-drawer textarea");
     const drawerBtns = d.querySelectorAll("#adr044-drawer .adrx-ta > .adrx-expand");
-    ok(drawerTas.length > 0 && drawerBtns.length === drawerTas.length + 2, "抽屉里每个文字框（+两个补充指令框）都有 ⛶", drawerTas.length + "/" + drawerBtns.length);
+    ok(drawerTas.length > 0 && drawerBtns.length === drawerTas.length + 1, "抽屉里每个文字框（+情感导演的补充指令框）都有 ⛶", drawerTas.length + "/" + drawerBtns.length);
     ok(!!d.querySelector("#adr044-drawer #adr044-memory"), "textarea 的 id 没被包裹改掉");
 
     console.log("\n── 浮窗 ──");
     click(d.querySelector("#adr048-fab")); await tick(400);
     const popTas = d.querySelectorAll("#adr048-popup-body textarea");
     const popBtns = d.querySelectorAll("#adr048-popup-body .adrx-ta > .adrx-expand");
-    ok(popTas.length > 0 && popBtns.length === popTas.length + 2, "浮窗里每个文字框（+两个补充指令框）都有 ⛶", popTas.length + "/" + popBtns.length);
+    ok(popTas.length > 0 && popBtns.length === popTas.length + 1, "浮窗里每个文字框（+情感导演的补充指令框）都有 ⛶", popTas.length + "/" + popBtns.length);
 
     const mem = d.querySelector("#adr048-popup-body #adr044-memory");
     click(mem.parentNode.querySelector(".adrx-expand")); await tick(50);

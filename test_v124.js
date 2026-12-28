@@ -228,7 +228,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
     }
 
     // ───────────────────────────────────────────────
-    section("导演稿 v1.52.0 · 两位各占一格、「这几楼」到期撤下、判「维持」不换稿");
+    section("导演稿 v1.52.0 · 「这几楼」到期撤下、判「维持」不换稿");
     {
         const QUIET = Object.assign(clone(DIRECTOR), { autoTriggerEmotion: false });   // 这一节自己动手挂稿，不让自动触发插进来
         const b = build({ settings: clone(QUIET), chat: roundMsgs(3) });
@@ -238,8 +238,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
         // 出厂提示词
         ok(has(T.presets.emotion, ["演法不同", "真出戏", "顺着它找补", "就判「维持」", "【验收】", "【判断】", "【这几楼】", "【长期边界】", "【换个写法】", "别这样 → 换成这样", "连着两次没执行", "口号不合格"]), "情感导演的出厂提示词：先分演法不同与真出戏、允许维持、稿子分两类、提醒要配换成什么、验收");
         ok(T.presets.emotion.indexOf("【避免】") < 0, "情感导演不再有纯禁令的【避免】一栏");
-        ok(has(T.presets.plot, ["【派人】", "【顺场】", "【收线】", "【本轮重点】", "「【判断】维持」", "连着两次没执行", "必须带名字带条目", "它会一直挂着"]), "统筹的出厂提示词：四栏照旧，多了维持的出口和两次没执行换安排，收线标明常驻");
-        ok(T.presets.emotionV1 !== T.presets.emotion && T.presets.plotV2 !== T.presets.plot && has(T.presets.emotionV1, ["【情感方向】", "【避免】"]), "上一版的两份出厂提示词留着做比对");
+        ok(T.presets.emotionV1 !== T.presets.emotion && !T.presets.plot && has(T.presets.emotionV1, ["【情感方向】", "【避免】"]), "上一版的出厂提示词留着做比对；统筹不出稿子了，没有它的提示词（v1.62.0）");
         // 认栏目
         const NEW_E = "【验收】\n上次让他先问她吃了没，执行了。\n\n【判断】\n找补\n\n【这几楼】\n让他把伞往她那边偏一点，别说话。\n\n【长期边界】\n他不会先说喜欢；心疼只落在动作上。\n\n【换个写法】\n别让他直接道歉 → 让他把她的杯子续满。";
         const pe = T.parts("emotion", NEW_E);
@@ -247,57 +246,38 @@ const clone = o => JSON.parse(JSON.stringify(o));
         ok(pe.long === "【长期边界】\n他不会先说喜欢；心疼只落在动作上。", "新格式：长期的只有【长期边界】那一段", JSON.stringify(pe.long));
         const po = T.parts("emotion", "【情感方向】\n先降温。\n\n【人设边界】\n他嘴硬。\n\n【避免】\n秒软。");
         ok(po.full.indexOf("【情感方向】") === 0 && po.long === "【人设边界】\n他嘴硬。", "旧格式也认：【人设边界】算长期，方向和避免算这几楼");
-        const pp = T.parts("plot", "【派人】\n让老周把口信送到。\n\n【顺场】\n从码头切回茶楼少一句过门。\n\n【收线】\n那把钥匙还没兑现。\n\n【本轮重点】\n先收钥匙。");
-        ok(pp.long === "【收线】\n那把钥匙还没兑现。" && has(pp.full, ["【派人】", "【顺场】", "【本轮重点】"]), "统筹：【收线】算长期，派人、顺场、本轮重点算这几楼");
         ok(T.parts("emotion", "随便写的一段话，没有小标题。").long === "" && T.parts("emotion", "【长期边界】\n只有这一栏。").long === "", "认不出长期栏目、或者整份只有长期栏目：不拆，整份照旧常驻");
         ok(T.isHold("【判断】维持") && T.isHold("【验收】\n执行了。\n\n【判断】\n维持") && T.isHold("【判断】：维持，戏走得顺") && !T.isHold("【情感方向】\n维持") && !T.isHold("【判断】\n修正") && !T.isHold(""), "判「维持」只认【判断】那一栏写的是维持");
-        // 两位各占一格
+        // 挂上去
         ok(T.shortFloors() === 3 && b.doc.querySelectorAll("#adr044-float-short-floors").length >= 1, "「这几楼」默认挂 3 楼，面板上有这一栏");
         ok(T.write("emotion", NEW_E) === true, "情感导演的稿挂上");
         ok(ep().indexOf("【暗河红霞 Arrebol D｜情感导演·最新指导（常驻）】\n【这几楼】") === 0 && ep().indexOf("【验收】") < 0, "耳边：情感导演的整份（不带验收、判断）");
         ok(b.lastAi().mes.indexOf("【验收】") >= 0, "楼里那份是原样的，验收给人看");
         await tick(30);
-        const PLOT_G = "【派人】\n让老周把口信送到。\n\n【收线】\n那把钥匙还没兑现。\n\n【本轮重点】\n先收钥匙。";
-        ok(T.write("plot", PLOT_G) === true, "统筹的稿也挂上");
         const both = ep();
-        ok(both.indexOf("情感导演·最新指导（常驻）") >= 0 && both.indexOf("统筹·最新指导（常驻）") > both.indexOf("情感导演·最新指导（常驻）") && has(both, ["把伞往她那边偏", "让老周把口信送到"]), "耳边两份都在：统筹来了，情感导演那份没被顶掉；新的排在后面");
         const d1 = b.dmeta();
-        ok(d1.floats && d1.floats.emotion && d1.floats.plot && d1.floats.emotion.r === 3 && d1.floats.plot.r === 3, "聊天文件里两格各记各的，都记着是第 3 楼挂的", JSON.stringify(d1.floats && { e: d1.floats.emotion && d1.floats.emotion.r, p: d1.floats.plot && d1.floats.plot.r }));
-        ok(d1.float && d1.float.type === "plot" && d1.float.text === d1.floats.plot.text, "旧字段 float 记最新的那一份（旧版本读得懂）");
+        ok(d1.floats && d1.floats.emotion && !d1.floats.plot && d1.floats.emotion.r === 3, "聊天文件里记着是第 3 楼挂的", JSON.stringify(d1.floats && d1.floats.emotion && d1.floats.emotion.r));
+        ok(d1.float && d1.float.type === "emotion" && d1.float.text === d1.floats.emotion.text, "旧字段 float 也记着这一份（旧版本读得懂）");
         // 到期
         b.addRound(); b.addRound(); T.refresh();
-        ok(ep() === both, "又过了 2 楼：两份都还是整份");
+        ok(ep() === both, "又过了 2 楼：还是整份");
         b.addRound(); T.refresh();
         const aged = ep();
         ok(aged.indexOf("【暗河红霞 Arrebol D｜情感导演·长期边界（常驻）】\n【长期边界】\n他不会先说喜欢") >= 0 && aged.indexOf("把伞往她那边偏") < 0 && aged.indexOf("【换个写法】") < 0, "过了 3 楼：情感导演只剩长期边界，「这几楼」和「换个写法」撤下");
-        ok(aged.indexOf("【暗河红霞 Arrebol D｜统筹·没收的线（常驻）】\n【收线】\n那把钥匙还没兑现。") >= 0 && aged.indexOf("让老周把口信送到") < 0 && aged.indexOf("【本轮重点】") < 0, "统筹只剩没收的线，派人和本轮重点撤下");
         ok(b.dmeta().floats.emotion.text.indexOf("把伞往她那边偏") >= 0, "撤下的只是贴耳那段，聊天文件里那份稿是完整的");
         b.win.SillyTavern.getContext().extensionSettings[Object.keys(b.win.SillyTavern.getContext().extensionSettings)[0]].floatShortFloors = 0; T.refresh();
         ok(ep() === both, "把「挂几楼就撤」填成 0：不撤，整份常驻，和以前一样");
         b.win.SillyTavern.getContext().extensionSettings[Object.keys(b.win.SillyTavern.getContext().extensionSettings)[0]].floatShortFloors = 3; T.refresh();
         ok(ep() === aged, "填回 3：又只剩长期的");
-        // 任选：都贴着，还是后来的顶掉先来的
-        {
-            const S0 = b.win.SillyTavern.getContext().extensionSettings; const st0 = S0[Object.keys(S0)[0]];
-            ok(st0.floatKeepBoth !== false && b.doc.querySelectorAll("#adr044-float-keep-both").length >= 1 && b.doc.querySelector("#adr044-float-keep-both").checked, "「两位导演的稿都贴着」默认勾着，面板上有这一枚");
-            st0.floatKeepBoth = false; T.refresh();
-            ok(ep().indexOf("统筹·没收的线（常驻）") >= 0 && ep().indexOf("情感导演") < 0, "取消：只贴最新的那一份（统筹后挂的），情感导演那份不贴了", ep().slice(0, 60));
-            ok(!!b.dmeta().floats.emotion && !!b.dmeta().floats.plot, "两格都还存着，只是先来的不贴");
-            st0.floatKeepBoth = true; T.refresh();
-            ok(ep() === aged, "再勾上：两份都回来");
-            st0.floatKeepBoth = false; T.refresh();
-            ok(T.clearType("plot") === true && ep().indexOf("情感导演·长期边界（常驻）") >= 0 && ep().indexOf("统筹") < 0, "只贴最新一份时，把后来的那份撤掉：先来的那份顶上来");
-            T.write("plot", PLOT_G); st0.floatKeepBoth = true; T.refresh();
-        }
         // 新稿把这一格换掉，重新计楼
-        ok(T.write("emotion", "【这几楼】\n让他先开口。\n\n【长期边界】\n他不会先说喜欢。") === true && ep().indexOf("让他先开口") >= 0 && ep().indexOf("统筹·最新指导（常驻）") >= 0, "情感导演再来一份：它那一格换成新的整份，统筹那格不受影响");
+        ok(T.write("emotion", "【这几楼】\n让他先开口。\n\n【长期边界】\n他不会先说喜欢。") === true && ep().indexOf("让他先开口") >= 0 && ep().indexOf("把伞往她那边偏") < 0, "情感导演再来一份：换成新的整份，重新计楼");
         // 判「维持」
         const before = ep(), logN = b.dmeta().log.emotion.length;
         T.update("emotion", "【验收】\n执行了。\n\n【判断】\n维持");
         ok(ep() === before && b.dmeta().floats.emotion.text.indexOf("让他先开口") >= 0, "判「维持」的稿不会把耳边那份顶掉");
-        // 放养只撤自己那一格
-        ok(T.clearType("plot") === true && ep().indexOf("统筹") < 0 && ep().indexOf("让他先开口") >= 0 && b.dmeta().floats.plot === null && b.dmeta().float.type === "emotion", "撤统筹那一格：情感导演的照旧挂着，旧字段跟着指向它");
-        ok(T.clearType("plot") === false, "那一格已经空了，再撤是空操作");
+        // 放养撤下这一格
+        ok(T.clearType("emotion") === true && ep() === "" && b.dmeta().floats.emotion === null && b.dmeta().float === null, "撤下情感导演那一格：耳边空了，旧字段跟着清");
+        ok(T.clearType("emotion") === false, "那一格已经空了，再撤是空操作");
         ok(b.logs.filter(l => l.indexOf("E ") === 0).length === 0, "这一节全程没有 console.error", b.logs.filter(l => l.indexOf("E ") === 0).join(" | "));
         b.killPoll();
     }
@@ -326,12 +306,12 @@ const clone = o => JSON.parse(JSON.stringify(o));
         b.killPoll();
     }
 
-    section("导演稿 v1.52.0 · 存量迁移：出厂提示词只升级没改过的；旧的单格贴耳稿搬进来不丢");
+    section("导演稿 v1.52.0 · 存量迁移：出厂提示词只升级没改过的；旧的单格贴耳稿搬进来不丢（统筹那份除外）");
     {
         const probe = build({ settings: clone(DIRECTOR) }); probe.emit("app_ready"); await tick(600);
         const P0 = probe.win.__adrDFloatTest.presets; probe.killPoll();
         const stOf = b => { const es = b.win.SillyTavern.getContext().extensionSettings; return es[Object.keys(es)[0]]; };
-        const b1 = build({ settings: Object.assign(clone(DIRECTOR), { emotionPreset: P0.emotionV1, plotPreset: P0.plotV2 }) });
+        const b1 = build({ settings: Object.assign(clone(DIRECTOR), { emotionPreset: P0.emotionV1 }) });
         b1.emit("app_ready"); await tick(3000);
         b1.addRound(); b1.emit("message_received");
         await waitFor(() => b1.dmeta() && b1.dmeta().auto && b1.dmeta().auto.emotion, 30000);
@@ -347,13 +327,19 @@ const clone = o => JSON.parse(JSON.stringify(o));
         ok(await waitFor(() => b2.calls.length === 1, 30000) && b2.calls[0].sys.indexOf(mine) === 0 && b2.calls[0].sys.indexOf("【这几楼】") < 0, "自己改过哪怕一句的人：提示词一个字不动");
         b2.killPoll();
         // 旧的单格贴耳稿
-        const legacyMeta = {}; legacyMeta[D_META_KEY] = { v: 1, auto: {}, log: {}, float: { t: 5, type: "plot", text: "【暗河红霞 Arrebol D｜统筹·最新指导（常驻）】\n【派人】\n老周。\n\n【收线】\n钥匙。" }, graze: {} };
+        const legacyMeta = {}; legacyMeta[D_META_KEY] = { v: 1, auto: {}, log: {}, float: { t: 5, type: "emotion", text: "【暗河红霞 Arrebol D｜情感导演·最新指导（常驻）】\n【情感方向】\n先降温。" }, graze: {} };
         const b3 = build({ settings: Object.assign(clone(DIRECTOR), { autoTriggerEmotion: false }), metadata: legacyMeta, chat: roundMsgs(2) });
         b3.emit("app_ready");
         ok(await waitFor(() => b3.prompts[FLOAT_EP_KEY] && b3.prompts[FLOAT_EP_KEY].value === legacyMeta[D_META_KEY].float.text, 20000), "升级前挂着的那份稿：启动后原样贴回耳边");
         for (let i = 0; i < 5; i++) b3.addRound(); b3.win.__adrDFloatTest.refresh();
         ok(b3.prompts[FLOAT_EP_KEY].value === legacyMeta[D_META_KEY].float.text, "它不知道是哪一楼挂的，所以不撤，整份照旧常驻到下一次导演上岗");
         b3.killPoll();
+        // v1.62.0 统筹不出稿子了：旧稿如果是统筹挂的，「没收的线」会一直常驻，升级后撤掉
+        const plotMeta = {}; plotMeta[D_META_KEY] = { v: 1, auto: {}, log: {}, float: { t: 5, type: "plot", text: "【暗河红霞 Arrebol D｜统筹·没收的线（常驻）】\n【收线】\n钥匙。" }, graze: {} };
+        const b4 = build({ settings: Object.assign(clone(DIRECTOR), { autoTriggerEmotion: false }), metadata: plotMeta, chat: roundMsgs(2) });
+        b4.emit("app_ready"); await tick(3200); b4.win.__adrDFloatTest.refresh();
+        ok(!b4.prompts[FLOAT_EP_KEY] || b4.prompts[FLOAT_EP_KEY].value === "", "升级前挂着的是统筹那份：不再贴了", b4.prompts[FLOAT_EP_KEY] && b4.prompts[FLOAT_EP_KEY].value);
+        b4.killPoll();
     }
 
     console.log("\n════════════════════════════════");

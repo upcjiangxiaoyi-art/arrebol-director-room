@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.61.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.62.0｜ripple & GPT & Claude
+ * v1.62.0 统筹改成记账的：每隔几楼（拉杆，默认 5）看一遍剧情，把大事记进一本小账——哪几楼、戏里哪天、什么事、怎么走的。账只给她自己和用户看，平时主模型耳边一个字都没有；又要走走过的路了（10 楼开过运动会，200 楼又要开），才给主模型递一两句话，过几楼自动撤。顺手拿账去对世界书里的总结，明摆着写错了才弹窗请用户手动改。老统筹（派人、顺场、收线、急诊）退役（提议 江「做一个更宏观的统筹」；施工 Claude）
  * v1.61.0 十一套配色各有各的景：浮窗顶上一截、底下一截各一幅画（星河新月与河灯、樱枝与涟漪、珍珠月与珠链、白鹭与莲舟、霞纱与落日、薄纱结与烟、纸鸢与云海、墨竹与独钓、松枝与远山、流星、水珠），展开的分节、内嵌抽屉、放大编辑、浮标跟着配；全是静态的图，不加模糊不加动画（提议 江「小红霞是仙气飘飘的风格」；施工 Claude）
  * v1.60.0 你和角色的正文聊天，每次发最近多少轮给主模型自己订：共享设置里一个格子，默认 0 = 全带、不插手；填了数，更早的楼不发出去，楼本身一条不删，填回 0 又全带上。后台静默生成（酒馆自带的总结）不减。掌灯「往前读多少楼的摘要」出厂值 60 改成 0，和界面写的一致（提议 江「我和他的聊天能不能也自己订轮数丢」；施工 Claude）
  * v1.59.0 蛐蛐带多少轮聊天自己订：以前写死 300 条，超出的从最早一条删掉；现在记录一条不删，每次带最近几轮由格子说了算（默认 150 轮，和以前一样多；0 = 全部），格子底下写着存了几轮、下一句带几轮（提议 江「能不能开放格子自己订轮数」；施工 Claude）
@@ -142,20 +143,16 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.61.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
-    // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
-    // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
+    var ADR_D_VERSION = "1.62.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
+    // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
+    // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
     var EMOTION_PRESET_V1 = "你是 RP 情感导演。请阅读最近的聊天内容和用户补充信息，只分析情感曲线与人设稳定，不写正文。\n\n你需要判断：\n1. 当前关系阶段是什么。\n2. 情绪温度是否过热、过冷、空转或错拍。\n3. 角色是否出现 OOC 风险。\n4. 是否存在秒爱、秒软、秒承诺、隐藏深情化。\n5. 是否把照顾误写成占有，把心疼误写成告白。\n6. 是否过度代演用户的心理与选择。\n7. 当前角色根据人设应该如何承接情绪。\n8. 下一阶段情感应该升温、降温、维持、错拍，还是延迟。\n\n输出必须短，不超过 300 字。不要写分析过程。不要写正文。只给下一阶段情感方向，要给可执行动作与明确禁区。\n\n固定输出格式：\n【情感方向】\n……\n\n【人设边界】\n……\n\n【避免】\n……";
-    var PLOT_PRESET = "你是 RP 剧组统筹。请阅读最近的聊天内容、跟组记录与投卡史，一次调用完成四件事，不写正文。\n\n一、派人：调度 NPC 进出场；把久未出场的冷板凳角色捞回场上；给最近投放的无专名事件卡选角——把「某人/口信/来客」铸成戏里真实存在的具体角色。\n二、顺场：检查转场衔接与叙事流畅，指出哪里硌牙、怎么顺。\n三、收线：盘点既有伏笔与已投的事件卡，点名哪条该兑现、哪条再压一压；撒出去的钩子不许无限堆积。\n四、急诊与验收：若因 NG 会诊被请来，先诊断重 roll 原因；若有此前指导，先用一两句评估执行情况。连着两次没执行，这次换一种安排，别原话重复。\n\n输出纪律（硬性）：每条意见必须带名字带条目——「让欠主角人情的老周把口信送到」合格；「推进剧情」「增加张力」这类纯口号视为不合格输出，禁止出现。\n戏走得顺，没有要派的人、要顺的场、该收的线，就只回一行「【判断】维持」，别硬凑安排。\n不要替用户决定行动。不要写正文。不要写分析过程。输出必须短，不超过 350 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【派人】\n只管接下来两三楼，过后会自动撤下。\n\n【顺场】\n只管接下来两三楼，过后会自动撤下。\n\n【收线】\n没收的线和没兑现的卡。它会一直挂着，所以每次都写全。\n\n【本轮重点】\n只管接下来两三楼，过后会自动撤下。";
-    var PLOT_PRESET_V2 = "你是 RP 剧组统筹。请阅读最近的聊天内容、跟组记录与投卡史，一次调用完成四件事，不写正文。\n\n一、派人：调度 NPC 进出场；把久未出场的冷板凳角色捞回场上；给最近投放的无专名事件卡选角——把「某人/口信/来客」铸成戏里真实存在的具体角色。\n二、顺场：检查转场衔接与叙事流畅，指出哪里硌牙、怎么顺。\n三、收线：盘点既有伏笔与已投的事件卡，点名哪条该兑现、哪条再压一压；撒出去的钩子不许无限堆积。\n四、急诊与验收：若因 NG 会诊被请来，先诊断重 roll 原因；若有此前指导，先用一两句评估执行情况。\n\n输出纪律（硬性）：每条意见必须带名字带条目——「让欠主角人情的老周把口信送到」合格；「推进剧情」「增加张力」这类纯口号视为不合格输出，禁止出现。\n不要替用户决定行动。不要写正文。不要写分析过程。输出必须短，不超过 350 字。\n\n固定输出格式：\n【派人】\n……\n\n【顺场】\n……\n\n【收线】\n……\n\n【本轮重点】\n……";
-    // v1.10.0：红霞转岗统筹（派人/顺场/收线/急诊验收四职打包）。旧版预设原文留档，仅用于化石合并。
-    var PLOT_PRESET_LEGACY = "你是 RP 剧情导演。请阅读最近的聊天内容和用户补充信息，只分析剧情推进、事件张力、伏笔与场景调度，不写正文。\n\n你需要判断：\n1. 当前剧情是否停滞、空转或重复。\n2. 场景是否需要推进、转场、插入事件、制造阻碍，还是维持压抑。\n3. 哪些伏笔可以轻轻回收，哪些伏笔不能急着揭开。\n4. NPC、环境、现实阻尼是否应该介入。\n5. 当前剧情的下一步应该发生什么“可执行事件”。\n6. 避免强行相遇、强行表白、强行救场、巧合堆叠。\n7. 不要替用户决定行动，只给世界和角色侧的推进方向。\n\n输出必须短，不超过 300 字。不要写正文。不要写分析过程。只给下一阶段剧情方向。\n\n固定输出格式：\n【剧情推进】\n……\n\n【事件抓手】\n……\n\n【避免】\n……";
     var DEFAULTS = {
         activeTab: "emotion",
         masterEnabled: true,
         autoInjectEmotion: true,
-        autoInjectPlot: true,
         injectMode: "visible",
         showFloatingWindow: true,
         fabMotion: true,            // v1.37.0 浮标动效开关：关掉后水波与亮流全停，给怀疑手机发烫的人做实验
@@ -180,19 +177,14 @@
         ngDetectEnabled: true,
         floatInjectEnabled: true,
         floatDepth: 2,
-        floatKeepBoth: true,        // v1.52.0 两位导演的稿都贴着；关掉＝只贴最新的一份，后来的顶掉先来的（稿子太长、想省上下文的人用）
         floatShortFloors: 3,        // v1.52.0 稿子里「这几楼」那部分挂几楼就撤（长期边界一直挂着）；0＝不撤，和以前一样整份常驻
         fabLeft: null,
         fabTop: null,
         autoTriggerEmotion: false,
-        autoTriggerPlot: false,
         autoTriggerEmotionRange: "20",
-        autoTriggerPlotRange: "20",
         autoTriggerEmotionCustomRange: 0,
-        autoTriggerPlotCustomRange: 0,
         lastAutoTriggerChatKey: "",
         lastAutoTriggerEmotionCount: -1,
-        lastAutoTriggerPlotCount: -1,
 
         range: "30",
         customRange: 0,
@@ -209,8 +201,6 @@
         plotApiEndpoint: "",
         plotApiKey: "",
         plotModel: "",
-        plotPreset: PLOT_PRESET,
-        plotPreview: "",
 
         // v1.10.0 抽卡剧情小能手（账号级；卡库本体走 adrCdLibraries() 懒初始化，避免 DEFAULTS 对象引用共享；
         // cdEnvelope 空串表示使用出厂信封 ADR_CD_DEFAULT_ENVELOPE）
@@ -281,7 +271,15 @@
         ticBorrow: "plot",          // 用谁的 API：plot 统筹 / emotion 情感导演 / lamp 掌灯聊天位
         ticTemp: 0.5,
         ticPreset: "",              // 留空用出厂；输出格式与挂上时固定带的那一句由代码接管
-        ticMine: ""                 // 读者自己不想再看到的说法，一行一个；所有聊天都带着
+        ticMine: "",                // 读者自己不想再看到的说法，一行一个；所有聊天都带着
+        // v1.62.0 账本：统筹改成记账的。每几楼看一遍，记大事；要走老路了才给主模型递话；顺手对世界书里的总结
+        bookEnabled: false,
+        bookEvery: 5,               // 每几层助手楼看一次（最新一楼不算，它还可能重写）
+        bookEarFloors: 5,           // 递给主模型的话挂几楼自动撤
+        bookSumCheck: true,
+        bookSumNames: "总结,摘要,summary",   // 世界书里哪些条目算总结：名字里带这些字的
+        bookTemp: 0.3,
+        bookPreset: ""              // 留空用出厂；输出格式和递话后面固定带的那一句由代码接管
     };
 
     var initialized = false;
@@ -421,11 +419,12 @@
             if (st[k] === undefined) st[k] = DEFAULTS[k];
         }
         if (!st.emotionPreset) st.emotionPreset = EMOTION_PRESET;
-        if (!st.plotPreset) st.plotPreset = PLOT_PRESET;
-        // v1.10.0：统筹转岗化石合并。存量若与旧默认逐字相同，就地升级；用户自改过的预设一律不动。
-        if (st.plotPreset === PLOT_PRESET_LEGACY) st.plotPreset = PLOT_PRESET;
+        // v1.62.0：老统筹退役。原来让它自动来的人，账本默认就开着；只搬一次，之后开关由人说了算。
+        if (!st.bookMoved) {
+            if (st.autoTriggerPlot === true) st.bookEnabled = true;
+            st.bookMoved = true;
+        }
         // v1.52.0：出厂提示词重写。存量与上一版出厂逐字相同的就地升级；人自己改过的一律不动。
-        if (st.plotPreset === PLOT_PRESET_V2) st.plotPreset = PLOT_PRESET;
         if (st.emotionPreset === EMOTION_PRESET_V1) st.emotionPreset = EMOTION_PRESET;
         // v1.9.29：注入方式化石合并。hidden 与 folded 自统一以来行为完全一致，存量值就地迁移。
         if (st.injectMode === "hidden") st.injectMode = "folded";
@@ -522,7 +521,7 @@
             if (close) {
                 close.addEventListener("click", function () {
                     try { if (box && box.parentNode) box.parentNode.removeChild(box); } catch (eClose) {}
-                    try { adrLampQuipPopupShow(); } catch (eQuipBack2) {}   // v1.41.3
+                    try { adrLampQuipPopupShow(); adrBookPopupShow(); } catch (eQuipBack2) {}   // v1.41.3 / v1.62.0
                 });
             }
 
@@ -536,7 +535,7 @@
                     box.setAttribute("data-open", "0");
                     setTimeout(function () {
                         try { if (box && box.parentNode) box.parentNode.removeChild(box); } catch (eRemove) {}
-                        try { adrLampQuipPopupShow(); } catch (eQuipBack) {}   // v1.41.3 没看完的蛐蛐摆回来
+                        try { adrLampQuipPopupShow(); adrBookPopupShow(); } catch (eQuipBack) {}   // v1.41.3 没看完的蛐蛐、没看过的「总结写错了」摆回来
                     }, 260);
                 } catch (eTimeout) {}
             }, 12000);
@@ -569,7 +568,7 @@
             if (close) {
                 close.addEventListener("click", function () {
                     try { if (box && box.parentNode) box.parentNode.removeChild(box); } catch (eClose) {}
-                    try { adrLampQuipPopupShow(); } catch (eQuipBack2) {}   // v1.41.3
+                    try { adrLampQuipPopupShow(); adrBookPopupShow(); } catch (eQuipBack2) {}   // v1.41.3 / v1.62.0
                 });
             }
             try { box.setAttribute("data-open", "1"); } catch (eOpen) {}
@@ -579,7 +578,7 @@
                     box.setAttribute("data-open", "0");
                     setTimeout(function () {
                         try { if (box && box.parentNode) box.parentNode.removeChild(box); } catch (eRemove) {}
-                        try { adrLampQuipPopupShow(); } catch (eQuipBack) {}   // v1.41.3 没看完的蛐蛐摆回来
+                        try { adrLampQuipPopupShow(); adrBookPopupShow(); } catch (eQuipBack) {}   // v1.41.3 没看完的蛐蛐、没看过的「总结写错了」摆回来
                     }, 260);
                 } catch (eTimeout) {}
             }, kind === "error" ? 18000 : 12000);
@@ -666,9 +665,15 @@
         } catch (e) {}
     }
 
-    function currentType() {
-        var st = settings();
-        return st.activeTab === "plot" ? "plot" : "emotion";
+    // 导演只剩情感一位（v1.62.0 统筹改成记账的，不出稿子了）
+    function currentType() { return "emotion"; }
+
+    // 诊断的结果摆在情感页的结果框里。在别的页点的，跟着翻过去，不然看不见
+    function adrDProbeShow(out, done) {
+        setPreview("emotion", out);
+        status("emotion", done, "#8ed99d");
+        setButtons("emotion");
+        try { if (settings().activeTab !== "emotion") switchTab("emotion"); } catch (e) {}
     }
 
     // ===== v1.9.28 总开关 =====
@@ -706,6 +711,7 @@
             try { adrCdRestoreFloat("master-toggle"); } catch (eCdM) {} // v1.10.0：总开关同时管抽卡耳机
             try { adrKnotSync("master-toggle"); } catch (eKnotM) {} // v1.55.0：总开关同时管心结的贴耳格
             try { adrTicSync("master-toggle"); } catch (eTicM) {} // v1.57.0：口癖的贴耳格同理
+            try { adrBookSync("master-toggle"); } catch (eBookM) {} // v1.62.0：账本的贴耳格同理
 
             if (!next) {
                 adrDToast("小红霞已暂停：自动分析与重试全部停止，手动按钮不受影响");
@@ -719,13 +725,10 @@
                 var count = await adrDRefreshFullAssistantRoundCount("master-on");
                 if (adrDCountReady() && adrDChatKeyReady()) {
                     adrDSetAutoBaseline("emotion", count);
-                    adrDSetAutoBaseline("plot", count);
                     var st = settings();
                     st.lastAutoTriggerChatKey = adrDChatKey();
                     st.lastAutoTriggerEmotionCount = count;
-                    st.lastAutoTriggerPlotCount = count;
                     st.lastAutoTriggerEmotionAt = Date.now();
-                    st.lastAutoTriggerPlotAt = Date.now();
                     saveNow();
                     try { adrDPersistAutoBaselineFields(st); } catch (ePersist) {}
                 }
@@ -849,15 +852,13 @@
         return r > 0 ? r : 30;
     }
 
-    function autoTriggerRange(type) {
+    function autoTriggerRange() {
         var st = settings();
-        var key = type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange";
-        var customKey = type === "plot" ? "autoTriggerPlotCustomRange" : "autoTriggerEmotionCustomRange";
-        var val = String(st[key] || (type === "plot" ? "10" : "20"));
+        var val = String(st.autoTriggerEmotionRange || "20");
 
         if (val === "off") return 0;
         if (val === "custom") {
-            var n = Number(st[customKey] || 0);
+            var n = Number(st.autoTriggerEmotionCustomRange || 0);
             return n > 0 ? n : 10;
         }
 
@@ -921,9 +922,6 @@
         var aiE = qForm("adr044-auto-inject-emotion");
         if (aiE) save("autoInjectEmotion", !!aiE.checked);
 
-        var aiP = qForm("adr044-auto-inject-plot");
-        if (aiP) save("autoInjectPlot", !!aiP.checked);
-
         var sfw = qForm("adr044-show-floating-window");
         if (sfw) save("showFloatingWindow", !!sfw.checked);
 
@@ -944,8 +942,6 @@
         var stm = qForm("adr044-stream-enabled");
         if (stm) save("streamEnabled", !!stm.checked);
 
-        var fkb = qForm("adr044-float-keep-both");
-        if (fkb) save("floatKeepBoth", !!fkb.checked);
         var flt = qForm("adr044-float-inject");
         if (flt) save("floatInjectEnabled", !!flt.checked);
 
@@ -980,13 +976,13 @@
         if (preview) save(p + "Preview", preview.value || "");
 
         var autoTrigger = qForm("adr044-auto-trigger-" + type);
-        if (autoTrigger) save(type === "plot" ? "autoTriggerPlot" : "autoTriggerEmotion", !!autoTrigger.checked);
+        if (autoTrigger) save("autoTriggerEmotion", !!autoTrigger.checked);
 
         var autoRange = qForm("adr044-auto-trigger-range-" + type);
-        if (autoRange) save(type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange", autoRange.value || (type === "plot" ? "10" : "20"));
+        if (autoRange) save("autoTriggerEmotionRange", autoRange.value || "20");
 
         var autoCustom = qForm("adr044-auto-trigger-custom-" + type);
-        if (autoCustom) save(type === "plot" ? "autoTriggerPlotCustomRange" : "autoTriggerEmotionCustomRange", Number(autoCustom.value || 0));
+        if (autoCustom) save("autoTriggerEmotionCustomRange", Number(autoCustom.value || 0));
 
         saveNow();
     }
@@ -1395,22 +1391,10 @@
             out += directorLog + "\n\n";
         }
 
-        // v1.10.0：统筹采买清单新增投卡史（账房盘账得看得见牌桌）。
-        if (type === "plot") {
-            var cdHist = adrCdHistoryBlock();
-            if (cdHist) {
-                out += cdHist + "\n\n";
-            }
-        }
-
         var recent = await recentContentBlocks(r);
         out += "【最近 " + r + " 轮正文｜精准读取】\n" + (recent || "（未提取到正文标签内容；用户消息会作为上下文保留）") + "\n\n";
 
-        if (type === "plot") {
-            out += "请根据以上内容输出统筹调度。只输出分析结果，不要复述分析过程，不要写正文。";
-        } else {
-            out += "请根据以上内容输出情感导演方向。只输出分析结果，不要复述分析过程，不要写正文。";
-        }
+        out += "请根据以上内容输出情感导演方向。只输出分析结果，不要复述分析过程，不要写正文。";
         if (toneBlock) out += "所有方向以【用户基调】为第一优先。";
 
         return out;
@@ -1673,7 +1657,7 @@
         var endpoint = st[p + "ApiEndpoint"] || "";
         var key = st[p + "ApiKey"] || "";
         var model = st[p + "Model"] || "";
-        var preset = st[p + "Preset"] || (type === "plot" ? PLOT_PRESET : EMOTION_PRESET);
+        var preset = st[p + "Preset"] || EMOTION_PRESET;
 
         if (!endpoint) throw new Error("请先填写 " + labelOf(type) + " API 地址");
         if (!model) throw new Error("请先填写 " + labelOf(type) + " 模型名");
@@ -1864,7 +1848,7 @@
             status(type, "分析完成 ✓（补充指令已清空）", "#8ed99d");
 
             var st = settings();
-            var autoKey = type === "plot" ? "autoInjectPlot" : "autoInjectEmotion";
+            var autoKey = "autoInjectEmotion";
             if (st[autoKey] && adrDChatKey() === homeKey && adrDGenerationLooksLive()) {
                 status(type, "分析完成，这一楼还在生成，等写完再挂…", "#d6b177");
                 await adrDWaitForGenerationIdle(180000);
@@ -2081,7 +2065,9 @@
         // v1.52.0 贴耳稿两位导演各占一格（floats）。float 还留着，记的是最新的那一份：旧版本读得懂，降级不丢。
         var slots = { emotion: null, plot: null };
         var rawSlots = o.floats && typeof o.floats === "object" ? o.floats : null;
-        if (rawSlots) ["emotion", "plot"].forEach(function (k) { slots[k] = adrDNormFloatSlot(rawSlots[k], k); });
+        // v1.62.0 统筹不出稿子了：老聊天里还挂着的那格（「没收的线」会一直常驻）在这里撤掉，不然它永远留在主模型耳边
+        if (fl && fl.type === "plot") fl = null;
+        if (rawSlots) slots.emotion = adrDNormFloatSlot(rawSlots.emotion, "emotion");
         else if (fl) slots[fl.type] = { t: fl.t, type: fl.type, r: -1, text: fl.text, long: "" };   // 旧的单槽搬进来：不知道是哪一楼挂的，整份照旧常驻
         return {
             v: 1,
@@ -2121,7 +2107,7 @@
         try {
             var flAll = adrDReadJsonLS(ADR_D_FLOAT_KEY);
             var fl = flAll[key];
-            if (fl && typeof fl.text === "string" && fl.text) {
+            if (fl && typeof fl.text === "string" && fl.text && fl.type !== "plot") {
                 st.float = { t: Number(fl.t) || 0, type: adrDTypeOf(fl.type), text: fl.text };
                 st.floats[st.float.type] = { t: st.float.t, type: st.float.type, r: -1, text: st.float.text, long: "" };
                 found = true;
@@ -2308,7 +2294,7 @@
     function adrDToneHint() {
         var t = adrDChatTone();
         if (!t) return "留空＝不设基调，导演照卡走。选一条或自己写，按聊天各记各的，换设备不丢。";
-        return "这局基调已生效" + (t.name ? "（「" + t.name + "」）" : "（自己写的）") + "：两位导演以它为第一要义。";
+        return "这局基调已生效" + (t.name ? "（「" + t.name + "」）" : "（自己写的）") + "：情感导演以它为第一要义，统筹认老路时也看它。";
     }
 
     function adrDToneBlockHTML(actionsClass) {
@@ -2512,8 +2498,8 @@
     // 3) 导演判「维持」时不换稿：戏走得好好的，不必每到点都塞一份新方向进去。
     // 认栏目靠小标题：下面这些算长期，其余都算「这几楼」。旧格式的【人设边界】也认，所以老提示词、自己改的提示词一样能分。
     // 一份稿里认不出长期栏目的，整份照旧常驻，不撤。
-    var ADR_D_FLOAT_LONG_HEADS = { emotion: ["长期边界", "人设边界"], plot: ["收线"] };
-    var ADR_D_FLOAT_LONG_TITLE = { emotion: "情感导演·长期边界（常驻）", plot: "统筹·没收的线（常驻）" };
+    var ADR_D_FLOAT_LONG_HEADS = { emotion: ["长期边界", "人设边界"] };
+    var ADR_D_FLOAT_LONG_TITLE = { emotion: "情感导演·长期边界（常驻）" };
     var ADR_D_FLOAT_SKIP_HEADS = ["验收", "判断"];   // 这两栏是给人看的账，不贴到主模型耳边
     function adrDGuidanceSections(text) {
         var src = String(text || "").replace(/\r\n?/g, "\n");
@@ -2568,9 +2554,6 @@
             var round = adrDAssistantRoundCount();
             var list = ["emotion", "plot"].map(function (k) { return slots[k]; }).filter(function (it) { return it && it.text; })
                 .sort(function (a, b) { return (a.t || 0) - (b.t || 0); });   // 新的那份排在后面，离正文更近
-            // 「两位导演的稿都贴着」取消了：只贴最新的那一份，和 v1.52.0 之前一样后来的顶掉先来的。
-            // 两格都还存着，只是先来的那份不贴；再勾上它就回来，后来的被放养撤掉时它也会顶上。
-            if (settings().floatKeepBoth === false && list.length > 1) list = list.slice(-1);
             return list.map(function (it) { return adrDFloatSlotText(it, round); }).filter(Boolean).join("\n\n");
         } catch (e) { return ""; }
     }
@@ -2617,7 +2600,7 @@
             sections: adrDGuidanceSections, parts: adrDGuidanceParts, isHold: adrDIsHoldVerdict, compose: adrDFloatCompose, refresh: adrDFloatRefresh,
             update: adrDUpdateFloatFromInjection, write: function (type, text) { return adrDWriteDirectorInjection(type, text); },
             clearType: function (type) { return adrDGrazeClearFloatIfType(type); }, shortFloors: adrDFloatShortFloors,
-            presets: { emotion: EMOTION_PRESET, plot: PLOT_PRESET, emotionV1: EMOTION_PRESET_V1, plotV2: PLOT_PRESET_V2 }
+            presets: { emotion: EMOTION_PRESET, emotionV1: EMOTION_PRESET_V1 }
         };
     } catch (eFloatHook) {}
 
@@ -2625,6 +2608,7 @@
         try { adrCdRestoreFloat(reason); } catch (eCdRestore) {} // v1.10.0：抽卡小能手耳机同车恢复（导演早退路径不影响）
         try { adrKnotRestoreFloat(reason); } catch (eKnotRestore) {} // v1.55.0：心结的贴耳格同车恢复（换聊天按那把聊天自己的记录重贴）
         try { adrTicRestoreFloat(reason); } catch (eTicRestore) {} // v1.57.0：口癖的贴耳格同车恢复
+        try { adrBookRestoreFloat(reason); } catch (eBookRestore) {} // v1.62.0：账本的贴耳格同车恢复
         try {
             var st = settings();
             adrDFloatRefresh(true);   // v1.52.0：两格拼起来贴；开关关着就贴空的
@@ -2809,7 +2793,7 @@
                 adrDNgState.notified = true;
                 adrDPopupMessage(
                     "这条戏 NG " + rerolls + " 次了",
-                    "同一楼已连续重 roll " + rerolls + " 次，可能是方向没对上。要不要请统筹会诊？打开面板在统筹页点「分析」，想给方向就先填补充指令。"
+                    "同一楼已连续重 roll " + rerolls + " 次，可能是方向没对上。要不要请情感导演看看？打开面板在情感页点「分析」，想给方向就先填补充指令。"
                 );
                 try { console.log("[Arrebol D] NG detected", mesKey, "rerolls=", rerolls, "from=", fromWhere); } catch (eNgLog) {}
             }
@@ -3554,9 +3538,7 @@
         out += "提取段数: " + (content.blocks ? content.blocks.length : 0) + "\n";
         if (content.lines) out += content.lines.slice(0, 80).join("\n") + "\n";
 
-        setPreview(currentType(), out);
-        status(currentType(), "上下文探针完成 ✓ 请复制结果给小g", "#8ed99d");
-        setButtons(currentType());
+        adrDProbeShow(out, "上下文探针完成 ✓ 请复制结果给小g");
     }
 
     function runContentProbe() {
@@ -3582,9 +3564,7 @@
             out += "未提取到 <content>...</content>。如果你的正文没有 content 标签，正式版需要 fallback 策略。\n";
         }
 
-        setPreview(currentType(), out);
-        status(currentType(), "<content> 提取测试完成 ✓", "#8ed99d");
-        setButtons(currentType());
+        adrDProbeShow(out, "<content> 提取测试完成 ✓");
     }
 
 
@@ -3680,7 +3660,7 @@
         "卡面家法：一行一张卡。每张卡是一件\"发生了一半的事\"，三特征缺一不可——",
         "· 具体：有人有物有时刻；",
         "· 悬置：谁 / 为何，卡不说，留给演员说；",
-        "· 可嫁接：无专名，什么局都能落（专名由统筹在场上现铸）。",
+        "· 可嫁接：无专名，什么局都能落（专名留给演员在场上现取）。",
         "写的是意象与事实，不是指令。\"门房捎来一句口信：三天前就该到的人，今晚到了\"合格；\"现在发生一个转折\"不合格。",
         "格式：`## 卡池名` 一行开卡池，一行一张卡，空行随意，`//` 开头是注释行；即改即生效。",
         "三仓库：专属库配角色卡（写这个角色独有的事），通用库打底（什么局都能落），NSFW 库单独一格。启用哪几格就在哪几格之间均等掷——仓库数就是权重，专属库池少也不会被通用库淹掉。",
@@ -5258,17 +5238,6 @@
         return lines.join("\n");
     }
 
-    function adrCdExpandHistoryBlock(state) {
-        var ex = state && state.expand;
-        if (!ex || !ex.on) return "";
-        var lines = ex.steps.map(function (s, i) {
-            var mark = i < ex.cursor ? "已演过" : (i === ex.cursor ? "正在演" : "还没演");
-            return "· 第 " + (i + 1) + " 幕「" + s.name + "」（" + mark + "）" + (i === ex.cursor ? "：" + s.text : "");
-        });
-        return "【展开推进｜最近这张卡已被切成 " + ex.steps.length + " 幕，一回合演一幕，现在演到第 " + (ex.cursor + 1) + " 幕】\n" + lines.join("\n")
-            + "\n统筹须知：还没演的幕演员看不见，你的调度只服务正在演的这一幕，不要把后面的幕透给演员。";
-    }
-
     async function adrCdExpandTestConnection() {
         try {
             syncType("expand");
@@ -5288,7 +5257,7 @@
     try {
         rootWin().__adrCdExpandTest = {
             parse: adrCdParseExpandJson, stepText: adrCdExpandStepText, preset: ADR_CD_EXPAND_PRESET, trailer: ADR_CD_EXPAND_TRAILER,
-            recover: adrCdRecoverJsonObject, panelText: adrCdExpandPanelText, historyBlock: adrCdExpandHistoryBlock
+            recover: adrCdRecoverJsonObject, panelText: adrCdExpandPanelText
         };
     } catch (eExpandHook) {}
 
@@ -5468,24 +5437,6 @@
             adrCdLifecycleRunning = false;
             try { console.warn("[抽卡小能手] 生命周期推进失败", e); } catch (e2) {}
         }
-    }
-
-    // ---- 统筹采买：投卡史 ----
-
-    function adrCdHistoryBlock() {
-        try {
-            var state = adrCdChatState();
-            var list = (state.history || []).slice(-ADR_CD_HISTORY_MAX);
-            if (!list.length) return "";
-            var lines = list.map(function (h) {
-                return "· 第 " + (Number.isFinite(Number(h.floor)) ? h.floor : "?") + " 楼｜卡池：" + (h.pool || "?")
-                    + "｜模式：" + (h.mode || "?") + "｜卡面：" + (h.card || "");
-            });
-            var expandBlock = adrCdExpandHistoryBlock(state);
-            return "【投卡史｜剧情小风铃最近投放的场外事件卡】\n" + lines.join("\n")
-                + "\n统筹须知：以上事件卡均已注入戏中。收线时请将其纳入兑现盘点视线范围。"
-                + (expandBlock ? "\n\n" + expandBlock : "");
-        } catch (e) { return ""; }
     }
 
     // ---- v1.11 刷新保护：正在输入的控件永不被覆盖 ----
@@ -7998,6 +7949,7 @@
     function adrLampQuipAck() {
         adrLampQuipQueue.shift();
         adrLampQuipPopupShow();
+        adrBookPopupShow();
         return true;
     }
 
@@ -10461,7 +10413,7 @@
     // 提议 江；施工 Claude。
     // 主模型写长了有个自己看不见的毛病：复读。「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」，
     // 每一楼单看都没毛病，十楼连起来看是同一个人在原地打转。它写的时候感觉不到，所以得有人隔一阵替它连着看一遍。
-    // 口癖是统筹页最上面的一格独立可选板块（江：「情感导演搭配心结，统筹才应该搭配口癖」）：
+    // 口癖是统筹页里一格独立可选板块（v1.62.0 起账本在它上面）（江：「情感导演搭配心结，统筹才应该搭配口癖」）：
     // 每十楼（可调）看一眼，只看字是怎么写的——不看剧情，不评人物，不管感情线。
     //
     // 看两层（江：「结构不换也要求换换，比如结尾也是多样化的」）：
@@ -11376,7 +11328,7 @@
         return state.tally || "（还没数过。到点会自己数，也可以点「只数一数」。）";
     }
 
-    // 统筹页最上面的一格。两套皮（抽屉 / 浮窗）共用，id 相同，靠 querySelectorAll 两边同步。
+    // 统筹页里的一格。两套皮（抽屉 / 浮窗）共用，id 相同，靠 querySelectorAll 两边同步。
     function adrTicSectionHTML(checkClass, actionsClass) {
         var st = settings();
         var noteClass = checkClass === "adr048-check" ? "adr048-note" : "adr044-note";
@@ -11538,6 +11490,1440 @@
     } catch (eTicHook) {}
     // ================= 口癖 模块结束 =================
 
+    // ================= v1.62.0 账本 =================
+    // 提议 江；施工 Claude。
+    // 老统筹管派人、顺场、收线，现在的模型自己都会，而且它一次只读最近几十楼。
+    // 模型真正打不破的是长剧情里的「老路」：第 10 楼开过运动会，第 200 楼又开；第 20 楼打赢过一场商战，第 500 楼又打一场一样的。
+    // 主模型的上下文里早就没有第 10 楼了，它不知道自己写过。所以统筹改成记账的：
+    //   · 每隔几楼（拉杆，默认 5）看一遍新写的，把真正发生的大事记一笔：哪几楼、戏里哪天、什么事、怎么走的。
+    //   · 账只给她自己和用户看。平时主模型耳边一个字都没有。
+    //   · 发现又要走老路，才给主模型递一两句话：哪天、第几楼已经写过什么，这次往哪儿换。过几楼自动撤。
+    //   · 顺手拿账去对世界书里别的模型写的总结。明摆着写错了（2 月 28 日的运动会写成音乐会）才弹窗，请用户手动改；她不碰世界书。
+    //
+    // 规矩：
+    //   1. 自己的贴耳格（ADR_BOOK_EP_KEY）、自己的聊天级记录（ADR_BOOK_META_KEY），不碰导演稿、心结、口癖、抽卡。
+    //   2. 最新一楼不记：它还可能被重 roll。只拿来看它往哪儿走。
+    //   3. 楼层由程序核：她写的楼层出了这一趟读的范围就按范围收。删楼、重写、换分支，账跟着退回去。
+    //   4. 递给主模型的话里，「哪天、第几楼、什么事」由程序照账抄，不由她转述。她指不出账上哪一笔，就不递。
+    //   5. 总结对不上，要过三道：总结里真有那句话；翻回那几楼原文再判一次；能从原文里抄出一字不差的证据。少一道都不弹。
+    //   6. 用户改过的那一笔，她不动。
+    var ADR_BOOK_EP_KEY = "ARREBOL_D_BOOK";   // 与导演稿、抽卡、心结、口癖的贴耳格互异
+    var ADR_BOOK_META_KEY = "arrebol_d_book";
+    var ADR_BOOK_LS_KEY = "arrebol_d_book_v1";   // 只在拿不到聊天数据时兜底：账会越记越长，不必每把聊天在浏览器里再存一份
+    var ADR_BOOK_EVERY_DEFAULT = 5;
+    var ADR_BOOK_EVERY_MIN = 2;
+    var ADR_BOOK_EVERY_MAX = 30;
+    var ADR_BOOK_EAR_FLOORS_DEFAULT = 5;
+    var ADR_BOOK_LOOK_CHARS = 90000;      // 一眼最多读多少字；超了就先记前面几楼，剩下的下一眼接着
+    var ADR_BOOK_FILL_FLOORS = 30;        // 补账一次最多读几楼
+    var ADR_BOOK_FILL_CHARS = 24000;      // 补账一次最多读多少字
+    var ADR_BOOK_SUM_CHARS = 16000;       // 一次最多交多少字总结去对
+    var ADR_BOOK_JUDGE_CHARS = 20000;     // 翻原文时每一处最多给多少字
+    var ADR_BOOK_BOOK_CHARS = 60000;      // 账太长时，更早的那些只给「哪天、什么事」
+    var ADR_BOOK_ROW_MAX = 3000;
+    var ADR_BOOK_MARK_MAX = 10;
+    var ADR_BOOK_TOLD_MAX = 30;
+    var ADR_BOOK_CLASH_MAX = 40;
+    var ADR_BOOK_QUIET_FLOORS = 60;       // 同一件事递过一次，这么多楼里不再念第二遍（从苗头变成真开了除外）
+    var ADR_BOOK_IDLE_MS = 150000;
+    var ADR_BOOK_PAGE = 30;               // 面板上一次先摆几笔
+    var ADR_BOOK_SUM_NAMES_DEFAULT = "总结,摘要,summary";
+    var ADR_BOOK_KIND_LABEL = { soon: "看见苗头", now: "已经开了", asked: "读者自己要的" };
+
+    var ADR_BOOK_PRESET = [
+        "你是这部长篇小说的统筹，手里有一本自己的账。你不写正文，不评文笔，也不指挥主笔。平时一句话都不说，只在主笔要把走过的路再走一遍时，提醒一句。",
+        "",
+        "一、记账",
+        "读新写的这几楼，把真正发生了的事记下来：办了一场运动会，打了一场商战，谁和谁摊了牌，谁受了伤，搬了家，定下一个约。以后翻到这一笔，要想得起是哪一段。",
+        "· 宁少勿多。几楼里通常只有一两件事。吃饭、赶路、闲聊、心情起伏，没有改变什么的，不记。一件都没有，就写「无」。",
+        "· 一件事跨了很多楼还没演完，接着账上那一笔往下续，不另开一笔。",
+        "· 什么事：写清谁、做了什么，20 字左右。用人名，不用「他」「她」。",
+        "· 怎么走的：这件事从哪儿起、怎么转、落在哪儿，用箭头串成一小句，25 字左右。比如「当众被嘲笑 → 亮出底牌 → 全场震惊」。以后认不认得出老路，全靠这一句。",
+        "· 日期：只写原文、状态栏或楼尾摘要里写明的，照抄。原文写「三天后」就写「三天后」。没写就写「没写」。不推算，不编。",
+        "· 只记发生了的。回忆、计划、假设、梦里的，不算发生。",
+        "· 留了尾巴的（约好没赴、欠着没还、秘密没揭开）标「没完」，其余标「完了」。账上原来没完的事，这几楼里了结了，就报一声「了」。",
+        "",
+        "二、认老路",
+        "拿新写的这几楼，尤其是最新一楼正往哪儿走，去对整本账：主笔是不是又走上一条走过的路。两种都算：",
+        "· 同一件事。开过运动会，又要开运动会；打过一场商战，又要打一场。",
+        "· 换了皮的同一条路。这次是拍卖会，上次是家宴，但都是「当众被看轻 → 亮出底牌 → 全场震惊」。",
+        "不算老路的：同一件事还没演完；有意的呼应，比如纪念日、故地重游、赴当年的约、旧伏笔兑现；日常起居；某个人一贯的习惯；基调里读者点名要的写法。",
+        "只报最要紧的一处。拿不准就不报：你一开口主笔就要改道，说错一次比漏掉一次更坏。你递过的话都在记录里，同一处不再递，除非那时只是苗头，现在真开了。",
+        "",
+        "给主笔的话，一到两句，80 字以内，直接对主笔说。「哪天、第几楼、写过什么」程序会替你写在前面，你只写这次怎么办：",
+        "· 苗头：劝主笔换一件，给一个具体的、这部小说里长得出来的替换。从账上没完的事、没用过的场合、很久没露面的人里找。不要喊口号，「写得丰富些」不合格。",
+        "· 已经开了：不要掐断。说清这一次哪里要和上次不一样：换个人赢，换一边站，换一种代价，或者在半路被别的事打断。",
+        "· 读者要的：读者自己在话里点了要写这件事。不拦，只提醒别照抄上次那条路。",
+        "",
+        "三、对总结",
+        "另一个模型也在给这部小说写总结。有新写或改过的总结交到你手上时，拿它对你的账，只抓硬错：明明是同一件事，总结把事情、人物、地点、日期或谁做了什么写错了。比如账上是 2 月 28 日开了运动会，总结写成 2 月 28 日开了音乐会。",
+        "不算错的：总结漏写、写得略、换了说法、先后顺序不同、评价不同；总结写了而你账上没有的事；你账上日期是「没写」的。拿不准就不报。"
+    ].join("\n");
+
+    // 输出格式由代码接管：解析器靠这几个小标题和竖线认，不放进可编辑的提示词里
+    function adrBookRules(parts) {
+        var out = ["固定输出格式（只输出下面这" + (parts.log && parts.road && parts.sum ? "三" : (parts.log && parts.road ? "两" : "一")) + "栏，不要别的话。每行用竖线 | 隔开）："];
+        if (parts.log) out.push(
+            "【记账】一行一笔，没有可记的写「无」。三种写法：",
+            "新的一笔：#起楼-#止楼 | 日期 | 什么事 | 怎么走的 | 完了 或 没完",
+            "接着账上某一笔往下续：续账3 | #起楼-#止楼 | 日期 | 什么事 | 怎么走的 | 完了 或 没完",
+            "账上没完的事了结了：了账3"
+        );
+        if (parts.road) out.push(
+            "【老路】没有就写「无」。有就只写一行：账3 | 苗头 或 已经开了 或 读者要的 | 给主笔的话"
+        );
+        if (parts.sum) out.push(
+            "【对总结】没有就写「无」。有就一行一处，最多 3 处：账3 | 总结里的原话（一字不差地抄，40 字以内） | 错在哪（一句话）"
+        );
+        return out.join("\n");
+    }
+
+    var ADR_BOOK_JUDGE = [
+        "你在替读者核对三样东西：一本账、一份总结、小说原文。账和总结都可能记错，原文说了算。",
+        "每一处，先读原文那几楼，再判：",
+        "· 总结错：总结那句话里的事情、人物、地点、日期或谁做了什么，被原文明明白白地推翻了。必须能从原文里抄出一句作证。",
+        "· 账本错：账上那一笔被原文明明白白地推翻了。同样要抄出一句作证。",
+        "· 没矛盾：两边说的其实不是同一件事；或者只是详略、措辞、先后、评价不同；或者原文里找不到能作证的话。",
+        "拿不准一律判「没矛盾」。读者会照你的话去手动改总结，冤枉一次比漏掉一次更坏。",
+        "",
+        "固定输出格式，一处一行，不要别的话：",
+        "第1处 | 总结错 | 原文里的一句（一字不差地抄，40 字以内） | 总结写的是什么，原文其实是什么（一句话）",
+        "第2处 | 账本错 | 原文里的一句（一字不差地抄，40 字以内） | 正确的日期（原文没写就写「没写」） | 正确的什么事（20 字左右）",
+        "第3处 | 没矛盾"
+    ].join("\n");
+
+    // 递话后面固定带着的那一句：写死，不进编辑区
+    var ADR_BOOK_FRAME = "人物、设定和已经发生的事都照旧，只是别把走过的路原样再走一遍。不要提及这段提醒本身。";
+
+    var adrBookRun = { busy: false, timer: null, abort: null, cancel: false, status: null, home: "", armedAt: 0, armTimer: null, plan: null, shown: ADR_BOOK_PAGE, open: 0, edit: 0, sumNote: "", chat: "" };
+
+    // ---- 设置 ----
+
+    function adrBookEnabled() {
+        try { return settings().bookEnabled === true && adrDMasterEnabled(); } catch (e) { return false; }
+    }
+
+    function adrBookEvery() {
+        var n = Math.round(Number(settings().bookEvery));
+        if (!Number.isFinite(n) || n < 1) return ADR_BOOK_EVERY_DEFAULT;
+        return Math.max(ADR_BOOK_EVERY_MIN, Math.min(ADR_BOOK_EVERY_MAX, n));
+    }
+
+    function adrBookEarFloors() {
+        var n = Math.round(Number(settings().bookEarFloors));
+        if (!Number.isFinite(n) || n < 1) return ADR_BOOK_EAR_FLOORS_DEFAULT;
+        return n > 50 ? 50 : n;
+    }
+
+    function adrBookTemp() {
+        var t = Number(settings().bookTemp);
+        return Number.isFinite(t) && t >= 0 && t <= 2 ? t : 0.3;
+    }
+
+    function adrBookApiCfg() {
+        var st = settings();
+        return { endpoint: String(st.plotApiEndpoint || ""), key: String(st.plotApiKey || ""), model: String(st.plotModel || "") };
+    }
+
+    function adrBookPresetCustom() {
+        try { var p = String(settings().bookPreset || ""); return p.trim() ? p : ""; } catch (e) { return ""; }
+    }
+    function adrBookPresetText() { return adrBookPresetCustom() || ADR_BOOK_PRESET; }
+
+    function adrBookSumOn() { return settings().bookSumCheck !== false; }
+
+    function adrBookSumNames() {
+        var list = String(settings().bookSumNames == null ? ADR_BOOK_SUM_NAMES_DEFAULT : settings().bookSumNames).split(/[,，、\n]/)
+            .map(function (s) { return s.trim(); }).filter(Boolean);
+        return list.length ? list : ADR_BOOK_SUM_NAMES_DEFAULT.split(",");
+    }
+
+    // ---- 小工具 ----
+
+    function adrBookHash(s) {
+        var h = 5381, t = String(s || "");
+        for (var i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0;
+        return h.toString(36);
+    }
+
+    function adrBookInt(x, dflt) {
+        var n = Number(x);
+        return Number.isFinite(n) && n >= 0 ? Math.floor(n) : dflt;
+    }
+
+    function adrBookLine(s, max) {
+        var t = String(s == null ? "" : s).replace(/[\r\n]+/g, " ").replace(/[｜|]/g, "／").replace(/\s{2,}/g, " ").trim();
+        return t.length > max ? t.slice(0, max - 1) + "…" : t;
+    }
+
+    // 比原文用：去掉空白、引号、标点，只留字
+    function adrBookNorm(s) {
+        return String(s || "").replace(/[\s「」『』“”"'‘’《》〈〉（）()【】\[\]，。、！？!?,.：:；;…—\-–~～·*_#>]/g, "");
+    }
+
+    // 她抄的那句在不在：带省略号的，每一截都在也算
+    function adrBookQuoted(quote, normText) {
+        var pieces = String(quote || "").split(/…+|\.{3,}/).map(adrBookNorm).filter(function (p) { return p.length >= 2; });
+        if (!pieces.length || pieces.join("").length < 4) return false;
+        return pieces.every(function (p) { return normText.indexOf(p) >= 0; });
+    }
+
+    function adrBookSpan(r) { return r.a === r.b ? "#" + r.a : "#" + r.a + "–" + r.b; }
+
+    // ---- 聊天级记录：跟着聊天文件走 ----
+
+    function adrBookNormRow(x) {
+        if (!x || typeof x !== "object") return null;
+        var n = adrBookInt(x.n, 0), a = adrBookInt(x.a, -1), b = adrBookInt(x.b, -1);
+        var t = adrBookLine(x.t, 120);
+        if (!n || a < 0 || !t) return null;
+        if (b < a) b = a;
+        return { n: n, a: a, b: b, d: adrBookLine(x.d, 40), t: t, h: adrBookLine(x.h, 160), o: x.o ? 1 : 0, by: x.by === "hand" ? "hand" : "her" };
+    }
+
+    function adrBookNormState(raw) {
+        var o = raw && typeof raw === "object" ? raw : {};
+        var rows = (Array.isArray(o.rows) ? o.rows : []).map(adrBookNormRow).filter(Boolean);
+        if (rows.length > ADR_BOOK_ROW_MAX) rows = rows.slice(-ADR_BOOK_ROW_MAX);
+        var next = rows.reduce(function (m, r) { return Math.max(m, r.n); }, 0) + 1;
+        var ear = null;
+        if (o.ear && typeof o.ear === "object" && String(o.ear.t || "").trim()) {
+            ear = { t: String(o.ear.t).slice(0, 600), n: adrBookInt(o.ear.n, 0), k: ADR_BOOK_KIND_LABEL[o.ear.k] ? o.ear.k : "soon", f: adrBookInt(o.ear.f, -1) };
+        }
+        var sum = o.sum && typeof o.sum === "object" ? o.sum : {};
+        var seen = {};
+        if (sum.seen && typeof sum.seen === "object") Object.keys(sum.seen).forEach(function (k) { var f = Number(sum.seen[k]); if (Number.isFinite(f)) seen[k] = f; });
+        return {
+            v: 1,
+            lastIdx: adrBookInt(o.lastIdx, -1),   // 记到第几楼
+            next: Math.max(next, adrBookInt(o.next, 1)),
+            marks: (Array.isArray(o.marks) ? o.marks : []).filter(function (m) { return m && Number.isFinite(Number(m.i)) && typeof m.s === "string"; })
+                .map(function (m) { return { i: Math.floor(Number(m.i)), s: m.s }; }).slice(-ADR_BOOK_MARK_MAX),   // 最近几眼停在哪一楼、那一楼当时的指纹：删楼、重写、换分支靠它认
+            holes: (Array.isArray(o.holes) ? o.holes : []).filter(function (h) { return Array.isArray(h) && Number(h[0]) >= 0 && Number(h[1]) >= Number(h[0]); })
+                .map(function (h) { return [Math.floor(Number(h[0])), Math.floor(Number(h[1]))]; }),               // 还没记过的楼：从头补账补的就是这些
+            rows: rows,
+            ear: ear,
+            told: (Array.isArray(o.told) ? o.told : []).filter(function (t) { return t && t.n; })
+                .map(function (t) { return { n: adrBookInt(t.n, 0), k: ADR_BOOK_KIND_LABEL[t.k] ? t.k : "soon", f: adrBookInt(t.f, -1), t: String(t.t || "").slice(0, 300) }; }).slice(-ADR_BOOK_TOLD_MAX),
+            clash: (Array.isArray(o.clash) ? o.clash : []).filter(function (c) { return c && c.k; })
+                .map(function (c) { return { k: String(c.k), n: adrBookInt(c.n, 0), a: adrBookInt(c.a, 0), b: adrBookInt(c.b, 0), e: String(c.e || ""), q: String(c.q || ""), src: String(c.src || ""), why: String(c.why || ""), s: ["open", "seen", "done"].indexOf(c.s) >= 0 ? c.s : "done" }; }).slice(-ADR_BOOK_CLASH_MAX),
+            sum: { seen: seen, to: Number.isFinite(Number(sum.to)) && sum.to != null ? Number(sum.to) : -1, init: !!sum.init }
+        };
+    }
+
+    function adrBookState() {
+        try {
+            var root = adrCdMetaRoot();
+            if (root) return adrBookNormState(root[ADR_BOOK_META_KEY]);
+            if (adrDChatKeyReady()) return adrBookNormState(adrDReadJsonLS(ADR_BOOK_LS_KEY)[adrDChatKey()]);
+        } catch (e) {}
+        return adrBookNormState(null);
+    }
+
+    function adrBookSaveState(state) {
+        var clean = adrBookNormState(state);
+        try {
+            var root = adrCdMetaRoot();
+            if (root) {
+                root[ADR_BOOK_META_KEY] = clean;
+                var c = ctx();
+                if (typeof c.saveMetadataDebounced === "function") c.saveMetadataDebounced();
+                else if (typeof c.saveMetadata === "function") c.saveMetadata();
+                return true;
+            }
+            if (adrDChatKeyReady()) {
+                var all = adrDReadJsonLS(ADR_BOOK_LS_KEY);
+                all[adrDChatKey()] = clean;
+                adrDWriteJsonLS(ADR_BOOK_LS_KEY, all);
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
+    function adrBookSort(rows) { rows.sort(function (x, y) { return x.a - y.a || x.b - y.b || x.n - y.n; }); return rows; }
+    function adrBookRowByN(state, n) { for (var i = 0; i < state.rows.length; i++) if (state.rows[i].n === n) return state.rows[i]; return null; }
+
+    // ---- 楼层 ----
+
+    // 酒馆自己插的提示楼（欢迎、旁白提示）。被 /hide 藏起来的正文楼不算：总结插件会把老楼藏掉，那些楼照样发生过。
+    function adrBookIsNote(m) { return !!(m && m.is_system === true && m.extra && m.extra.type); }
+    function adrBookIsPen(m) { return !!(m && !adrBookIsNote(m) && !adrLampIsUser(m) && String(m.mes || "").trim()); }
+
+    function adrBookCount(chat, from, to) {
+        var n = 0;
+        for (var i = Math.max(0, from); i <= to && i < chat.length; i++) if (adrBookIsPen(chat[i])) n++;
+        return n;
+    }
+
+    function adrBookPrevPen(chat, idx) {
+        for (var i = idx - 1; i >= 0; i--) if (adrBookIsPen(chat[i])) return i;
+        return -1;
+    }
+
+    // 一楼的指纹：只看正文开头。别的插件往楼尾添东西（生图、状态栏、剧场）不算这楼变了。
+    // 一楼的指纹：开头那几十个字。长度也记着——楼尾后来添了图、剧场，开头没变就还是那一楼
+    function adrBookSig(m, len) {
+        if (!m) return "";
+        var t = adrTicProse(m.mes).replace(/\s+/g, "").slice(0, len || 80);
+        return t.length + "." + adrBookHash(t);
+    }
+    function adrBookSame(m, sig) { return !!m && adrBookSig(m, parseInt(sig, 10) || 80) === sig; }
+
+    function adrBookFlat(html, max) {
+        var t = String(html || "").replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+        return t.length > max ? t.slice(0, max) + "…" : t;
+    }
+
+    // 日期常写在状态栏和楼尾摘要里，正文里没有，所以这两样也带上一小截
+    function adrBookFloorText(i, m, brief) {
+        if (adrLampIsUser(m)) {
+            var u = "";
+            try { u = String(cleanMessage(m.mes) || "").trim(); } catch (eU) {}
+            return u ? "[#" + i + " · 读者]\n" + u.slice(0, 2000) : "";
+        }
+        var name = String(m.name || "角色"), st = "", sum = "";
+        try { st = adrBookFlat(adrLampExtractStatusBlocks(m.mes).map(function (b) { return b.inner; }).join(" "), 240); } catch (e1) {}
+        try { sum = adrBookFlat(adrLampExtractSummary(m.mes), brief ? 1200 : 400); } catch (e2) {}
+        if (brief && sum) return "[#" + i + " · " + name + " · 楼尾摘要] " + sum + (st ? "（状态栏：" + st + "）" : "");
+        var body = adrTicProse(m.mes);
+        if (!body && !sum && !st) return "";
+        return "[#" + i + " · " + name + "]\n" + body + (st ? "\n（状态栏：" + st + "）" : "") + (sum ? "\n（楼尾摘要：" + sum + "）" : "");
+    }
+
+    // 删楼、重写、换分支：最近一眼停的那一楼不是原来那一楼了，就退到还对得上的那一眼，之后的账作废重记
+    function adrBookRewind(state, chat, idx) {
+        if (state.lastIdx < 0) return false;
+        var bad = false, good = -1;
+        while (state.marks.length) {
+            var m = state.marks[state.marks.length - 1];
+            if (m.i < idx && adrBookSame(chat[m.i], m.s)) { good = m.i; break; }
+            state.marks.pop();
+            bad = true;
+        }
+        if (!bad && good >= 0) return false;
+        // 记着的那几眼全对不上（一口气删了很多楼）：退到还在的楼。最新一楼是刚写的，不算。
+        if (good < 0) {
+            good = Math.min(state.lastIdx, adrBookPrevPen(chat, idx));
+            if (good >= 0) state.marks.push({ i: good, s: adrBookSig(chat[good]) });
+        }
+        state.lastIdx = good;
+        state.rows = state.rows.filter(function (r) { return r.a <= good; });
+        state.rows.forEach(function (r) { if (r.b > good) r.b = good; });
+        state.holes = state.holes.filter(function (h) { return h[0] <= good; }).map(function (h) { return [h[0], Math.min(h[1], good)]; });
+        state.told = state.told.filter(function (t) { return t.f <= idx; });
+        if (state.ear && state.ear.f > idx) state.ear = null;
+        return true;
+    }
+
+    // 上一眼之后写完了几楼。最新一楼不算：它还可能重写。
+    function adrBookSince(chat, state) {
+        var idx = findLastMessageIndex(chat);
+        return idx < 0 ? 0 : adrBookCount(chat, state.lastIdx + 1, idx - 1);
+    }
+
+    // 这一眼记哪几楼。落下太多（刚开、关了很久）就只记最近几楼，前面的留成一段空，交给「从头补账」。
+    function adrBookWindow(state, chat, idx) {
+        var every = adrBookEvery();
+        var from = state.lastIdx + 1, to = adrBookPrevPen(chat, idx);
+        var out = { idx: idx, from: from, to: to, n: 0, hole: null, text: "" };
+        if (to < from) { out.to = state.lastIdx; return out; }
+        var n = adrBookCount(chat, from, to);
+        if (n > Math.max(every * 3, 15)) {
+            var start = to, left = Math.max(every, 5);
+            for (var i = to; i >= from; i--) { if (adrBookIsPen(chat[i])) { start = i; if (--left <= 0) break; } }
+            out.hole = [from, start - 1];
+            out.from = from = start;
+        }
+        var parts = [], total = 0, end = from - 1;
+        for (var j = from; j <= to; j++) {
+            var m = chat[j];
+            if (!m || adrBookIsNote(m)) continue;
+            var pen = adrBookIsPen(m);
+            if (!pen && !adrLampIsUser(m)) continue;
+            var text = adrBookFloorText(j, m, false);
+            if (pen && out.n >= 1 && total + text.length > ADR_BOOK_LOOK_CHARS) break;
+            total += text.length;
+            if (text) parts.push(text);
+            if (pen) { out.n++; end = j; }
+        }
+        out.to = end;
+        out.text = parts.join("\n\n");
+        return out;
+    }
+
+    // ---- 贴耳：平时是空的 ----
+
+    function adrBookEarLeft(state, chat) {
+        if (!state.ear) return 0;
+        return Math.max(0, adrBookEarFloors() - adrBookCount(chat, state.ear.f + 1, chat.length - 1));
+    }
+
+    function adrBookEarText(state) {
+        if (!adrBookEnabled() || !state.ear) return "";
+        if (adrBookEarLeft(state, adrLampChat()) <= 0) return "";
+        return state.ear.t + "\n" + ADR_BOOK_FRAME;
+    }
+
+    function adrBookApplyFloat(text) {
+        try {
+            var c = ctx();
+            if (typeof c.setExtensionPrompt !== "function") return false;
+            var EPT = c.extensionPromptTypes || c.extension_prompt_types || {};
+            var EPR = c.extensionPromptRoles || c.extension_prompt_roles || {};
+            c.setExtensionPrompt(ADR_BOOK_EP_KEY, text, EPT.IN_CHAT != null ? EPT.IN_CHAT : 1, adrDFloatDepth(), false, EPR.SYSTEM != null ? EPR.SYSTEM : 0);
+            return true;
+        } catch (e) { return false; }
+    }
+
+    function adrBookRestoreFloat(reason) {
+        try { adrBookApplyFloat(adrBookEarText(adrBookState())); } catch (e) {}
+    }
+
+    function adrBookSync(reason) {
+        adrBookRestoreFloat(reason);
+        try { adrBookRefreshFields(); } catch (e) {}
+    }
+
+    // 递给主模型的话：前半句程序照账抄，后半句是她写的
+    function adrBookEarCompose(row, words) {
+        var span = row.a === row.b ? "第 " + row.a + " 楼" : "第 " + row.a + "–" + row.b + " 楼";
+        return "【统筹 · 这条路走过了】\n" + (row.d ? row.d + "，" : "") + span + "已经写过：" + row.t + (row.h ? "（" + row.h + "）" : "") + "。\n" + words;
+    }
+
+    // ---- 总结：世界书里别的模型写的那份 ----
+
+    function adrBookEntryList(book) {
+        var e = book && book.entries;
+        if (!e) return [];
+        return Array.isArray(e) ? e : Object.keys(e).map(function (k) { return e[k]; });
+    }
+
+    // 角色卡绑的那本世界书、这把聊天绑的那本；读不到再退回角色卡自带的那份
+    async function adrBookSummary() {
+        var c = ctx(), ch = getCurrentCharacterObject(), names = [], out = { entries: [], all: [], books: [] };
+        function want(x) { x = String(x || "").trim(); if (x && names.indexOf(x) < 0) names.push(x); }
+        try { want(getNested(ch, ["data", "extensions", "world"])); } catch (e1) {}
+        try { var meta = adrCdMetaRoot(); want(meta && meta.world_info); } catch (e2) {}
+        var keys = adrBookSumNames().map(function (s) { return s.toLowerCase(); });
+        function take(book) {
+            adrBookEntryList(book).forEach(function (en) {
+                if (!en || en.disable === true || en.enabled === false) return;
+                var title = String(en.comment || en.name || "").trim();
+                var text = String(en.content || "").trim();
+                if (!text) return;
+                if (title) out.all.push(title);
+                if (title && keys.some(function (k) { return title.toLowerCase().indexOf(k) >= 0; })) out.entries.push({ name: title, text: text });
+            });
+        }
+        if (typeof c.loadWorldInfo === "function") {
+            for (var i = 0; i < names.length; i++) {
+                try {
+                    var data = await c.loadWorldInfo(names[i]);
+                    if (data && data.entries) { out.books.push(names[i]); take(data); }
+                } catch (e3) {}
+            }
+        }
+        if (!out.books.length && ch) {
+            var own = getNested(ch, ["data", "character_book"]) || ch.character_book;
+            if (own && adrBookEntryList(own).length) { out.books.push(String(own.name || "角色卡自带的世界书")); take(own); }
+        }
+        adrBookRun.sumNote = adrBookSumNoteText(out);
+        adrCdSetTextAll("adr044-book-sum-note", adrBookRun.sumNote);
+        return out;
+    }
+
+    function adrBookSumNoteText(sum) {
+        if (!sum.books.length) return "没找到绑着的世界书，对不了总结。";
+        if (sum.entries.length) return "认到 " + sum.entries.length + " 条总结：" + sum.entries.slice(0, 8).map(function (e) { return e.name; }).join("、") + (sum.entries.length > 8 ? " 等" : "");
+        var some = sum.all.slice(0, 10);
+        return "「" + sum.books.join("」「") + "」里没有名字带「" + adrBookSumNames().join("」「") + "」的条目。"
+            + (some.length ? "里面有：" + some.join("、") + (sum.all.length > some.length ? " 等 " + sum.all.length + " 条" : "") + "。把总结那条的名字写到上面就认得了。" : "");
+    }
+
+    function adrBookSumLines(entries) {
+        var out = [];
+        entries.forEach(function (e) {
+            e.text.split(/\r?\n/).forEach(function (raw) {
+                var s = raw.trim();
+                if (s) out.push({ e: e.name, s: s, h: adrBookHash(e.name + "\u0001" + s) });
+            });
+        });
+        return out;
+    }
+
+    // 挑出要对的：新写的、改过的，和上次对的时候账还没记到那儿的。前面带两行好认上下文。all＝整份都对，skip＝从第几行起
+    function adrBookSumPick(state, entries, all, skip) {
+        var lines = adrBookSumLines(entries), need = [], out = { text: "", hashes: [], next: -1, total: lines.length };
+        for (var i = Math.max(0, skip || 0); i < lines.length; i++) {
+            var f = state.sum.seen[lines[i].h];
+            if (all || f == null || f > state.sum.to) need.push(i);
+        }
+        var parts = [], total = 0, lastShown = -1, lastEntry = "";
+        for (var k = 0; k < need.length; k++) {
+            var at = need[k];
+            var chunk = [], from = Math.max(lastShown + 1, at - 2);
+            for (var j = from; j <= at; j++) {
+                if (lines[j].e !== lines[at].e) continue;
+                if (lines[j].e !== lastEntry) { chunk.push("〔" + lines[j].e + "〕"); lastEntry = lines[j].e; }
+                else if (j === from && lastShown >= 0 && from > lastShown + 1) chunk.push("……");
+                chunk.push(lines[j].s);
+            }
+            var text = chunk.join("\n");
+            if (total && total + text.length > ADR_BOOK_SUM_CHARS) { out.next = at; break; }
+            total += text.length;
+            parts.push(text.slice(0, ADR_BOOK_SUM_CHARS));
+            out.hashes.push(lines[at].h);
+            lastShown = at;
+        }
+        out.text = parts.join("\n");
+        return out;
+    }
+
+    function adrBookSumMark(state, entries, hashes, chatLast) {
+        if (entries.length) {   // 总结里已经没有的行，不必再记着
+            var live = {};
+            adrBookSumLines(entries).forEach(function (l) { live[l.h] = 1; });
+            Object.keys(state.sum.seen).forEach(function (h) { if (!live[h]) delete state.sum.seen[h]; });
+        }
+        hashes.forEach(function (h) { if (state.sum.seen[h] == null) state.sum.seen[h] = chatLast; });
+        state.sum.to = state.lastIdx;
+        state.sum.init = true;
+    }
+
+    // ---- 交给她的东西 ----
+
+    function adrBookRowLine(r, lean) {
+        return "账" + r.n + " | " + adrBookSpan(r) + " | " + (r.d || "没写") + " | " + r.t + (lean ? "" : " | " + (r.h || "—") + " | " + (r.o ? "没完" : "完了"));
+    }
+
+    function adrBookLedgerText(rows) {
+        if (!rows.length) return "（还是空的。）";
+        var out = [], total = 0;
+        for (var i = rows.length - 1; i >= 0; i--) {
+            var line = adrBookRowLine(rows[i], total > ADR_BOOK_BOOK_CHARS);
+            total += line.length;
+            out.unshift(line);
+        }
+        return out.join("\n");
+    }
+
+    function adrBookLookMessages(state, chat, win, sumText) {
+        var parts = ["【你的账本 · 从旧到新：编号 | 楼层 | 日期 | 什么事 | 怎么走的 | 完没完】\n" + adrBookLedgerText(state.rows)];
+        var tone = "";
+        try { tone = adrDToneText(); } catch (eT) {}
+        if (tone) parts.push("【这局的基调 · 读者亲口定的。里面点名要的写法不算老路】\n" + tone);
+        var told = state.told.slice(-5).map(function (t) { return "· #" + t.f + " 时递的（账" + t.n + "，" + ADR_BOOK_KIND_LABEL[t.k] + "）：" + t.t; });
+        parts.push("【你递过的话】\n" + (told.length ? told.join("\n") : "（还没递过。）"));
+        if (sumText) parts.push("【总结里新写或改过的几段 · 另一个模型写的】\n" + sumText);
+        parts.push("【新写的楼 · 这一趟记账只记这些】\n" + (win.text || "（没有。）"));
+        var tail = [];
+        for (var i = win.to + 1; i <= win.idx; i++) {
+            if (chat[i] && !adrBookIsNote(chat[i]) && (adrLampIsUser(chat[i]) || adrBookIsPen(chat[i]))) tail.push(adrBookFloorText(i, chat[i], false));
+        }
+        parts.push("【最新一楼 · 还可能重写，先不记账，只用来看它往哪儿走】\n" + tail.filter(Boolean).slice(-4).join("\n\n"));
+        parts.push("【任务】" + (win.n ? "把 #" + win.from + "–#" + win.to + " 的大事记下来。" : "这一趟没有要记的楼，【记账】写「无」。")
+            + "再看是不是又在走老路。" + (sumText ? "最后拿那几段总结对一遍账。" : "") + "按固定格式输出。");
+        return [
+            { role: "system", content: adrBookPresetText() + "\n\n" + adrBookRules({ log: true, road: true, sum: !!sumText }) },
+            { role: "user", content: parts.join("\n\n") }
+        ];
+    }
+
+    // ---- 解析 ----
+
+    function adrBookNone(s) { return /^[（(]?\s*(?:无|没有|暂无|没有可记的?|不写|略|none)\s*[)）]?[。.！!]?$/i.test(String(s || "").trim()); }
+
+    function adrBookCells(line) { return String(line || "").split(/\s*[|｜]\s*/).map(function (s) { return s.trim(); }); }
+
+    function adrBookRefN(cell) { var m = /账?\s*#?\s*(\d+)/.exec(String(cell || "")); return m ? Number(m[1]) : 0; }
+
+    // 一行账。kind：new 新的一笔 / more 接着某一笔 / close 某一笔了结了
+    function adrBookParseRow(line, from, to) {
+        var s = String(line || "").replace(/^[\s·•*]+/, "").replace(/^[-–—]\s+/, "").replace(/^\d+[.、)）]\s*/, "").trim();
+        if (!s || adrBookNone(s)) return null;
+        var out = { kind: "new", ref: 0, a: from, b: to, d: "", t: "", h: "", o: 0 };
+        var m = /^(续|接着?|了结?)\s*账\s*#?\s*(\d+)\s*[|｜：:，,]?\s*/.exec(s);
+        if (m) { out.kind = m[1].charAt(0) === "了" ? "close" : "more"; out.ref = Number(m[2]); s = s.slice(m[0].length); }
+        if (out.kind === "close") return out;
+        var cells = adrBookCells(s);
+        while (cells.length && !cells[cells.length - 1]) cells.pop();
+        while (cells.length && !cells[0]) cells.shift();
+        if (cells.length && /^[#第]?\s*\d+\s*[楼层]?\s*(?:[-–—~～至到]+\s*[#第]?\s*\d+\s*[楼层]?)?$/.test(cells[0])) {
+            var nums = cells.shift().match(/\d+/g).map(Number);
+            out.a = nums[0];
+            out.b = nums.length > 1 ? nums[1] : nums[0];
+            if (out.b < out.a) { var x = out.a; out.a = out.b; out.b = x; }
+        }
+        if (cells.length > 1 && /^(?:已?完了?|没完|未完|还没完|未了|已了结?)[。.]?$/.test(cells[cells.length - 1])) out.o = /没|未/.test(cells.pop()) ? 1 : 0;
+        out.a = Math.min(Math.max(out.a, from), to);
+        out.b = Math.min(Math.max(out.b, out.a), to);
+        if (cells.length === 1) out.t = cells[0];
+        else { out.d = cells[0] || ""; out.t = cells[1] || ""; out.h = cells.slice(2).join("，"); }
+        if (/^(?:没写|未写|未写明|没有写|没有|无|不详|未知|不明|[—\-–]+)$/.test(out.d)) out.d = "";
+        if (/^[—\-–]+$/.test(out.h)) out.h = "";
+        if (!out.t || adrBookNone(out.t)) return out.kind === "more" ? out : null;
+        return out;
+    }
+
+    function adrBookParse(raw, from, to, need) {
+        var t = String(raw == null ? "" : raw).replace(/^\s*```\w*\s*/, "").replace(/\s*```\s*$/, "").trim();
+        if (!t) throw new Error("回来是空的");
+        if (need.log && t.indexOf("【记账】") < 0) throw new Error("没认出【记账】：" + t.slice(0, 60));
+        if (!need.log && need.sum && t.indexOf("【对总结】") < 0 && !adrBookNone(t)) throw new Error("没认出【对总结】：" + t.slice(0, 60));
+        var out = { rows: [], road: null, claims: [] };
+        function lines(name) { return adrTicField(t, name).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !adrBookNone(s); }); }
+        if (need.log) lines("记账").forEach(function (l) { var r = adrBookParseRow(l, from, to); if (r) out.rows.push(r); });
+        if (need.road) lines("老路").some(function (l) {
+            var c = adrBookCells(l.replace(/^[·•*\-\s]+/, ""));
+            var n = adrBookRefN(c[0]);
+            if (!n || c.length < 2) return false;
+            var kind = /已经|开了|正在/.test(c[1]) ? "now" : (/读者|用户|点名/.test(c[1]) ? "asked" : "soon");
+            var words = adrBookLine(c.slice(c.length > 2 ? 2 : 1).join("，").replace(/^(?:给主笔的话|对主笔说)[：:]\s*/, ""), 200);
+            if (!words) return false;
+            out.road = { n: n, k: kind, t: words };
+            return true;
+        });
+        if (need.sum) lines("对总结").slice(0, 3).forEach(function (l) {
+            var c = adrBookCells(l.replace(/^[·•*\-\s]+/, ""));
+            var n = adrBookRefN(c[0]);
+            if (n && c.length >= 2 && c[1]) out.claims.push({ n: n, q: c[1].replace(/^[「『“"]+|[」』”"]+$/g, "").slice(0, 200), why: adrBookLine(c.slice(2).join("，"), 160) });
+        });
+        return out;
+    }
+
+    // 把这一趟记的写进账。返回新开了几笔、续了几笔
+    function adrBookApplyRows(state, list) {
+        var got = { add: 0, more: 0, close: 0, touched: {} };
+        list.forEach(function (r) {
+            var old = r.ref ? adrBookRowByN(state, r.ref) : null;
+            if (r.kind === "close") { if (old && old.o) { old.o = 0; got.close++; } return; }
+            if (r.kind === "more" && old) {
+                if (r.b > old.b) old.b = r.b;
+                if (r.a < old.a) old.a = r.a;
+                if (old.by !== "hand") {
+                    if (r.t) old.t = adrBookLine(r.t, 120);
+                    if (r.h) old.h = adrBookLine(r.h, 160);
+                    if (r.d && !old.d) old.d = adrBookLine(r.d, 40);
+                }
+                old.o = r.o;
+                got.more++;
+                got.touched[old.n] = 1;
+                return;
+            }
+            if (!r.t) return;
+            var same = state.rows.some(function (x) { return adrBookNorm(x.t) === adrBookNorm(r.t) && x.a <= r.b && r.a <= x.b; });
+            if (same) return;
+            var row = adrBookNormRow({ n: state.next++, a: r.a, b: r.b, d: r.d, t: r.t, h: r.h, o: r.o, by: "her" });
+            state.rows.push(row);
+            got.add++;
+            got.touched[row.n] = 1;
+        });
+        adrBookSort(state.rows);
+        return got;
+    }
+
+    // 她说又在走老路。账上得真有那一笔，而且隔得够远；同一件事不反复念。返回空串＝递了，否则是没递的原因
+    function adrBookTell(state, chat, road, idx, touched) {
+        var row = adrBookRowByN(state, road.n);
+        if (!row) return "她指的那一笔账上没有";
+        if (touched[row.n]) return "说的是正在演的这件事";
+        if (adrBookCount(chat, row.b + 1, idx) < Math.max(5, Math.min(adrBookEvery(), 10))) return "离上次太近，算同一段";
+        var rank = { soon: 1, asked: 1, now: 2 };
+        var again = state.told.some(function (t) { return t.n === row.n && rank[road.k] <= rank[t.k] && adrBookCount(chat, t.f + 1, idx) < ADR_BOOK_QUIET_FLOORS; });
+        if (again) return "这件事刚提醒过，不反复念";
+        state.ear = { t: adrBookEarCompose(row, road.t), n: row.n, k: road.k, f: idx };
+        state.told.push({ n: row.n, k: road.k, f: idx, t: road.t });
+        return "";
+    }
+
+    // ---- 请求 ----
+
+    async function adrBookAsk(messages, doing) {
+        var cfg = adrBookApiCfg(), lastPaint = 0;
+        adrBookStatus(doing + "…", "#8ed99d");
+        var out = await adrDChatCompletionText({
+            endpoint: cfg.endpoint, key: cfg.key, model: cfg.model, temperature: adrBookTemp(), messages: messages, idleMs: ADR_BOOK_IDLE_MS,
+            onAbortable: function (fn) { adrBookRun.abort = fn; },
+            onProgress: function (chars, thought) {
+                var now = Date.now();
+                if (now - lastPaint < 250) return;
+                lastPaint = now;
+                adrBookStatus(doing + (chars > 0 ? "…已收到 " + chars + " 字" : (thought > 0 ? "…她在想（" + thought + " 字）" : "…")), "#8ed99d");
+            }
+        });
+        adrBookRun.abort = null;
+        adrBookCheckHome();
+        return out;
+    }
+
+    function adrBookStop(name, msg) { var e = new Error(msg); e.name = name; return e; }
+    // 打断了、换了聊天：手里这一趟到此为止，回来的东西不能写进别的聊天
+    function adrBookCheckHome() {
+        if (adrBookRun.cancel) throw adrBookStop("LampAbort", "已打断");
+        if (adrDChatKey() !== adrBookRun.home) throw adrBookStop("BookMoved", "中途换了聊天");
+    }
+
+    // 同一时间只干一件事。返回 false＝没干成
+    async function adrBookJob(force, fn) {
+        if (adrBookRun.busy) { if (force) adrBookStatus("手上那件还没完，等它回来", "#d6b177"); return false; }
+        var cfg = adrBookApiCfg();
+        if (!cfg.endpoint || !cfg.model) { adrBookStatus("统筹的 API 地址或模型还空着，在下面「统筹 · API 配置」里填", "#d4726a"); return false; }
+        adrBookRun.busy = true;
+        adrBookRun.cancel = false;
+        adrBookRun.abort = null;
+        adrBookRun.home = adrDChatKey();
+        adrBookSetButtons();
+        try {
+            return await fn();
+        } catch (e) {
+            if (e && e.name === "LampAbort") adrBookStatus("打断了。已经记下的都在", "#d6b177");
+            else if (e && e.name === "BookMoved") adrBookStatus("换了聊天，刚才那一趟作废", "#d6b177");
+            else adrBookStatus("没做成：" + (e && e.message ? e.message : String(e)), "#d4726a");
+            return false;
+        } finally {
+            adrBookRun.busy = false;
+            adrBookRun.abort = null;
+            adrBookRun.cancel = false;
+            adrBookSetButtons();
+            try { adrBookRefreshFields(); } catch (eR) {}
+        }
+    }
+
+    function adrBookAbort() {
+        if (!adrBookRun.busy) return;
+        adrBookRun.cancel = true;
+        var fn = adrBookRun.abort;
+        adrBookRun.abort = null;
+        if (typeof fn === "function") { try { fn(); } catch (e) {} }
+    }
+
+    // ---- 看一眼 ----
+
+    function adrBookOnMessage() {
+        try {
+            if (!adrBookEnabled()) return;
+            adrBookRestoreFloat("message");   // 递话挂够楼数，在这里撤
+            if (adrBookRun.timer) clearTimeout(adrBookRun.timer);
+            adrBookRun.timer = setTimeout(function () {
+                adrBookRun.timer = null;
+                adrBookNow("message-received").catch(function (e) { try { console.warn("[Arrebol D] book failed", e); } catch (e2) {} });
+            }, 1300);
+        } catch (e) {}
+    }
+
+    async function adrBookNow(reason, force) {
+        if (!force) {
+            if (!adrBookEnabled() || adrBookRun.busy) return false;
+            // 没到点就不往下走：只数楼，不等、不问
+            var quick = adrBookState(), qChat = adrLampChat(), qIdx = findLastMessageIndex(qChat);
+            if (qIdx < 0) return false;
+            if (adrBookRewind(quick, qChat, qIdx)) { adrBookSaveState(quick); adrBookSync("book-rewind"); }
+            if (adrBookSince(qChat, quick) < adrBookEvery()) { adrBookRefreshFields(); return false; }
+        }
+        return adrBookJob(force, async function () {
+            // 楼还在出字就等它落定；等的这一段也能打断
+            await Promise.race([adrDWaitForGenerationIdle(120000), new Promise(function (resolve) { adrBookRun.abort = resolve; })]);
+            adrBookRun.abort = null;
+            adrBookCheckHome();
+            var chat = adrLampChat(), idx = findLastMessageIndex(chat);
+            if (idx < 0) { if (force) adrBookStatus("这把聊天还没有正文", "#d4726a"); return false; }
+            var state = adrBookState();
+            if (adrBookRewind(state, chat, idx)) adrBookSaveState(state);
+            var win = adrBookWindow(state, chat, idx);
+            if (!force && win.n < adrBookEvery() && !win.hole && win.to === adrBookPrevPen(chat, idx)) return false;
+            if (!win.n && !state.rows.length) { adrBookStatus("还没有写定的楼。最新一楼可能会重写，等下一楼来了再记", "#d6b177"); return false; }
+
+            var sum = { entries: [] }, pick = { text: "", hashes: [] };
+            if (adrBookSumOn()) {
+                try { sum = await adrBookSummary(); } catch (eS) {}
+                adrBookCheckHome();
+                // 前面有一大段没记过：老总结没有账可对，先放着，补完账再整份对
+                if (state.sum.init || !(win.hole || state.holes.length)) pick = adrBookSumPick(state, sum.entries, false);
+            }
+            var sigTo = win.n ? adrBookSig(chat[win.to]) : "", sigNew = adrBookSig(chat[idx]);
+            var out = await adrBookAsk(adrBookLookMessages(state, chat, win, pick.text), "📒 在读 " + (win.n ? "#" + win.from + "–" + win.to : "最新一楼"));
+            var res = adrBookParse(out, win.from, win.to, { log: true, road: true, sum: !!pick.text });
+
+            var chat2 = adrLampChat();
+            if (win.n && !adrBookSame(chat2[win.to], sigTo)) { adrBookStatus("读的时候那几楼变了，这一眼作废，下一楼再看", "#d6b177"); return false; }
+            var fresh = adrBookState();
+            var got = win.n ? adrBookApplyRows(fresh, res.rows) : { add: 0, more: 0, close: 0, touched: {} };
+            if (win.n) {
+                if (win.hole) fresh.holes.push(win.hole);
+                fresh.lastIdx = win.to;
+                fresh.marks.push({ i: win.to, s: sigTo });
+            }
+            var note = "";
+            if (res.road) note = adrBookSame(chat2[idx], sigNew) ? adrBookTell(fresh, chat2, res.road, idx, got.touched) : "最新一楼重写了";
+            if (adrBookSumOn()) {
+                // 前面有一大段没记过、又是第一眼：老总结先记成「放着」，补完账会整份对；以后只对新写的
+                var shelve = !fresh.sum.init && fresh.holes.length > 0;
+                if (shelve) pick.hashes = adrBookSumLines(sum.entries).map(function (l) { return l.h; });
+                adrBookSumMark(fresh, sum.entries, pick.hashes, shelve ? -1 : chat2.length - 1);
+                adrBookSweep(fresh, sum.entries);
+            }
+            adrBookSaveState(fresh);
+            adrBookSync("book-look");
+
+            var told = res.road && !note;
+            var bits = [];
+            if (win.n) bits.push("记到 #" + win.to + (got.add ? "，新记 " + got.add + " 笔" : "") + (got.more ? "，续了 " + got.more + " 笔" : "") + (!got.add && !got.more ? "，没有大事" : ""));
+            bits.push(told ? "又要走老路，已经给主模型递话" + (adrBookEnabled() ? "" : "（账本或总开关关着，暂时不进它耳朵）") : (res.road ? "她觉得像老路，没递：" + note : "没在走老路"));
+            var line = "📒 " + bits.join(" · ");
+            if (told) { try { adrDToast("📒 统筹：这条路走过了，给主模型递了句话"); } catch (eTo) {} }
+            if (res.claims.length) line += " · " + await adrBookJudge(res.claims, sum.entries);
+            adrBookStatus(line, "#8ed99d");
+            try { console.log("[Arrebol D] book #" + win.to + " (" + (reason || "") + ")"); } catch (eL) {}
+            return true;
+        });
+    }
+
+    // ---- 对总结：先核总结里真有那句，再翻原文，抄得出证据才算 ----
+
+    function adrBookSourceText(chat, a, b) {
+        var parts = [], total = 0;
+        for (var i = a; i <= b && i < chat.length; i++) {
+            if (!adrBookIsPen(chat[i]) && !(adrLampIsUser(chat[i]) && !adrBookIsNote(chat[i]))) continue;
+            var t = adrBookFloorText(i, chat[i], false);
+            if (total && total + t.length > ADR_BOOK_JUDGE_CHARS) break;
+            total += t.length;
+            if (t) parts.push(t.slice(0, ADR_BOOK_JUDGE_CHARS));
+        }
+        return parts.join("\n\n");
+    }
+
+    function adrBookClashKey(n, q) { return n + ":" + adrBookHash(adrBookNorm(q)); }
+
+    function adrBookParseJudge(raw, n) {
+        var out = [];
+        String(raw || "").split(/\r?\n/).forEach(function (line) {
+            var c = adrBookCells(line.replace(/^[·•*\-\s]+/, ""));
+            var m = /第\s*(\d+)\s*处/.exec(c[0] || "");
+            if (!m || c.length < 2) return;
+            var i = Number(m[1]) - 1;
+            if (i < 0 || i >= n || out[i]) return;
+            var v = /总结错/.test(c[1]) ? "sum" : (/账本?错/.test(c[1]) ? "book" : "none");
+            out[i] = { v: v, src: String(c[2] || "").replace(/^[「『“"]+|[」』”"]+$/g, ""), x: c[3] || "", y: c.slice(4).join("，") };
+        });
+        return out;
+    }
+
+    async function adrBookJudge(claims, entries) {
+        var chat = adrLampChat(), state = adrBookState();
+        var normSum = entries.map(function (e) { return { name: e.name, t: adrBookNorm(e.text) }; });
+        var todo = [];
+        claims.forEach(function (c) {
+            var row = adrBookRowByN(state, c.n);
+            if (!row) return;
+            var where = normSum.filter(function (e) { return adrBookQuoted(c.q, e.t); })[0];
+            if (!where) return;                                                         // 总结里没有这句：她看走眼了
+            var key = adrBookClashKey(c.n, c.q);
+            if (state.clash.some(function (x) { return x.k === key; }) || todo.some(function (x) { return x.k === key; })) return;   // 同一处只问一次
+            var src = adrBookSourceText(chat, row.a, row.b);
+            if (src) todo.push({ k: key, row: row, q: c.q, why: c.why, e: where.name, src: src });
+        });
+        if (!todo.length) return "总结没有明显写错的";
+        var bad = 0, fixed = 0;
+        for (var at = 0; at < todo.length; at += 3) {
+            var part = todo.slice(at, at + 3);
+            var out = await adrBookAsk([
+                { role: "system", content: ADR_BOOK_JUDGE },
+                { role: "user", content: part.map(function (p, i) {
+                    return "【第" + (i + 1) + "处】\n账上：" + adrBookSpan(p.row) + " | " + (p.row.d || "没写") + " | " + p.row.t + "\n总结：" + p.q + (p.why ? "\n疑点：" + p.why : "") + "\n原文：\n" + p.src;
+                }).join("\n\n") }
+            ], "📒 总结和账对不上，在翻原文");
+            var res = adrBookParseJudge(out, part.length);
+            state = adrBookState();
+            part.forEach(function (p, i) {
+                var r = res[i] || { v: "none" };
+                var proven = r.v !== "none" && adrBookQuoted(r.src, adrBookNorm(p.src));
+                var row = adrBookRowByN(state, p.row.n);
+                if (proven && r.v === "book" && row && row.by !== "hand") {
+                    if (r.x && !adrBookNone(r.x)) row.d = /^没写$/.test(r.x) ? "" : adrBookLine(r.x.replace(/^改成[：:]\s*/, ""), 40);
+                    if (r.y) row.t = adrBookLine(r.y.replace(/^改成[：:]\s*/, ""), 120);
+                    fixed++;
+                }
+                var open = proven && r.v === "sum";
+                if (open) bad++;
+                state.clash.push({ k: p.k, n: p.row.n, a: p.row.a, b: p.row.b, e: open ? p.e : "", q: open ? p.q : "", src: open ? r.src : "", why: open ? adrBookLine(r.x || p.why, 160) : "", s: open ? "open" : "done" });
+            });
+            adrBookSaveState(state);
+        }
+        if (bad) adrBookPopupShow();
+        return bad ? "总结有 " + bad + " 处写错了，在下面列着，去世界书里改一下" : (fixed ? "翻了原文，是账记错了，已经改过来" : "翻了原文，总结没错");
+    }
+
+    // 总结里那句已经改掉了：自动收起
+    function adrBookSweep(state, entries) {
+        if (!entries.length) return;
+        var norm = entries.map(function (e) { return adrBookNorm(e.text); });
+        state.clash.forEach(function (c) {
+            if (c.s !== "done" && !norm.some(function (t) { return adrBookQuoted(c.q, t); })) { c.s = "done"; c.q = ""; c.src = ""; c.why = ""; }
+        });
+    }
+
+    async function adrBookCheckAllInner() {
+        var sum = await adrBookSummary();
+        adrBookCheckHome();
+        if (!sum.entries.length) return adrBookRun.sumNote;
+        var state = adrBookState();
+        if (!state.rows.length) return "账还是空的，没法对总结";
+        var skip = 0, claims = [];
+        for (var turn = 1; turn <= 20; turn++) {
+            var pick = adrBookSumPick(state, sum.entries, true, skip);
+            if (!pick.text) break;
+            var out = await adrBookAsk([
+                { role: "system", content: adrBookPresetText() + "\n\n" + adrBookRules({ sum: true }) },
+                { role: "user", content: "【你的账本 · 从旧到新：编号 | 楼层 | 日期 | 什么事 | 怎么走的 | 完没完】\n" + adrBookLedgerText(state.rows)
+                    + "\n\n【总结 · 另一个模型写的】\n" + pick.text + "\n\n【任务】这一趟不记账、不看老路，只拿总结对账，按固定格式输出。" }
+            ], "📒 在拿总结对账" + (turn > 1 || pick.next >= 0 ? "（第 " + turn + " 段）" : ""));
+            claims = claims.concat(adrBookParse(out, 0, 0, { sum: true }).claims);
+            var fresh = adrBookState();
+            adrBookSumMark(fresh, sum.entries, pick.hashes, fresh.lastIdx);
+            adrBookSweep(fresh, sum.entries);
+            adrBookSaveState(fresh);
+            if (pick.next < 0) break;
+            skip = pick.next;
+        }
+        return claims.length ? await adrBookJudge(claims, sum.entries) : "总结没有明显写错的";
+    }
+
+    function adrBookCheckAll() {
+        return adrBookJob(true, async function () { adrBookStatus("📒 " + await adrBookCheckAllInner(), "#8ed99d"); return true; });
+    }
+
+    // ---- 从头补账 ----
+
+    // 从 from 起的一批。有楼尾摘要的楼读摘要（省钱），没有的读正文；读正文的那楼带上它前面用户说的话。
+    function adrBookFillBatch(chat, from, to) {
+        var parts = [], total = 0, n = 0, end = from - 1, said = "";
+        for (var i = from; i <= to; i++) {
+            var m = chat[i];
+            if (!m || adrBookIsNote(m)) continue;
+            if (adrLampIsUser(m)) { said = adrBookFloorText(i, m, true).slice(0, 500); continue; }
+            if (!adrBookIsPen(m)) continue;
+            var t = adrBookFloorText(i, m, true);
+            if (said && t.indexOf(" · 楼尾摘要] ") < 0) t = said + "\n\n" + t;
+            said = "";
+            if (n && (n >= ADR_BOOK_FILL_FLOORS || total + t.length > ADR_BOOK_FILL_CHARS)) return { from: from, to: end, n: n, chars: total, text: parts.join("\n\n") };
+            if (t) parts.push(t);
+            total += t.length;
+            n++;
+            end = i;
+        }
+        return { from: from, to: to, n: n, chars: total, text: parts.join("\n\n") };
+    }
+
+    function adrBookFillPlan(state, chat) {
+        var plan = { calls: 0, floors: 0, chars: 0 };
+        state.holes.forEach(function (h) {
+            var from = h[0], to = Math.min(h[1], chat.length - 1);
+            while (from <= to) {
+                var b = adrBookFillBatch(chat, from, to);
+                if (b.n) { plan.calls++; plan.floors += b.n; plan.chars += b.chars; }
+                from = b.to + 1;
+            }
+        });
+        return plan;
+    }
+
+    // 老聊天第一次用、还一眼没看过：整把都是空的，最近几楼留给「看一眼」
+    function adrBookHoleFloors(state, chat) {
+        return state.holes.reduce(function (n, h) { return n + adrBookCount(chat, h[0], h[1]); }, 0);
+    }
+
+    function adrBookFillTap() {
+        if (adrBookRun.busy) { adrBookStatus("手上那件还没完，等它回来", "#d6b177"); return; }
+        var state = adrBookState(), chat = adrLampChat();
+        if (adrBookRun.armedAt && Date.now() - adrBookRun.armedAt < 30000) {
+            adrBookDisarm();
+            adrBookFill().catch(function () {});
+            return;
+        }
+        var plan = adrBookFillPlan(state, chat);
+        if (!plan.calls) { adrBookStatus("前面没有落下的楼", "#8ed99d"); return; }
+        adrBookRun.armedAt = Date.now();
+        adrBookRun.plan = plan;
+        if (adrBookRun.armTimer) clearTimeout(adrBookRun.armTimer);
+        adrBookRun.armTimer = setTimeout(function () { adrBookDisarm(); adrBookRefreshFill(adrBookState()); }, 30000);
+        adrBookRefreshFill(state);
+        adrBookStatus("还有 " + plan.floors + " 楼没记。要分 " + plan.calls + " 次读完，一共约 " + adrBookWan(plan.chars) + "字" + (adrBookSumOn() ? "，读完再把总结对一遍" : "")
+            + "。中途可以打断，下次接着补。再点一次开始", "#d6b177");
+    }
+
+    function adrBookWan(n) { return n >= 10000 ? (Math.round(n / 1000) / 10) + " 万" : n + " "; }
+
+    function adrBookDisarm() {
+        adrBookRun.armedAt = 0;
+        adrBookRun.plan = null;
+        if (adrBookRun.armTimer) clearTimeout(adrBookRun.armTimer);
+        adrBookRun.armTimer = null;
+    }
+
+    function adrBookFill() {
+        return adrBookJob(true, async function () {
+            var plan = adrBookFillPlan(adrBookState(), adrLampChat()), done = 0, added = 0;
+            for (var guard = plan.calls * 2 + 10; ; guard--) {
+                if (guard < 0) throw new Error("来回补不进去，先停下");
+                adrBookCheckHome();
+                var state = adrBookState(), chat = adrLampChat();
+                var hole = state.holes[0];
+                if (!hole) break;
+                var last = Math.min(hole[1], chat.length - 1);
+                var b = hole[0] <= last ? adrBookFillBatch(chat, hole[0], last) : null;
+                if (!b || !b.n) { state.holes.shift(); adrBookSaveState(state); continue; }
+                done++;
+                var before = state.rows.filter(function (r) { return r.a < b.from; }).slice(-6);
+                var msgs = [
+                    { role: "system", content: adrBookPresetText() + "\n\n" + adrBookRules({ log: true }) },
+                    { role: "user", content: "【账上紧挨着的前几笔 · 事情没演完可以接着续】\n" + adrBookLedgerText(before)
+                        + "\n\n【要补记的楼 · 有楼尾摘要的给摘要，没有的给正文】\n" + b.text
+                        + "\n\n【任务】这一趟是补旧账：只把 #" + b.from + "–#" + b.to + " 的大事记下来，不看老路，不对总结。按固定格式输出。" }
+                ];
+                var doing = "📒 补账 " + done + "/" + Math.max(done, plan.calls) + "：在读 #" + b.from + "–" + b.to;
+                var out;
+                try { out = adrBookParse(await adrBookAsk(msgs, doing), b.from, b.to, { log: true }); }
+                catch (e1) {
+                    if (e1 && (e1.name === "LampAbort" || e1.name === "BookMoved")) throw e1;
+                    out = adrBookParse(await adrBookAsk(msgs, doing + "（再试一次）"), b.from, b.to, { log: true });   // 单次失败再试一次，还不行就停下，已经记的都在
+                }
+                var fresh = adrBookState();
+                if (!fresh.holes[0] || fresh.holes[0][0] !== b.from) continue;   // 中途账被清空、退回：照最新的样子重来
+                added += adrBookApplyRows(fresh, out.rows).add;
+                if (b.to >= fresh.holes[0][1]) fresh.holes.shift(); else fresh.holes[0][0] = b.to + 1;
+                if (!adrBookSaveState(fresh)) throw new Error("账存不进这把聊天");
+                adrBookSync("book-fill");
+            }
+            var tail = "";
+            if (adrBookSumOn()) tail = " · " + await adrBookCheckAllInner();
+            adrBookStatus("📒 补完了，添了 " + added + " 笔" + tail, "#8ed99d");
+            return true;
+        });
+    }
+
+    // ---- 弹窗：总结写错了 ----
+    // 和蛐蛐小窗共用一个位置，不自动关，点「知道了」才走；别的提示插进来，关掉后再摆回来
+    function adrBookPopupShow() {
+        try {
+            var d = rootDoc();
+            if (!d || !d.body) return;
+            var box = d.getElementById("adr044-auto-trigger-popup");
+            var list = adrBookState().clash.filter(function (c) { return c.s === "open"; });
+            if (!list.length || !adrDMasterEnabled()) {
+                if (box && box.getAttribute("data-kind") === "book" && box.parentNode) box.parentNode.removeChild(box);
+                return;
+            }
+            if (box && box.getAttribute("data-kind") !== "book") return;
+            if (!box) {
+                box = d.createElement("div");
+                box.id = "adr044-auto-trigger-popup";
+                box.setAttribute("role", "status");
+                box.setAttribute("aria-live", "polite");
+                d.body.appendChild(box);
+            }
+            var c = list[0];
+            box.setAttribute("data-kind", "book");
+            box.innerHTML = '<div class="adr044-auto-trigger-popup-title">📒 总结写错了一处，你去改改</div>'
+                + '<div class="adr044-auto-trigger-popup-text">' + adrBookClashHTML(c) + '</div>'
+                + '<button type="button" id="adr044-book-ack" class="adr044-lamp-quip-ack">知道了' + (list.length > 1 ? "（还有 " + (list.length - 1) + " 处）" : "") + '</button>';
+            box.setAttribute("data-open", "1");
+        } catch (e) {}
+    }
+
+    function adrBookAck() {
+        var state = adrBookState();
+        state.clash.some(function (c) { if (c.s !== "open") return false; c.s = "seen"; return true; });
+        adrBookSaveState(state);
+        adrBookPopupShow();
+        try { adrLampQuipPopupShow(); } catch (e) {}
+        adrBookRefreshFields();
+        return true;
+    }
+
+    function adrBookClashHTML(c) {
+        return '<div class="adr-book-cl"><i>总结' + (c.e ? "「" + esc(c.e) + "」" : "") + '写的</i>' + esc(c.q) + '</div>'
+            + '<div class="adr-book-cl"><i>原文 ' + esc(adrBookSpan(c)) + '</i>' + esc(c.src) + '</div>'
+            + (c.why ? '<div class="adr-book-cl"><i>差在哪</i>' + esc(c.why) + '</div>' : "");
+    }
+
+    // ---- 状态行 ----
+
+    function adrBookStatus(text, color) {
+        adrBookRun.status = { text: String(text || ""), color: color || "" };
+        adrCdSetTextAll("adr044-book-status", text, color);
+    }
+
+    function adrBookSetButtons() {
+        try {
+            var q = function (id, off) { Array.prototype.slice.call(rootDoc().querySelectorAll("#" + id)).forEach(function (b) { b.disabled = off; }); };
+            q("adr044-book-now", !!adrBookRun.busy);
+            q("adr044-book-stop", !adrBookRun.busy);
+            q("adr044-book-sum-now", !!adrBookRun.busy);
+            q("adr044-book-fill", !!adrBookRun.busy);
+        } catch (e) {}
+    }
+
+    // 顶上那张进度卡
+    function adrBookCounterInfo() {
+        try {
+            var label = "统筹";
+            if (!adrDMasterEnabled()) return { state: "off", label: label, msg: "总开关关着，不记账" };
+            if (settings().bookEnabled !== true) return { state: "off", label: label, msg: "账本没开" };
+            var state = adrBookState(), chat = adrLampChat(), every = adrBookEvery();
+            var since = state.lastIdx < 0 ? Math.min(every, adrBookSince(chat, state)) : adrBookSince(chat, state);
+            return { state: "ok", unit: "book", label: label, passed: Math.min(every, since), n: every, left: Math.max(0, every - since), rows: state.rows.length, last: state.lastIdx };
+        } catch (e) { return { state: "off", label: "统筹", msg: "账本读取失败" }; }
+    }
+
+    // ---- 面板 ----
+
+    function adrBookEarHTML(state) {
+        var left = adrBookEarLeft(state, adrLampChat());
+        if (!state.ear || left <= 0) return '<div class="adr-book-quiet">现在没在跟主模型说话，不占它的上下文。</div>';
+        return '<div class="adr-book-say"><div class="adr-book-say-h">正在给主模型递话 · ' + esc(ADR_BOOK_KIND_LABEL[state.ear.k]) + ' · 再过 ' + left + ' 楼自动撤</div>'
+            + '<div class="adr-book-say-t">' + esc(state.ear.t.replace(/^【[^】]*】\n?/, "")) + '</div>'
+            + '<button type="button" id="adr044-book-hush">撤下这句</button></div>';
+    }
+
+    function adrBookClashListHTML(state) {
+        var list = state.clash.filter(function (c) { return c.s !== "done"; });
+        if (!list.length) return "";
+        return '<div class="adr-book-bad"><div class="adr-book-say-h">总结写错了 ' + list.length + ' 处 · 去世界书里改，改好了这里自己会消掉</div>'
+            + list.map(function (c) {
+                return '<div class="adr-book-badrow">' + adrBookClashHTML(c) + '<button type="button" id="adr044-book-drop-' + esc(c.k.replace(/[^\w]/g, "_")) + '">不用管这处</button></div>';
+            }).join("") + '</div>';
+    }
+
+    function adrBookListHTML(state) {
+        var rows = state.rows;
+        if (!rows.length) return '<div class="adr-book-quiet">账还是空的。写够几楼她会来记，也可以点「现在看一眼」。</div>';
+        var shown = rows.slice(-adrBookRun.shown).reverse();
+        return shown.map(function (r) {
+            return '<details class="adr-book-row" data-n="' + r.n + '"' + (adrBookRun.open === r.n ? " open" : "") + '><summary>'
+                + '<span class="adr-book-when"><b>' + esc(adrBookSpan(r)) + '</b>' + (r.d ? '<i>' + esc(r.d) + '</i>' : "") + (r.o ? '<em>没完</em>' : "") + '</span>'
+                + '<span class="adr-book-what">' + esc(r.t) + '</span></summary>'
+                + '<div class="adr-book-in">' + (adrBookRun.open === r.n ? adrBookRowInnerHTML(r) : "") + '</div></details>';
+        }).join("")
+            + (rows.length > shown.length ? '<button type="button" id="adr044-book-older" class="adr-book-older">再往前看 ' + Math.min(ADR_BOOK_PAGE, rows.length - shown.length) + ' 笔（一共 ' + rows.length + ' 笔）</button>' : "");
+    }
+
+    // 点开先看怎么走的；要改再点「改一改」出框
+    function adrBookRowInnerHTML(r) {
+        var how = r.h ? '<div class="adr-book-how">' + esc(r.h) + '</div>' : "";
+        if (adrBookRun.edit !== r.n) {
+            return how + '<div class="adr-book-acts"><button type="button" id="adr044-book-row-edit-' + r.n + '">改一改</button>'
+                + '<button type="button" id="adr044-book-row-flip-' + r.n + '">' + (r.o ? "标成完了" : "标成没完") + '</button>'
+                + '<button type="button" id="adr044-book-row-del-' + r.n + '">删掉</button></div>';
+        }
+        return '<label>日期</label><input type="text" class="adr-book-f" data-f="d" value="' + esc(r.d) + '" placeholder="原文没写">'
+            + '<label>什么事</label><input type="text" class="adr-book-f" data-f="t" value="' + esc(r.t) + '">'
+            + '<label>怎么走的</label><input type="text" class="adr-book-f" data-f="h" value="' + esc(r.h) + '">'
+            + '<div class="adr-book-acts"><button type="button" id="adr044-book-row-save-' + r.n + '">存下</button>'
+            + '<button type="button" id="adr044-book-row-back-' + r.n + '">不改了</button></div>';
+    }
+
+    function adrBookSetHTMLAll(id, html) {
+        try {
+            Array.prototype.slice.call(rootDoc().querySelectorAll("#" + id)).forEach(function (el) {
+                if (el.__adrBookHtml === html) return;
+                var act = rootDoc().activeElement;
+                if (act && act !== el && el.contains(act) && String(act.tagName || "").toLowerCase() === "input") return;   // 正在里面打字，不重画
+                el.innerHTML = html;
+                el.__adrBookHtml = html;
+            });
+        } catch (e) {}
+    }
+
+    function adrBookRefreshFill(state) {
+        var floors = adrBookHoleFloors(state, adrLampChat());
+        var armed = adrBookRun.armedAt && adrBookRun.plan;
+        adrCdSetTextAll("adr044-book-fill", armed ? "开始补（约 " + adrBookRun.plan.calls + " 次调用）" : "从头补账（还有 " + floors + " 楼没记）");
+        try { Array.prototype.slice.call(rootDoc().querySelectorAll(".adr-book-fillbox")).forEach(function (el) { el.style.setProperty("display", floors > 0 ? "flex" : "none", "important"); }); } catch (e) {}
+    }
+
+    function adrBookPresetNote() { return adrBookPresetCustom() ? "现在用的是你改过的提示词" : "现在用的是出厂提示词"; }
+
+    // 统筹页最上面的一格。两套皮（抽屉 / 浮窗）共用，id 相同，两边同步。
+    function adrBookSectionHTML(checkClass, actionsClass) {
+        var st = settings();
+        var noteClass = checkClass === "adr048-check" ? "adr048-note" : "adr044-note";
+        var s0 = adrBookRun.status || { text: "", color: "" };
+        return adrxDrawerStart("book-main", "📒 账本 · 不走老路", true, true)
+            + '<div class="' + noteClass + '">隔几楼看一遍剧情，把大事记一笔。账只给你和她自己看，<b>主模型看不见，平时一个字都不占</b>。哪天又要开一场开过的运动会，她才给主模型递一两句，过几楼自动撤。</div>'
+            + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-book-enabled"' + (st.bookEnabled === true ? " checked" : "") + '> 开着账本（每次看调一次统筹的 API）</label>'
+            + '<label>每几楼看一次：<b id="adr044-book-every-val">' + adrBookEvery() + '</b> 楼</label>'
+            + '<input type="range" id="adr044-book-every" min="' + ADR_BOOK_EVERY_MIN + '" max="' + ADR_BOOK_EVERY_MAX + '" step="1" value="' + adrBookEvery() + '">'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-book-now"' + (adrBookRun.busy ? " disabled" : "") + '>📒 现在看一眼</button><button type="button" id="adr044-book-stop"' + (adrBookRun.busy ? "" : " disabled") + '>打断</button></div>'
+            + '<div class="adr044-template-status adr-book-status" id="adr044-book-status"' + (s0.color ? ' style="color:' + esc(s0.color) + '"' : '') + '>' + esc(s0.text) + '</div>'
+            + '<div id="adr044-book-ear"></div>'
+            + '<div id="adr044-book-clash"></div>'
+            + '<div class="adr-book-list" id="adr044-book-list"></div>'
+            + '<div class="adr-book-fillbox ' + actionsClass + '" style="display:none!important"><button type="button" id="adr044-book-fill">从头补账</button></div>'
+            + '<details class="adr-lamp-fold"><summary>对总结</summary>'
+            + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-book-sum"' + (adrBookSumOn() ? " checked" : "") + '> 顺手拿账去对世界书里的总结，明摆着写错了就弹窗告诉你</label>'
+            + '<label>总结条目的名字里带（逗号隔开）</label><input type="text" id="adr044-book-sum-names" value="' + esc(adrBookSumNames().join(",")) + '">'
+            + '<div class="adr044-template-status" id="adr044-book-sum-note">' + esc(adrBookRun.sumNote) + '</div>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-book-sum-find">看看认到哪几条</button><button type="button" id="adr044-book-sum-now">整份对一遍</button></div>'
+            + '</details>'
+            + '<details class="adr-lamp-fold"><summary>更多</summary>'
+            + '<label>递给主模型的话挂几楼自动撤</label><input type="number" id="adr044-book-ear-floors" min="1" max="50" value="' + adrBookEarFloors() + '">'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-book-copy">复制整本账</button><button type="button" id="adr044-book-reset">清空这把聊天的账</button></div>'
+            + '<label>统筹的提示词（留空＝出厂）</label>'
+            + '<textarea id="adr044-book-preset" rows="8" placeholder="留空＝出厂提示词">' + esc(st.bookPreset || "") + '</textarea>'
+            + '<div class="' + actionsClass + '"><button type="button" id="adr044-book-preset-fill">填入出厂来改</button><button type="button" id="adr044-book-preset-reset">恢复出厂</button></div>'
+            + '<div class="adr044-template-status" id="adr044-book-preset-note">' + esc(adrBookPresetNote()) + '</div>'
+            + '</details>'
+            + '</details>';
+    }
+
+    // 账、递话、对不上的地方一次重画；内容没变就不动 DOM
+    function adrBookRefreshFields() {
+        try {
+            var st = settings(), state = adrBookState();
+            adrCdSetCheckedSafe("adr044-book-enabled", st.bookEnabled === true);
+            adrCdSetCheckedSafe("adr044-book-sum", adrBookSumOn());
+            adrCdSetValueSafe("adr044-book-every", String(adrBookEvery()));
+            adrCdSetTextAll("adr044-book-every-val", String(adrBookEvery()));
+            adrCdSetValueSafe("adr044-book-ear-floors", String(adrBookEarFloors()));
+            adrCdSetValueSafe("adr044-book-sum-names", adrBookSumNames().join(","));
+            adrCdSetValueSafe("adr044-book-preset", st.bookPreset || "");
+            adrCdSetTextAll("adr044-book-preset-note", adrBookPresetNote());
+            adrBookSetHTMLAll("adr044-book-ear", adrBookEarHTML(state));
+            adrBookSetHTMLAll("adr044-book-clash", adrBookClashListHTML(state));
+            adrBookSetHTMLAll("adr044-book-list", adrBookListHTML(state));
+            adrBookRefreshFill(state);
+            adrBookSetButtons();
+            adrDSetCounterText("plot", adrBookCounterInfo());
+        } catch (e) {}
+    }
+
+    function adrBookOnChatChanged() {
+        try {
+            var key = adrDChatKey();
+            if (adrBookRun.busy && key !== adrBookRun.home) adrBookAbort();
+            // 酒馆的事件和轮询会各来一趟，刷新同一把聊天也会来；真换了才收起点开的那一笔
+            if (key !== adrBookRun.chat) {
+                adrBookRun.chat = key;
+                adrBookDisarm();
+                adrBookRun.shown = ADR_BOOK_PAGE;
+                adrBookRun.open = adrBookRun.edit = 0;
+                adrBookRun.sumNote = "";
+                adrCdSetTextAll("adr044-book-sum-note", "");
+                if (!adrBookRun.busy) adrBookStatus("", "");
+            }
+            adrBookSync("chat-changed");
+            adrBookPopupShow();
+        } catch (e) {}
+    }
+
+    function adrBookBlur() {
+        try { var act = rootDoc().activeElement; if (act && act.classList && act.classList.contains("adr-book-f")) act.blur(); } catch (eB) {}
+    }
+
+    function adrBookRowAct(what, n, btn) {
+        var state = adrBookState(), row = adrBookRowByN(state, n);
+        if (!row) { adrBookRefreshFields(); return; }
+        if (what === "edit" || what === "back") {
+            adrBookRun.open = n;
+            adrBookRun.edit = what === "edit" ? n : 0;
+            adrBookBlur();
+            adrBookRefreshFields();
+            return;
+        }
+        if (what === "del") {
+            if (btn && !btn.__adrBookArmed) {
+                btn.__adrBookArmed = true;
+                btn.textContent = "再点一次删掉";
+                setTimeout(function () { btn.__adrBookArmed = false; btn.textContent = "删掉"; }, 4000);
+                return;
+            }
+            state.rows = state.rows.filter(function (r) { return r.n !== n; });
+            if (state.ear && state.ear.n === n) state.ear = null;
+            adrBookRun.open = adrBookRun.edit = 0;
+        } else if (what === "flip") {
+            row.o = row.o ? 0 : 1;
+        } else {
+            var host = btn && btn.closest ? btn.closest(".adr-book-row") : null;
+            if (!host) return;
+            var v = {};
+            Array.prototype.slice.call(host.querySelectorAll(".adr-book-f")).forEach(function (el) { v[el.getAttribute("data-f")] = String(el.value || ""); });
+            if (!String(v.t || "").trim()) { adrBookStatus("「什么事」不能空着；不要这一笔就点删掉", "#d4726a"); return; }
+            row.d = adrBookLine(v.d, 40); row.t = adrBookLine(v.t, 120); row.h = adrBookLine(v.h, 160);
+            row.by = "hand";
+            adrBookRun.edit = 0;
+        }
+        adrBookSaveState(state);
+        adrBookBlur();
+        adrBookSync("book-row");
+        adrBookStatus(what === "del" ? "删掉了" : (what === "flip" ? "改好了" : "存下了。你改过的这笔她不会再动"), "#8ed99d");
+    }
+
+    function adrBookPlainText(state) {
+        return state.rows.map(function (r) { return adrBookSpan(r) + "　" + (r.d || "日期没写") + "　" + r.t + (r.h ? "（" + r.h + "）" : "") + (r.o ? "　没完" : ""); }).join("\n");
+    }
+
+    async function adrBookCopy() {
+        var text = adrBookPlainText(adrBookState());
+        if (!text) { adrBookStatus("账还是空的", "#d6b177"); return; }
+        var ok = false;
+        try { await rootWin().navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+        if (!ok) {
+            try {
+                var d = rootDoc(), ta = d.createElement("textarea");
+                ta.value = text;
+                d.body.appendChild(ta);
+                ta.select();
+                ok = d.execCommand("copy");
+                d.body.removeChild(ta);
+            } catch (e2) {}
+        }
+        adrBookStatus(ok ? "整本账复制好了" : "没复制成，浏览器不让", ok ? "#8ed99d" : "#d4726a");
+    }
+
+    function adrBookReset(btn) {
+        if (btn && !btn.__adrBookArmed) {
+            btn.__adrBookArmed = true;
+            var old = btn.textContent;
+            btn.textContent = "再点一次：整本清空";
+            setTimeout(function () { btn.__adrBookArmed = false; btn.textContent = old; }, 4000);
+            return;
+        }
+        if (btn) btn.__adrBookArmed = false;
+        if (adrBookRun.busy) adrBookAbort();
+        adrBookSaveState(adrBookNormState(null));
+        adrBookSync("book-reset");
+        adrBookStatus("这把聊天的账清空了", "#8ed99d");
+    }
+
+    function adrBookHandleButtonId(id, btn) {
+        if (id === "adr044-book-now") { adrBookNow("manual", true).catch(function () {}); return true; }
+        if (id === "adr044-book-stop") { adrBookAbort(); return true; }
+        if (id === "adr044-book-ack") return adrBookAck();
+        if (id === "adr044-book-fill") { adrBookFillTap(); return true; }
+        if (id === "adr044-book-sum-now") { adrBookCheckAll().catch(function () {}); return true; }
+        if (id === "adr044-book-sum-find") { adrCdSetTextAll("adr044-book-sum-note", "在翻世界书…"); adrBookSummary().catch(function () { adrCdSetTextAll("adr044-book-sum-note", "没读成世界书"); }); return true; }
+        if (id === "adr044-book-copy") { adrBookCopy().catch(function () {}); return true; }
+        if (id === "adr044-book-reset") { adrBookReset(btn); return true; }
+        if (id === "adr044-book-older") { adrBookRun.shown += ADR_BOOK_PAGE; adrBookRefreshFields(); return true; }
+        if (id === "adr044-book-hush") {
+            var s1 = adrBookState();
+            s1.ear = null;
+            adrBookSaveState(s1);
+            adrBookSync("book-hush");
+            adrBookStatus("撤下了", "#8ed99d");
+            return true;
+        }
+        if (id === "adr044-book-preset-fill") {
+            if (!adrBookPresetCustom()) { save("bookPreset", ADR_BOOK_PRESET); saveNow(); }
+            adrBookRefreshFields();
+            adrCdSetTextAll("adr044-book-preset-note", "出厂提示词填进来了，改完点别处就存。以后出厂更新不会自动跟上，想跟上点「恢复出厂」");
+            return true;
+        }
+        if (id === "adr044-book-preset-reset") { save("bookPreset", ""); saveNow(); adrBookRefreshFields(); return true; }
+        var m = /^adr044-book-row-(edit|back|save|flip|del)-(\d+)$/.exec(id);
+        if (m) { adrBookRowAct(m[1], Number(m[2]), btn); return true; }
+        if (id.indexOf("adr044-book-drop-") === 0) {
+            var key = id.slice("adr044-book-drop-".length), s2 = adrBookState();
+            s2.clash.forEach(function (c) { if (c.k.replace(/[^\w]/g, "_") === key) c.s = "done"; });
+            adrBookSaveState(s2);
+            adrBookSync("book-drop");
+            adrBookPopupShow();
+            return true;
+        }
+        return false;
+    }
+
+    function adrBookBindControls() {
+        try {
+            function each(id, fn) {
+                Array.prototype.slice.call(rootDoc().querySelectorAll("#" + id)).forEach(function (el) {
+                    if (!el || el.__adrBookBound) return;
+                    el.__adrBookBound = true;
+                    fn(el);
+                });
+            }
+            function tap(el) { ["pointerdown", "touchstart", "mousedown"].forEach(function (evt) { el.addEventListener(evt, function () { adrCdTouch(el); }, { passive: true }); }); }
+            function typing(el) {
+                el.addEventListener("focus", function () { el.__adrCdTyping = true; });
+                el.addEventListener("blur", function () { setTimeout(function () { el.__adrCdTyping = false; }, 400); });
+            }
+            each("adr044-book-enabled", function (el) {
+                tap(el);
+                el.addEventListener("change", function () {
+                    adrCdTouch(el); save("bookEnabled", !!el.checked); saveNow();
+                    adrBookSync("book-toggle");
+                    adrBookStatus(el.checked ? "账本开了，写够 " + adrBookEvery() + " 楼她来看第一眼" : "账本关了：不看也不递话，记过的账都在", "#8ed99d");
+                });
+            });
+            each("adr044-book-every", function (el) {
+                tap(el);
+                function onSlide(now) {
+                    save("bookEvery", Number(el.value));
+                    adrCdSetTextAll("adr044-book-every-val", String(adrBookEvery()));
+                    adrDSetCounterText("plot", adrBookCounterInfo());
+                    if (now) saveNow(); else adrCdSaveSoon();
+                }
+                el.addEventListener("input", function () { adrCdTouch(el); onSlide(false); });
+                el.addEventListener("change", function () { adrCdTouch(el); onSlide(true); });
+            });
+            each("adr044-book-ear-floors", function (el) {
+                typing(el);
+                el.addEventListener("change", function () { save("bookEarFloors", Number(el.value)); save("bookEarFloors", adrBookEarFloors()); el.value = String(adrBookEarFloors()); saveNow(); adrBookSync("book-ear-floors"); });
+            });
+            each("adr044-book-sum", function (el) {
+                tap(el);
+                el.addEventListener("change", function () { adrCdTouch(el); save("bookSumCheck", !!el.checked); saveNow(); });
+            });
+            each("adr044-book-sum-names", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    save("bookSumNames", String(el.value || "").trim() || ADR_BOOK_SUM_NAMES_DEFAULT); saveNow();
+                    adrBookSummary().catch(function () {});
+                });
+            });
+            each("adr044-book-preset", function (el) {
+                typing(el);
+                el.addEventListener("change", function () {
+                    var v = String(el.value || "");
+                    save("bookPreset", v.trim() ? v : ""); saveNow();
+                    adrCdSetTextAll("adr044-book-preset-note", adrBookPresetNote());
+                });
+            });
+            // 点开一笔才画里面的框：几百笔全画出来手机会沉
+            each("adr044-book-list", function (el) {
+                el.addEventListener("toggle", function (ev) {
+                    var row = ev.target;
+                    if (!row || !row.classList || !row.classList.contains("adr-book-row")) return;
+                    var n = Number(row.getAttribute("data-n")), box = row.querySelector(".adr-book-in");
+                    if (row.open) {
+                        var r = adrBookRowByN(adrBookState(), n);
+                        if (r && box && !box.firstChild) box.innerHTML = adrBookRowInnerHTML(r);
+                        adrBookRun.open = n;
+                    } else {
+                        if (adrBookRun.open === n) adrBookRun.open = 0;
+                        if (adrBookRun.edit === n) { adrBookRun.edit = 0; if (box) box.innerHTML = ""; }
+                    }
+                    el.__adrBookHtml = "";
+                }, true);
+            });
+            if (!adrBookRun.chat) adrBookRun.chat = adrDChatKey();
+            adrBookRefreshFields();
+        } catch (e) {
+            try { console.warn("[Arrebol D] book bind failed", e); } catch (e2) {}
+        }
+    }
+
+    try {
+        rootWin().__adrBookTest = {
+            now: adrBookNow, onMessage: adrBookOnMessage, parse: adrBookParse, parseRow: adrBookParseRow, parseJudge: adrBookParseJudge, state: adrBookState, saveState: adrBookSaveState, normState: adrBookNormState,
+            window: adrBookWindow, rewind: adrBookRewind, since: adrBookSince, earText: adrBookEarText, earLeft: adrBookEarLeft, restore: adrBookRestoreFloat, summary: adrBookSummary, sumPick: adrBookSumPick, checkAll: adrBookCheckAll,
+            fill: adrBookFill, fillTap: adrBookFillTap, fillPlan: adrBookFillPlan, counter: adrBookCounterInfo, run: adrBookRun, abort: adrBookAbort, button: adrBookHandleButtonId, refresh: adrBookRefreshFields, popup: adrBookPopupShow, chatChanged: adrBookOnChatChanged,
+            preset: ADR_BOOK_PRESET, judge: ADR_BOOK_JUDGE, rules: adrBookRules, frame: ADR_BOOK_FRAME, epKey: ADR_BOOK_EP_KEY, metaKey: ADR_BOOK_META_KEY
+        };
+    } catch (eBookHook) {}
+    // ================= 账本 模块结束 =================
+
     function opt(cur, val, label) {
         return '<option value="' + val + '"' + (String(cur) === String(val) ? " selected" : "") + '>' + label + '</option>';
     }
@@ -11546,11 +12932,11 @@
         var st = settings();
         var p = prefixOf(type);
         var title = type === "plot" ? "统筹" : "情感";   // v1.51.1 面板上的叫法；和「统筹 · API 配置」对得上
-        var autoKey = type === "plot" ? "autoInjectPlot" : "autoInjectEmotion";
 
         return '<div class="adr044-page" id="adr044-page-' + type + '"' + (st.activeTab === type ? '' : ' style="display:none"') + '>'
             + (type === "emotion" ? adrKnotSectionHTML("adr044-check", "adr044-actions") : "")   // v1.55.0 心结：情感页里独立的一格
-            + (type === "plot" ? adrTicSectionHTML("adr044-check", "adr044-actions") : "")       // v1.57.0 口癖：统筹页最上面的一格（情感配心结，统筹配口癖）
+            + (type === "plot" ? adrBookSectionHTML("adr044-check", "adr044-actions") : "")      // v1.62.0 账本：统筹现在就是干这个的
+            + (type === "plot" ? adrTicSectionHTML("adr044-check", "adr044-actions") : "")       // v1.57.0 口癖：统筹页里独立的一格（情感配心结，统筹配口癖）
             + adrxDrawerStart('api-' + type, title + ' · API 配置', false, true)
             + '<label>API 预设</label>'
             + '<div class="adr044-template-compact adr044-api-profile-compact">'
@@ -11567,8 +12953,19 @@
             + '<label>模型</label><input type="text" id="adr044-' + type + '-model" value="' + esc(st[p + "Model"] || "") + '" placeholder="可以手填，或加载模型">'
             + '<select id="adr044-' + type + '-model-select"><option value="' + esc(st[p + "Model"] || "") + '">' + (st[p + "Model"] ? esc(st[p + "Model"]) + "（当前）" : "加载后选择模型") + '</option></select>'
             + '<div class="adr044-actions"><button id="adr044-' + type + '-load-models" type="button">加载模型</button><button id="adr044-' + type + '-save" type="button">保存当前使用</button></div>'
-            + '<label class="adr044-check"><input type="checkbox" id="adr044-auto-inject-' + type + '"' + (st[autoKey] ? " checked" : "") + '> 生成后自动注入当前聊天</label>'
+            // v1.62.0 统筹不出稿子：没有「自动注入」、没有稿子的提示词和结果区；加载模型的结果写在这一行
+            + (type === "plot"
+                ? '<div class="adr044-template-status" id="adr044-plot-status"></div>'
+                : '<label class="adr044-check"><input type="checkbox" id="adr044-auto-inject-' + type + '"' + (st.autoInjectEmotion ? " checked" : "") + '> 生成后自动注入当前聊天</label>')
             + '</details>'
+            + (type === "plot" ? '</div>' : adr044DirectorRestHTML(type, title));
+    }
+
+    // 导演的提示词和结果区（只有情感导演有）
+    function adr044DirectorRestHTML(type, title) {
+        var st = settings();
+        var p = prefixOf(type);
+        return ''
 
             + adrxDrawerStart('preset-' + type, title + '预设', false, true)
             + '<div class="adr044-template-compact">'
@@ -11624,7 +13021,7 @@
                 + adrDCounterHTML(type === 'cd' ? adrCdCounterInfo() : adrDAutoCounterText(type)) + '</div>';
             if (type === 'cd') {
                 html += '<div class="adr044-cd-status-line" id="adr044-cd-status-line" title="点一下展开／收起">' + esc(adrCdStatusText()) + '</div>';
-            } else {
+            } else if (type !== 'plot') {   // v1.62.0 统筹的开关和拉杆在账本那一格里
                 html += '<div class="adr044-auto-calibrate-row adr-top-calibrate"><button class="adr044-auto-calibrate" id="adr044-' + type + '-calibrate-auto" type="button" title="从当前楼层重新计数自动触发间隔">重新对表</button><span>从当前楼层重新计数</span></div>'
                     + adrDTriggerControlsHTML(type, popup);
             }
@@ -11638,16 +13035,16 @@
         var checkClass = popup ? 'adr048-check' : 'adr044-check';
         var noteClass = popup ? 'adr048-note' : 'adr044-note';
         return adrxDrawerStart('trigger-' + type, '独立开关与层数', false)
-            + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-auto-trigger-' + type + '"' + (st[type === "plot" ? "autoTriggerPlot" : "autoTriggerEmotion"] ? " checked" : "") + '> ' + (type === "plot" ? "让统筹定期来看一眼大局（默认关）" : "启用情感导演自动触发") + '</label>'
+            + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-auto-trigger-' + type + '"' + (st.autoTriggerEmotion ? " checked" : "") + '> 启用情感导演自动触发</label>'
             + '<label>自动触发间隔</label>'
             + '<select id="adr044-auto-trigger-range-' + type + '">'
-            + opt(st[type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange"], "10", "每 10 个助手正文轮次")
-            + opt(st[type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange"], "20", "每 20 个助手正文轮次")
-            + opt(st[type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange"], "30", "每 30 个助手正文轮次")
-            + opt(st[type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange"], "50", "每 50 个助手正文轮次")
-            + opt(st[type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange"], "custom", "自定义")
+            + opt(st.autoTriggerEmotionRange, "10", "每 10 个助手正文轮次")
+            + opt(st.autoTriggerEmotionRange, "20", "每 20 个助手正文轮次")
+            + opt(st.autoTriggerEmotionRange, "30", "每 30 个助手正文轮次")
+            + opt(st.autoTriggerEmotionRange, "50", "每 50 个助手正文轮次")
+            + opt(st.autoTriggerEmotionRange, "custom", "自定义")
             + '</select>'
-            + '<input type="number" id="adr044-auto-trigger-custom-' + type + '" placeholder="自定义自动触发轮次" value="' + esc(st[type === "plot" ? "autoTriggerPlotCustomRange" : "autoTriggerEmotionCustomRange"] || "") + '" style="display:' + (String(st[type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange"]) === "custom" ? "block" : "none") + '">'
+            + '<input type="number" id="adr044-auto-trigger-custom-' + type + '" placeholder="自定义自动触发轮次" value="' + esc(st.autoTriggerEmotionCustomRange || "") + '" style="display:' + (String(st.autoTriggerEmotionRange) === "custom" ? "block" : "none") + '">'
             + '<div class="' + noteClass + ' adr044-auto-reroll-note">ℹ️ 触发层重 roll 不会自动再触发；如需基于新回复补导演建议，点「分析」即可，想附加要求就先填补充指令。</div>'
             + '</details>';
     }
@@ -11674,7 +13071,7 @@
             + adrMainRoundsHTML("adr044-note")
             + adrDToneBlockHTML("adr044-actions")
             + '<label>角色卡要点 / 世界书 / 当前担心</label>'
-            + '<textarea id="adr044-memory" rows="5" placeholder="这里会同时发给情感导演和统筹">' + esc(st.supplementMemory || "") + '</textarea>'
+            + '<textarea id="adr044-memory" rows="5" placeholder="这里会发给情感导演">' + esc(st.supplementMemory || "") + '</textarea>'
             + '<label>导演稿怎么放进聊天</label><select id="adr044-inject-mode">'
             + opt(st.injectMode, "visible", "直接显示在楼里")
             + opt(st.injectMode, "folded", "隐形标记（配合美化正则）")
@@ -11689,7 +13086,6 @@
             + '<label>正文标签名（默认 content，多个用英文逗号分隔；正文没有标签就填 *，整层楼当正文读）</label>'
             + '<input type="text" id="adr044-content-tags" placeholder="content" value="' + esc(st.contentTagNames || "content") + '">' 
             + '<label class="adr044-check"><input type="checkbox" id="adr044-float-inject"' + (st.floatInjectEnabled !== false ? " checked" : "") + '> 贴耳模式：最新一份稿始终跟着对话走（藏楼/摘要洗不掉）</label>'
-            + '<label class="adr044-check"><input type="checkbox" id="adr044-float-keep-both"' + (st.floatKeepBoth !== false ? " checked" : "") + '> 两位导演的稿都贴着（取消＝只贴最新的一份，后来的顶掉先来的；嫌稿子太长可以取消）</label>'
             + '<label>贴耳位置：稿子塞在倒数第几条（默认 2，不懂别动）</label><input type="number" id="adr044-float-depth" min="0" max="99" value="' + esc(st.floatDepth != null ? st.floatDepth : 2) + '">'
             + '<label>稿子里「这几楼」的话挂几楼就撤（默认 3；长期边界一直挂着；0＝不撤，整份常驻）</label><input type="number" id="adr044-float-short-floors" min="0" max="99" value="' + esc(st.floatShortFloors != null ? st.floatShortFloors : 3) + '">'
             + '<label class="adr044-check"><input type="checkbox" id="adr044-director-log"' + (st.directorLogEnabled !== false ? " checked" : "") + '> 跟组模式：导演记得自己说过什么，不翻烧饼</label>'
@@ -11837,7 +13233,6 @@
             adrDSetAllById("adr044-popup-clear-veil", "", adr048PopupFlag("popupClearVeil"));
             adrGlassSyncFogFields();
             adrDSetAllById("adr044-float-inject", "", st.floatInjectEnabled !== false);
-            adrDSetAllById("adr044-float-keep-both", "", st.floatKeepBoth !== false);
             adrDSetAllById("adr044-float-depth", String(st.floatDepth != null ? st.floatDepth : 2));
             adrDSetAllById("adr044-float-short-floors", String(st.floatShortFloors != null ? st.floatShortFloors : 3));
             adrDSetAllById("adr044-director-log", "", st.directorLogEnabled !== false);
@@ -11851,18 +13246,19 @@
                 adrDSetAllById("adr044-" + type + "-key", st[p + "ApiKey"] || "");
                 adrDSetAllById("adr044-" + type + "-model", st[p + "Model"] || "");
                 adrDRefreshApiProfileSelects(type);
-                adrDSetAllById("adr044-" + type + "-preset", st[p + "Preset"] || "");
-                adrDSetAllById("adr044-" + type + "-preview", st[p + "Preview"] || "");
-                adrDSetAllById("adr044-auto-inject-" + type, "", type === "plot" ? st.autoInjectPlot : st.autoInjectEmotion);
-                adrDSetAllById("adr044-auto-trigger-" + type, "", type === "plot" ? st.autoTriggerPlot : st.autoTriggerEmotion);
-                adrDSetAllById("adr044-auto-trigger-range-" + type, st[type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange"] || (type === "plot" ? "10" : "20"));
-                adrDSetAllById("adr044-auto-trigger-custom-" + type, st[type === "plot" ? "autoTriggerPlotCustomRange" : "autoTriggerEmotionCustomRange"] || "");
             });
+            adrDSetAllById("adr044-emotion-preset", st.emotionPreset || "");
+            adrDSetAllById("adr044-emotion-preview", st.emotionPreview || "");
+            adrDSetAllById("adr044-auto-inject-emotion", "", st.autoInjectEmotion);
+            adrDSetAllById("adr044-auto-trigger-emotion", "", st.autoTriggerEmotion);
+            adrDSetAllById("adr044-auto-trigger-range-emotion", st.autoTriggerEmotionRange || "20");
+            adrDSetAllById("adr044-auto-trigger-custom-emotion", st.autoTriggerEmotionCustomRange || "");
             try { adrCdRefreshPanelFields(); } catch (eCdRefresh) {}
             try { adrLampRefreshPanelFields(); } catch (eLampRefresh) {}   // v1.39.0
             try { adrTheaterRefreshFields(false); } catch (eTheaterRefresh) {}   // v1.43.0 只回填开关与下拉，不冲掉正在写的主题
             try { adrKnotRefreshFields(); } catch (eKnotRefresh) {}   // v1.55.0 心结：正在打字的框不碰
             try { adrTicRefreshFields(); } catch (eTicRefresh) {}   // v1.57.0 口癖：同上
+            try { adrBookRefreshFields(); } catch (eBookRefresh) {}   // v1.62.0 账本：同上
             adrDRefreshMasterToggleUI();
             adrDUpdateAutoCounters();
         } catch (e) {
@@ -11920,7 +13316,7 @@
     function adrDDefaultTemplateText(type) {
         try {
             var st = settings();
-            return String(type === "plot" ? (st.plotPreset || "") : (st.emotionPreset || ""));
+            return String(st.emotionPreset || "");
         } catch (e) {
             return "";
         }
@@ -11931,9 +13327,7 @@
             emotion: [
                 { name: "默认情感导演", text: adrDDefaultTemplateText("emotion") || "你是 RP 情感导演。请阅读最近的聊天内容和用户补充信息，只分析情感曲线与人写正文。" }
             ],
-            plot: [
-                { name: "默认统筹", text: adrDDefaultTemplateText("plot") || "你是 RP 编剧顾问。请阅读角色卡、世界书、记忆与最近聊天内容，分析剧情节奏、事件张力、伏笔管理与场景调度，给出下一阶段的剧情推进方向。你不写正文，只做剧情导航。" }
-            ]
+            plot: []   // v1.62.0 统筹不用模板了；人以前存过的照样留着
         };
     }
 
@@ -11949,7 +13343,6 @@
                 var text = String(it.text || "");
                 // v1.52.0：模板仓里存着的上一版出厂提示词（逐字相同才算）跟着升级；改过一个字的都不动
                 if (type === "emotion" && text === EMOTION_PRESET_V1) text = EMOTION_PRESET;
-                if (type === "plot" && text === PLOT_PRESET_V2) text = PLOT_PRESET;
                 if (name) out[type].push({ name: name, text: text });
             });
             if (!out[type].length) out[type] = def[type];
@@ -13275,6 +14668,7 @@
             try { adrTheaterBindControls(); } catch (eTheaterBind) {} // v1.43.0：红霞剧场控件（幂等）
             try { adrKnotBindControls(); } catch (eKnotBind) {} // v1.55.0：心结控件（幂等）
             try { adrTicBindControls(); } catch (eTicBind) {} // v1.57.0：口癖控件（幂等）
+            try { adrBookBindControls(); } catch (eBookBind) {} // v1.62.0：账本控件（幂等）
             if (!rootWin().adrDStableAutoSaveBound) {
                 rootWin().adrDStableAutoSaveBound = true;
                 rootDoc().addEventListener("input", function (ev) {
@@ -13331,6 +14725,11 @@
         ["adr044-tic-now", "adr044-tic-stop", "adr044-tic-tally", "adr044-tic-clear", "adr044-tic-reset", "adr044-tic-preset-fill", "adr044-tic-preset-reset"].forEach(function (tcid) {
             ids[tcid] = function () { adrTicHandleButtonId(tcid, qForm(tcid)); };
         });
+        // v1.62.0 账本按钮：同样双注册。每一笔里的按钮是点开才画的，只走兜底表
+        ["adr044-book-now", "adr044-book-stop", "adr044-book-fill", "adr044-book-sum-now", "adr044-book-sum-find", "adr044-book-copy", "adr044-book-reset",
+         "adr044-book-preset-fill", "adr044-book-preset-reset"].forEach(function (bid) {
+            ids[bid] = function () { adrBookHandleButtonId(bid, qForm(bid)); };
+        });
         ids["adr044-api-profile-save-cd"] = function () { adrDSaveCurrentApiProfile("cd"); };
         ids["adr044-api-profile-delete-cd"] = function () { adrDRequestDeleteCurrentApiProfile("cd"); };
         ids["adr044-cd-lib-rename"] = function () { adrCdRenameLibrary(); };
@@ -13361,11 +14760,6 @@
         ids["adr044-master-toggle"] = function () { adrDToggleMaster(); };
 
         ["emotion", "plot"].forEach(function (type) {
-            ids["adr044-" + type + "-local"] = function () { localTest(type); };
-            ids["adr044-" + type + "-generate"] = function () { adrDRequestDirectAnalysis(type, qForm("adr044-" + type + "-generate")); };
-            ids["adr044-" + type + "-reroll"] = function () { adrDRequestExtraAnalysis(type, qForm("adr044-" + type + "-reroll")); };
-            ids["adr044-" + type + "-stop"] = function () { abortRun(type); };
-            ids["adr044-" + type + "-copy"] = function () { copyText(type); };
             ids["adr044-" + type + "-load-models"] = function () { loadModels(type); };
             ids["adr044-" + type + "-save"] = function () {
                 adrDForceSaveSettings(type);
@@ -13373,6 +14767,13 @@
             };
             ids["adr044-api-profile-save-" + type] = function () { adrDSaveCurrentApiProfile(type); };
             ids["adr044-api-profile-delete-" + type] = function () { adrDRequestDeleteCurrentApiProfile(type); };
+        });
+        ["emotion"].forEach(function (type) {   // 出稿子的只剩情感导演（v1.62.0）
+            ids["adr044-" + type + "-local"] = function () { localTest(type); };
+            ids["adr044-" + type + "-generate"] = function () { adrDRequestDirectAnalysis(type, qForm("adr044-" + type + "-generate")); };
+            ids["adr044-" + type + "-reroll"] = function () { adrDRequestExtraAnalysis(type, qForm("adr044-" + type + "-reroll")); };
+            ids["adr044-" + type + "-stop"] = function () { abortRun(type); };
+            ids["adr044-" + type + "-copy"] = function () { copyText(type); };
             ids["adr044-" + type + "-calibrate-auto"] = function () { adrDRequestCalibrateAutoBaseline(type); };
             ids["adr044-" + type + "-inject"] = function () {
                 adrDRequestManualInject(type);
@@ -13518,7 +14919,7 @@
             if (auto && !auto.__adr044Bound) {
                 auto.__adr044Bound = true;
                 auto.addEventListener("change", function () {
-                    save(type === "plot" ? "autoInjectPlot" : "autoInjectEmotion", !!auto.checked);
+                    save("autoInjectEmotion", !!auto.checked);
                     saveNow();
                 });
             }
@@ -13527,7 +14928,7 @@
             if (autoTrigger && !autoTrigger.__adr044Bound) {
                 autoTrigger.__adr044Bound = true;
                 autoTrigger.addEventListener("change", function () {
-                    save(type === "plot" ? "autoTriggerPlot" : "autoTriggerEmotion", !!autoTrigger.checked);
+                    save("autoTriggerEmotion", !!autoTrigger.checked);
                     saveNow();
                     adrDResetAutoTriggerBaseline(type, "toggle-" + type);
                     adrDScheduleAutoTriggerCheck("toggle-" + type);
@@ -13538,7 +14939,7 @@
             if (autoRange && !autoRange.__adr044Bound) {
                 autoRange.__adr044Bound = true;
                 autoRange.addEventListener("change", function () {
-                    save(type === "plot" ? "autoTriggerPlotRange" : "autoTriggerEmotionRange", autoRange.value || (type === "plot" ? "10" : "20"));
+                    save("autoTriggerEmotionRange", autoRange.value || "20");
                     var custom = qForm("adr044-auto-trigger-custom-" + type);
                     if (custom) custom.style.display = autoRange.value === "custom" ? "block" : "none";
                     saveNow();
@@ -13551,7 +14952,7 @@
             if (autoCustom && !autoCustom.__adr044Bound) {
                 autoCustom.__adr044Bound = true;
                 autoCustom.addEventListener("input", function () {
-                    save(type === "plot" ? "autoTriggerPlotCustomRange" : "autoTriggerEmotionCustomRange", Number(autoCustom.value || 0));
+                    save("autoTriggerEmotionCustomRange", Number(autoCustom.value || 0));
                     saveNow();
                 });
                 autoCustom.addEventListener("change", function () {
@@ -13605,9 +15006,7 @@
         out += buildPreciseContext() || "（未读取到角色卡 / 世界书 / user 人设补充）";
         out += "\n\n【最近 " + activeRange() + " 轮正文｜<content>精准读取】\n";
         out += await recentContentBlocks(activeRange()) || "（未提取到正文）";
-        setPreview(currentType(), out);
-        status(currentType(), "精准读取预览完成 ✓", "#8ed99d");
-        setButtons(currentType());
+        adrDProbeShow(out, "精准读取预览完成 ✓");
     }
 
 
@@ -13689,11 +15088,11 @@
         var st = settings();
         var p = prefixOf(type);
         var title = type === "plot" ? "统筹" : "情感";   // v1.51.1 面板上的叫法；和「统筹 · API 配置」对得上
-        var autoKey = type === "plot" ? "autoInjectPlot" : "autoInjectEmotion";
 
         return '<div class="adr048-page" id="adr048-page-' + type + '"' + (st.activeTab === type ? '' : ' style="display:none"') + '>'
             + (type === "emotion" ? adrKnotSectionHTML("adr048-check", "adr048-actions") : "")   // v1.55.0 心结：情感页里独立的一格
-            + (type === "plot" ? adrTicSectionHTML("adr048-check", "adr048-actions") : "")       // v1.57.0 口癖：统筹页最上面的一格（情感配心结，统筹配口癖）
+            + (type === "plot" ? adrBookSectionHTML("adr048-check", "adr048-actions") : "")      // v1.62.0 账本：统筹现在就是干这个的
+            + (type === "plot" ? adrTicSectionHTML("adr048-check", "adr048-actions") : "")       // v1.57.0 口癖：统筹页里独立的一格（情感配心结，统筹配口癖）
             + adrxDrawerStart('api-' + type, title + ' · API 配置', false, true)
             + '<label>API 预设</label>'
             + '<div class="adr044-template-compact adr044-api-profile-compact">'
@@ -13710,8 +15109,19 @@
             + '<label>模型</label><input type="text" id="adr044-' + type + '-model" value="' + esc(st[p + "Model"] || "") + '" placeholder="可以手填，或加载模型">'
             + '<select id="adr044-' + type + '-model-select"><option value="' + esc(st[p + "Model"] || "") + '">' + (st[p + "Model"] ? esc(st[p + "Model"]) + "（当前）" : "加载后选择模型") + '</option></select>'
             + '<div class="adr048-actions"><button id="adr044-' + type + '-load-models" type="button">加载模型</button><button id="adr044-' + type + '-save" type="button">保存当前使用</button></div>'
-            + '<label class="adr048-check"><input type="checkbox" id="adr044-auto-inject-' + type + '"' + (st[autoKey] ? " checked" : "") + '> 生成后自动注入当前聊天</label>'
+            // v1.62.0 统筹不出稿子：没有「自动注入」、没有稿子的提示词和结果区；加载模型的结果写在这一行
+            + (type === "plot"
+                ? '<div class="adr044-template-status" id="adr044-plot-status"></div>'
+                : '<label class="adr048-check"><input type="checkbox" id="adr044-auto-inject-' + type + '"' + (st.autoInjectEmotion ? " checked" : "") + '> 生成后自动注入当前聊天</label>')
             + '</details>'
+            + (type === "plot" ? '</div>' : adr048DirectorRestHTML(type, title));
+    }
+
+    // 导演的提示词和结果区（只有情感导演有）
+    function adr048DirectorRestHTML(type, title) {
+        var st = settings();
+        var p = prefixOf(type);
+        return ''
 
             + adrxDrawerStart('preset-' + type, title + '预设', false, true)
             + '<div class="adr044-template-compact">'
@@ -13803,7 +15213,7 @@
             + adrMainRoundsHTML("adr048-note")
             + adrDToneBlockHTML("adr048-actions")
             + '<label>角色卡要点 / 世界书 / 当前担心</label>'
-            + '<textarea id="adr044-memory" rows="5" placeholder="这里会同时发给情感导演和统筹">' + esc(st.supplementMemory || "") + '</textarea>'
+            + '<textarea id="adr044-memory" rows="5" placeholder="这里会发给情感导演">' + esc(st.supplementMemory || "") + '</textarea>'
             + '<label>导演稿怎么放进聊天</label><select id="adr044-inject-mode">'
             + opt(st.injectMode, "visible", "直接显示在楼里")
             + opt(st.injectMode, "folded", "隐形标记（配合美化正则）")
@@ -13819,7 +15229,6 @@
             + '<label>正文标签名（默认 content，多个用英文逗号分隔；正文没有标签就填 *，整层楼当正文读）</label>'
             + '<input type="text" id="adr044-content-tags" placeholder="content" value="' + esc(st.contentTagNames || "content") + '">' 
             + '<label class="adr048-check"><input type="checkbox" id="adr044-float-inject"' + (st.floatInjectEnabled !== false ? " checked" : "") + '> 贴耳模式：最新一份稿始终跟着对话走（不占楼层）</label>'
-            + '<label class="adr048-check"><input type="checkbox" id="adr044-float-keep-both"' + (st.floatKeepBoth !== false ? " checked" : "") + '> 两位导演的稿都贴着（取消＝只贴最新的一份，后来的顶掉先来的；嫌稿子太长可以取消）</label>'
             + '<label>贴耳位置：稿子塞在倒数第几条（默认 2，不懂别动）</label><input type="number" id="adr044-float-depth" min="0" max="99" value="' + esc(st.floatDepth != null ? st.floatDepth : 2) + '">'
             + '<label>稿子里「这几楼」的话挂几楼就撤（默认 3；长期边界一直挂着；0＝不撤，整份常驻）</label><input type="number" id="adr044-float-short-floors" min="0" max="99" value="' + esc(st.floatShortFloors != null ? st.floatShortFloors : 3) + '">'
             + '<label class="adr048-check"><input type="checkbox" id="adr044-director-log"' + (st.directorLogEnabled !== false ? " checked" : "") + '> 跟组模式：导演记得自己说过什么，不翻烧饼</label>'
@@ -15620,13 +17029,8 @@
             try {
                 var st = settings();
                 st.lastAutoTriggerChatKey = adrDChatKey();
-                if (type === "plot") {
-                    st.lastAutoTriggerPlotCount = count;
-                    st.lastAutoTriggerPlotAt = Date.now();
-                } else {
-                    st.lastAutoTriggerEmotionCount = count;
-                    st.lastAutoTriggerEmotionAt = Date.now();
-                }
+                st.lastAutoTriggerEmotionCount = count;
+                st.lastAutoTriggerEmotionAt = Date.now();
                 saveNow();
                 adrDPersistAutoBaselineFields(st);
             } catch (ePersist) {}
@@ -15670,7 +17074,9 @@
             + '<span class="arb-ct-nums"><b>' + esc(passed) + '</b><i>/' + esc(info.n) + '</i></span>'
             + '</div>'
             + '<div class="arb-ct-bar" role="progressbar" aria-label="' + esc(info.label || '进度') + '" aria-valuemin="0" aria-valuemax="' + n + '" aria-valuenow="' + Math.min(n, passed) + '"><i style="width:' + pct + '%"></i></div>'
-            + (info.unit === 'card'
+            + (info.unit === 'book'
+                ? '<div class="arb-ct-line">' + (info.left > 0 ? '再写 <b>' + esc(info.left) + '</b> 楼看下一眼' : '下一楼写完就看') + ' · 账上 <b>' + esc(info.rows) + '</b> 笔' + (info.last >= 0 ? ' · 记到 <b>#' + esc(info.last) + '</b>' : '') + '</div>'
+                : info.unit === 'card'
                 ? '<div class="arb-ct-line">距下张还有 <b>' + esc(info.left) + '</b> 楼</div>'
                 : info.graze
                 ? '<div class="arb-ct-line">放养中 · 距下次接管还有 <b>' + esc(info.left) + '</b> 楼 · 基准线 <b>' + esc(info.base) + '</b> 楼起</div>'
@@ -15681,9 +17087,10 @@
 
     function adrDAutoCounterText(type) {
         try {
+            if (type === "plot") return adrBookCounterInfo();   // v1.62.0 统筹数的是账本
             var st = settings();
-            var enabled = type === "plot" ? !!st.autoTriggerPlot : !!st.autoTriggerEmotion;
-            var label = type === "plot" ? "统筹" : "情感";   // v1.51.1 顶上进度条的小标题，跟着页签叫
+            var enabled = !!st.autoTriggerEmotion;
+            var label = "情感";   // v1.51.1 顶上进度条的小标题，跟着页签叫
             var count = adrDAssistantRoundCount();
             var n = autoTriggerRange(type);
 
@@ -15742,7 +17149,7 @@
     function adrDUpdateAutoCounters() {
         try {
             adrDSetCounterText("emotion", adrDAutoCounterText("emotion"));
-            adrDSetCounterText("plot", adrDAutoCounterText("plot"));
+            adrDSetCounterText("plot", adrBookCounterInfo());
         } catch (e) {}
         try { adrCdUpdateStatusLine(); } catch (eCd) {}
     }
@@ -15760,11 +17167,11 @@
             var st = settings();
             var count = adrDAssistantRoundCount();
             var now = Date.now();
-            var types = ["emotion", "plot"];
+            var types = ["emotion"];
 
             for (var i = 0; i < types.length; i++) {
                 var type = types[i];
-                var enabled = type === "plot" ? !!st.autoTriggerPlot : !!st.autoTriggerEmotion;
+                var enabled = !!st.autoTriggerEmotion;
                 if (!enabled) continue;
                 var n = autoTriggerRange(type);
                 if (!Number.isFinite(n) || n <= 0) continue;
@@ -15794,10 +17201,8 @@
             [
                 "lastAutoTriggerChatKey",
                 "lastAutoTriggerEmotionCount",
-                "lastAutoTriggerPlotCount",
                 "lastAutoTriggerAt",
-                "lastAutoTriggerEmotionAt",
-                "lastAutoTriggerPlotAt"
+                "lastAutoTriggerEmotionAt"
             ].forEach(function (k) {
                 if (Object.prototype.hasOwnProperty.call(st, k)) backup[k] = st[k];
             });
@@ -15819,14 +17224,7 @@
 
             st.lastAutoTriggerChatKey = key;
 
-            // v1.19.4：开关／间隔属于单导演操作。只初始化被操作的那本账，
-            // 绝不能因为情感侧第一次落账就替统筹提前开表，反之亦然。
-            if (type === "plot") {
-                if (!Number.isFinite(Number(st.lastAutoTriggerPlotCount)) || Number(st.lastAutoTriggerPlotCount) < 0) {
-                    st.lastAutoTriggerPlotCount = count;
-                    adrDAdvanceAutoBaseline("plot", count);
-                }
-            } else if (!Number.isFinite(Number(st.lastAutoTriggerEmotionCount)) || Number(st.lastAutoTriggerEmotionCount) < 0) {
+            if (!Number.isFinite(Number(st.lastAutoTriggerEmotionCount)) || Number(st.lastAutoTriggerEmotionCount) < 0) {
                 st.lastAutoTriggerEmotionCount = count;
                 adrDAdvanceAutoBaseline("emotion", count);
             }
@@ -15975,7 +17373,7 @@
                 adrDUpdateAutoCounters();
                 return;
             }
-            if (!st.autoTriggerEmotion && !st.autoTriggerPlot && !adrCdActive()) {
+            if (!st.autoTriggerEmotion && !adrCdActive()) {
                 adrDUpdateAutoCounters();
                 return;
             }
@@ -16001,12 +17399,11 @@
             // v1.0.5.6.8.3.9：启动 grace 不再作为“总开关”吞掉自动触发。
             // 真正需要静默对齐的，只应是 gap 离谱的脏 baseline；正常 gap >= N 必须继续触发。
 
-            // v1.10.0：先投卡后导演——统筹随后盘账能看见最新一张投卡。抽卡失败不影响导演。
+            // v1.10.0：先投卡后导演。抽卡失败不影响导演。
             try { await adrCdAutoCheck(count, reason, inStartupGrace); } catch (eCd) { try { console.warn("[抽卡小能手] 自动检查失败", eCd); } catch (eCd2) {} }
             if (adrDChatKey() !== homeKey) { try { console.warn("[Arrebol D] auto check abandoned: chat switched during card check"); } catch (eSw2) {} return; }
 
             var nEmotion = autoTriggerRange("emotion");
-            var nPlot = autoTriggerRange("plot");
             var toRun = [];
 
             // v1.0.5.6.8.1：自动触发判断完全改用独立 auto state。
@@ -16029,27 +17426,6 @@
                 } else if (count - emotionBase >= nEmotion) {
                     // v1.9.23：不要在 run() 前推进 baseline。API/网络失败时必须保留这一拍，避免失败丢拍后再罚等 N。
                     toRun.push({ type: "emotion", n: nEmotion, count: count, beatKey: adrDAutoBeatKey("emotion", emotionBase, nEmotion) });
-                }
-            }
-
-            if (st.autoTriggerPlot && nPlot > 0) {
-                var plotState = adrDGetAutoState("plot", count);
-                var plotBase = Number(plotState.base);
-                if (!Number.isFinite(plotBase) || plotBase < 0) {
-                    plotBase = count;
-                    adrDSetAutoBaseline("plot", count);
-                }
-                // 如果 count < base，说明当前可能是 partial 小读数。保住 base，不下拉；count-base 为负，自然不会触发。
-
-                if (adrDShouldAlignDirtyBaselineOnFirstPassiveCheck("plot", count, plotBase, nPlot, reason, inStartupGrace)) {
-                    // 刷新/重挂载后的首次被动检查若已越阈值，视为旧 baseline 与全量 count 不一致：只对齐，不注入。
-                    adrDAdvanceAutoBaseline("plot", count);
-                    st.lastAutoTriggerPlotCount = count;
-                    st.lastAutoTriggerPlotAt = Date.now();
-                    try { console.warn("[Arrebol D] align dirty plot baseline on first passive check", { count: count, base: plotBase, n: nPlot, reason: reason || "" }); } catch (eFirstPlot) {}
-                } else if (count - plotBase >= nPlot) {
-                    // v1.9.23：不要在 run() 前推进 baseline。API/网络失败时必须保留这一拍，避免失败丢拍后再罚等 N。
-                    toRun.push({ type: "plot", n: nPlot, count: count, beatKey: adrDAutoBeatKey("plot", plotBase, nPlot) });
                 }
             }
 
@@ -16083,13 +17459,8 @@
                     var stAfter = settings();
                     adrDAdvanceAutoBaseline(type, triggerCount);
                     stAfter.lastAutoTriggerChatKey = adrDChatKey();
-                    if (type === "plot") {
-                        stAfter.lastAutoTriggerPlotCount = triggerCount;
-                        stAfter.lastAutoTriggerPlotAt = Date.now();
-                    } else {
-                        stAfter.lastAutoTriggerEmotionCount = triggerCount;
-                        stAfter.lastAutoTriggerEmotionAt = Date.now();
-                    }
+                    stAfter.lastAutoTriggerEmotionCount = triggerCount;
+                    stAfter.lastAutoTriggerEmotionAt = Date.now();
                     saveNow();
                     try { adrDPersistAutoBaselineFields(stAfter); } catch (ePersistAfter) {}
                     try { adrDUpdateAutoCounters(); } catch (eCountersAfter) {}
@@ -16240,7 +17611,7 @@
                 if (types.CHAT_CHANGED) {
                     es.on(types.CHAT_CHANGED, function () {
                         try { adrDAbortRunIfChatSwitched("chat-changed"); } catch (eSw) {}
-                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); adrMainRefreshRounds(); try { adrLampOnChatChanged(); } catch (eLampCc) {} try { adrKnotRefreshFields(); } catch (eKnotCc) {} try { adrTicRefreshFields(); } catch (eTicCc) {} }, 900);
+                        setTimeout(function () { adrDRestoreFloatForCurrentChat("chat-changed"); adrDRefreshToneFields(); adrMainRefreshRounds(); try { adrLampOnChatChanged(); } catch (eLampCc) {} try { adrKnotRefreshFields(); } catch (eKnotCc) {} try { adrTicRefreshFields(); } catch (eTicCc) {} try { adrBookOnChatChanged(); } catch (eBookCc) {} }, 900);
                     });
                 }
                 // v1.39.0 掌灯页：新楼落地后素材要跟上（最新一楼变了）。
@@ -16252,6 +17623,7 @@
                         try { adrTheaterOnMessage(); } catch (eTheater) {}          // v1.43.0 红霞剧场（开关默认关）
                         try { adrKnotOnMessage(); } catch (eKnot) {}                // v1.55.0 心结（开关默认关）
                         try { adrTicOnMessage(); } catch (eTic) {}                  // v1.57.0 口癖（开关默认关）
+                        try { adrBookOnMessage(); } catch (eBook) {}                // v1.62.0 账本（开关默认关）
                     });
                 }
             }
@@ -16273,6 +17645,7 @@
                             adrDRestoreFloatForCurrentChat("poll-chat-key-change");
                             try { adrKnotRefreshFields(); } catch (eKnotPoll) {}   // v1.55.0：换了聊天，心结那一格回填成新聊天的
                             try { adrTicRefreshFields(); } catch (eTicPoll) {}     // v1.57.0：口癖那一格同理
+                            try { adrBookOnChatChanged(); } catch (eBookPoll) {}   // v1.62.0：账本也换成这把聊天的
                         }
                         try { adrDFloorPulse(); } catch (ePulse) {}   // v1.38.5：顺手采一次最后一楼的字数
                         var len = adrDCurrentMessageTailForPoll();
@@ -16393,6 +17766,10 @@
             // v1.57.0：口癖按钮进兜底表。
             if (id.indexOf("adr044-tic-") === 0) {
                 if (adrTicHandleButtonId(id, btn)) return true;
+            }
+            // v1.62.0：账本按钮进兜底表（弹窗上的「知道了」也走这里）。
+            if (id.indexOf("adr044-book-") === 0) {
+                if (adrBookHandleButtonId(id, btn)) return true;
             }
             // v1.46.0 小红霞三个位（聊天 / 执笔 / 剧场）的 API 预设「保存」「删除」：id 不以 lamp- / pen- / stage- 开头，上面两条路由接不到，单独进兜底表
             if (adrHxApiHandleButtonId(id, btn)) return true;

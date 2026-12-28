@@ -356,17 +356,6 @@ function tapId(e, id) { const el = e.doc.querySelector("#" + id); tapFast(e.win,
         e3.stop();
     }
 
-    section("统筹视野 · 投卡史里带分幕，只标当前幕正文");
-    {
-        const e = await bootExpand();
-        await drawBeat(e); await reply(e); await say(e);
-        const blk = T(e).historyBlock(e.meta());
-        ok(/切成 5 幕/.test(blk) && /现在演到第 2 幕/.test(blk), "说明切成几幕、演到第几幕");
-        ok(blk.indexOf("第2幕正文") >= 0 && blk.indexOf("第3幕正文") < 0 && /「山洞避雨」（还没演）/.test(blk), "只给当前幕正文，后面的幕只给名字");
-        ok(/不要把后面的幕透给演员/.test(blk), "叮嘱统筹别泄底");
-        e.stop();
-    }
-
     section("面板 · 开关与字段就位、改动即存");
     {
         const e = await bootPick({ n: 1, mode: "blind" });

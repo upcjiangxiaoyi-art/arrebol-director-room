@@ -270,9 +270,9 @@ const boot = async e => {
     ok(!!D('#adr044-page-plot [data-drawer-id="tic-main"]') && !!P('#adr048-page-plot [data-drawer-id="tic-main"]'), "抽屉与浮窗的统筹页里各有一格「口癖」");
     ok(!D('#adr044-page-emotion [data-drawer-id="tic-main"]') && !P('#adr048-page-emotion [data-drawer-id="tic-main"]'), "情感页里没有（情感配心结，统筹配口癖）");
     const kids = Array.prototype.slice.call(P("#adr048-page-plot").children).map(x => x.getAttribute("data-drawer-id"));
-    ok(kids[0] === "tic-main" && kids[1] === "api-plot" && D("#adr044-page-plot").firstElementChild.getAttribute("data-drawer-id") === "tic-main" && !P('[data-drawer-id="tic-main"]').open, "排在统筹页最上面，默认折着", kids.slice(0, 3).join(","));
+    ok(kids.join("|") === "book-main|tic-main|api-plot" && D("#adr044-page-plot").firstElementChild.getAttribute("data-drawer-id") === "book-main" && !P('[data-drawer-id="tic-main"]').open, "排在账本下面、API 上面，默认折着", kids.slice(0, 3).join(","));
     ok(P("#adr048-page-emotion").firstElementChild.getAttribute("data-drawer-id") === "knot-main" && !!P("#adr044-knot-enabled") && !!P("#adr044-emotion-generate"), "情感页还是心结打头，情感导演原来的东西都在");
-    ok(!!P('#adr048-page-plot [data-drawer-id="api-plot"]') && !!P("#adr044-plot-preset") && !!P("#adr044-plot-generate"), "统筹原来的 API、预设、分析按钮都还在");
+    ok(!!P('#adr048-page-plot [data-drawer-id="api-plot"]') && !!P("#adr044-plot-endpoint") && !!P("#adr044-book-now"), "统筹的 API 和账本都在，口癖没把它们挤掉");
     ok(P("#adr044-tic-enabled") && !P("#adr044-tic-enabled").checked && e.st().ticEnabled !== true, "开关在、默认关");
     ok(P("#adr044-tic-every").value === "10" && P("#adr044-tic-borrow").value === "plot" && T.window() === 10, "默认每 10 楼看一眼、一次连着读 10 楼、借统筹的 API");
     ok(P("#adr044-tic-api-note").textContent === "口癖用的 API：借统筹的 · plot-model", "写明用的是谁的 API", P("#adr044-tic-api-note").textContent);

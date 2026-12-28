@@ -7547,7 +7547,7 @@ html #adr044-drawer#adr044-drawer #adr044-lamp-send#adr044-lamp-send {
 }
 
 /* v1.41.3 蛐蛐小窗：不自动关，底下一枚「朕已阅」；没有 ×，右边留白收回来 */
-#adr044-auto-trigger-popup[data-kind="quip"] { padding-right: 18px !important; }
+#adr044-auto-trigger-popup:is([data-kind="quip"], [data-kind="book"]) { padding-right: 18px !important; }
 #adr044-auto-trigger-popup .adr044-lamp-quip-ack {
     display: block !important;
     width: 100% !important;
@@ -9547,3 +9547,84 @@ html #adr048-fab[data-adr-palette="skyrose"] .arb-fab-xq-skyrose,
 html #adr048-fab[data-adr-palette="glass"] .arb-fab-xq-glass,
 html #adr048-fab[data-adr-palette="pine"] .arb-fab-xq-pine,
 html #adr048-fab[data-adr-palette="ink"] .arb-fab-xq-ink { display: inline !important; }
+
+/* ============================================================
+   v1.62.0 账本：统筹页最上面的一格。一笔一行，点开看细处。
+   只用现成的变量上色（--adr-deck-*、--hx-*），十一套配色和内嵌抽屉各自跟着走；不加模糊、不加动画。
+   前面几层皮给 details / button 的规则权重很高，这里把 body 的 id 多写几遍压过去。
+   ============================================================ */
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-quiet { font-size: 12px; line-height: 1.7; opacity: .66; margin: 8px 2px; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-status:empty { display: none !important; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-say,
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-bad {
+    margin: 10px 0;
+    padding: 11px 13px;
+    border-radius: 14px;
+    border: 1px solid var(--adr-deck-line, rgba(128, 128, 128, .25));
+    background: var(--hx-veil, var(--adr-deck-card, rgba(128, 128, 128, .08)));
+    color: var(--adr-deck-ink, inherit);
+}
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-say { border-color: var(--adr-deck-accent, #c884a0); }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-bad { border-color: #d4726a; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-say-h { font-size: 11.5px; line-height: 1.6; opacity: .72; margin-bottom: 5px; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-say-t { font-size: 13px; line-height: 1.8; white-space: pre-wrap; word-break: break-word; }
+:is(#adr048-popup-panel, #adr044-drawer, #adr044-auto-trigger-popup) .adr-book-badrow + .adr-book-badrow { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--adr-deck-line, rgba(128, 128, 128, .25)); }
+:is(#adr048-popup-panel, #adr044-drawer, #adr044-auto-trigger-popup) .adr-book-cl { font-size: 13px; line-height: 1.75; margin: 3px 0; word-break: break-word; }
+:is(#adr048-popup-panel, #adr044-drawer, #adr044-auto-trigger-popup) .adr-book-cl i { font-style: normal; font-size: 11px; opacity: .62; margin-right: 7px; }
+
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-list {
+    max-height: 420px;
+    overflow: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 10px 0 6px;
+}
+html #adr048-popup-panel[data-arb-theme][data-arb-theme] #adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body details.adr-book-row,
+html #adr044-drawer#adr044-drawer#adr044-drawer#adr044-drawer details.adr-book-row {
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-bottom: 1px solid var(--hx-hair-soft, var(--adr-deck-line, rgba(128, 128, 128, .2))) !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+html #adr048-popup-panel[data-arb-theme][data-arb-theme] #adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body details.adr-book-row > summary,
+html #adr044-drawer#adr044-drawer#adr044-drawer#adr044-drawer details.adr-book-row > summary {
+    display: block !important;
+    list-style: none !important;
+    margin: 0 !important;
+    padding: 10px 2px !important;
+    min-height: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    font-weight: 400 !important;
+    letter-spacing: .2px !important;
+    text-align: left !important;
+    cursor: pointer;
+}
+html #adr048-popup-panel #adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body details.adr-book-row > summary::before,
+html #adr048-popup-panel #adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body details.adr-book-row > summary::after,
+html #adr044-drawer#adr044-drawer#adr044-drawer#adr044-drawer details.adr-book-row > summary::before,
+html #adr044-drawer#adr044-drawer#adr044-drawer#adr044-drawer details.adr-book-row > summary::after { content: none !important; display: none !important; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-row > summary::-webkit-details-marker { display: none; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-when { display: flex; align-items: baseline; gap: 8px; font-size: 11px; line-height: 1.5; opacity: .74; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-when b { font-weight: 600; font-variant-numeric: tabular-nums; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-when i { font-style: normal; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-when em { font-style: normal; margin-left: auto; padding: 0 7px; border-radius: 999px; border: 1px solid currentColor; font-size: 10px; line-height: 1.6; color: var(--adr-deck-accent, inherit); }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-what { display: block; font-size: 13.5px; line-height: 1.65; margin-top: 2px; color: var(--adr-deck-ink, inherit); word-break: break-word; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-in { padding: 0 2px 12px; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-how { font-size: 12.5px; line-height: 1.75; padding: 2px 0 6px; opacity: .84; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-acts { display: flex; gap: 8px; margin-top: 10px; }
+html #adr048-popup-panel[data-arb-theme][data-arb-theme] #adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body :is(.adr-book-acts, .adr-book-say, .adr-book-badrow) button,
+html #adr044-drawer#adr044-drawer#adr044-drawer#adr044-drawer :is(.adr-book-acts, .adr-book-say, .adr-book-badrow) button {
+    flex: 0 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    min-height: 34px !important;
+    margin: 8px 0 0 !important;
+    padding: 0 14px !important;
+    font-size: 12px !important;
+}
+html #adr048-popup-panel[data-arb-theme][data-arb-theme] #adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body#adr048-popup-body .adr-book-acts button,
+html #adr044-drawer#adr044-drawer#adr044-drawer#adr044-drawer .adr-book-acts button { margin: 0 !important; }
