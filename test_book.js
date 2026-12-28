@@ -1,4 +1,4 @@
-// v1.62.0 测试：账本。统筹改成记账的——每隔几楼看一遍，记大事；平时主模型耳边一个字都没有；
+// v1.62.0 / v1.63.0 测试：账本。统筹改成记账的——每隔几楼看一遍，记大事；平时主模型耳边一个字都没有；
 // 又要走老路了（10 楼开过运动会，200 楼又要开）才递一两句话；顺手对世界书里的总结，明摆着写错了才弹窗。
 // 跑法同其余：npm install jsdom && node test_book.js
 const fs = require("fs");
@@ -30,6 +30,7 @@ function build(opts) {
     let chatId = "book-test";
     extensionSettings[SET_KEY] = Object.assign({
         activeTab: "plot", bookEnabled: true, streamEnabled: false,
+        bookYears: false,   // 前面这些只测记账；年月和年纪（默认开着）在最后几节单独测，用 years()
         emotionApiEndpoint: "https://emo.example/v1", emotionApiKey: "k-emo", emotionModel: "emo-model",
         plotApiEndpoint: "https://plot.example/v1", plotApiKey: "k-plot", plotModel: "plot-model"
     }, opts.settings || {});
@@ -100,7 +101,9 @@ const boot = async e => {
     e.doc.dispatchEvent(new e.win.Event("DOMContentLoaded")); await tick(300);
     (e.handlers["app_ready"] || []).forEach(f => { try { f(); } catch (x) {} }); await tick(300);
     try { e.win.__adrDGenTest.setQuietMs(30); } catch (x) {}
-    click(e.win, e.doc.querySelector("#adr048-fab")); await until(() => e.doc.querySelector("#adr048-popup-body #adr044-book-list"));
+    click(e.win, e.doc.querySelector("#adr048-fab"));
+    await new Promise(r => e.win.setTimeout(r, 40));   // 点一下浮标会排两次开窗（都是 20ms 后），排在它们后面，等两次都建完
+    await until(() => e.doc.querySelector("#adr048-popup-body #adr044-book-list"));
 };
 // 开个头：不点浮标，只装模块
 const quick = opts => { const e = build(opts); try { e.win.__adrDGenTest.setQuietMs(0); } catch (x) {} return e; };
@@ -494,6 +497,238 @@ function sigOf(e, i) {
         const again = quick({ settings: { bookEnabled: false, autoTriggerPlot: true, bookMoved: true } });
         again.T.counter();
         ok(again.st().bookEnabled === false, "搬过一次就不再搬：用户关掉的不会自己又开");
+    }
+
+    // ==== v1.63.0 年月和年纪 ====
+    const YEP = "ARREBOL_D_YEARS";
+    const CARD = "满阳，年龄：32，建筑师，生日3月5日。蓝，25岁，花店老板。故事从2020年9月1日开始。";
+    // 年月开着的一把聊天；她被问到「理清年月」时答 ask，平时看账答 look
+    const years = opts => {
+        const e = quick(Object.assign({}, opts, { settings: Object.assign({ bookYears: true }, opts.settings || {}) }));
+        e.context.characters[0].description = opts.card === undefined ? CARD : opts.card;
+        e.ask = opts.ask || "【开场】2020年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n蓝 | 25 | 没写 | 蓝，25岁\n【现在】2020年9月8日 | 7天 | 2020年9月8日";
+        e.look = opts.look || (NONE + "\n【年月】没变");
+        e.setScript((n, sys) => sys.indexOf("理清年月和年纪") >= 0 ? e.ask : e.look);
+        e.yep = () => (e.eps[YEP] ? e.eps[YEP].value : "");
+        e.yr = () => e.book().yr;
+        e.asked = () => e.calls.filter(c => c.sys.indexOf("理清年月和年纪") >= 0);
+        e.write = async (text, look) => { for (let i = 0; i < 4; i++) e.round(e.body(e.chat.length + 1)); e.round(text); e.round(e.body(e.chat.length + 1)); if (look) e.look = NONE + "\n【年月】" + look; await e.T.now("t"); };
+        return e;
+    };
+    const dayBody = i => "2020年9月8日。第" + i + "段正文，灯影晃了一下。";
+
+    section("年月：日期和「过了多久」程序看得懂");
+    {
+        const T = quick().T, D = T.date, M = T.months;
+        const j = s => { const d = D(s); return d ? [d.era, d.y, d.m, d.d].join("/") : null; };
+        ok(j("2030年9月28日 周六 晚上") === "/2030/9/28" && j("2030-09-28 21:30") === "/2030/9/28" && j("二〇三〇年九月初八") === "/2030/9/8", "公历：几种写法都认", [j("2030年9月28日 周六 晚上"), j("2030-09-28 21:30"), j("二〇三〇年九月初八")].join(" "));
+        ok(j("永安三年腊月廿三") === "永安/3/12/23" && j("永安元年正月") === "永安/1/1/" && j("民国二十五年") === "民国/25//", "年号、元年、正月、腊月", [j("永安三年腊月廿三"), j("永安元年正月"), j("民国二十五年")].join(" "));
+        ok(D("三年后") === null && D("十多年前") === null && D("那年夏天") === null && D("一年级") === null, "「三年后」「一年级」不是年份");
+        ok(j("9月28日") === "//9/28", "只写月日的，年份空着");
+        const diff = (a, b) => T.dateDiff(D(a), D(b));
+        ok(diff("2020年9月1日", "2030年9月28日") === 120 && diff("2020年9月10日", "2021年9月9日") === 11 && diff("2020年", "2030年") === 120, "两头一减就是几个月；差一天没满就不算满");
+        ok(diff("永安三年", "永宁元年") === null && diff("2020年", "9月1日") === null && diff("2020年", "20年") === null, "换了年号、少写年份、写法不一样，减不出来就不硬减");
+        ok(M("10年2个月") === 122 && M("一年半") === 18 && M("半年") === 6 && M("三个月") === 3 && M("7天") === 0 && M("45天") === 1 && M("比开场早10年") === -120 && M("刚开场") === 0 && M("说不清") === null, "过了多久",
+            ["10年2个月", "一年半", "半年", "三个月", "7天", "45天", "比开场早10年", "刚开场", "说不清"].map(M).join(" "));
+    }
+
+    section("年月：满阳 32 开局，写到第 800 楼过了十年");
+    {
+        const e = years({ rounds: 400, body: i => (i > 700 ? "2030年10月2日。" : "") + "第" + i + "段正文。", ask: "【开场】2020年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n蓝 | 25 | 没写 | 蓝，25岁\n路人 | 40 | 没写 | 路人今年四十\n【现在】2030年10月2日 | 10年 | 2030年10月2日" });
+        await e.T.now("t");
+        ok(e.calls.length === 2 && e.asked().length === 1, "头一眼记完账，顺手认一遍年月，多一次调用");
+        const u = e.asked()[0].user;
+        ok(u.indexOf("年龄：32") >= 0 && u.indexOf("【开场那几楼】") >= 0 && u.indexOf("第1段正文") >= 0 && u.indexOf("2030年10月2日") >= 0, "交给她：角色卡、开场几楼、最近几楼", u.slice(0, 200));
+        ok(u.length < 20000, "不把八百楼全塞给她", u.length);
+        const t = e.yep();
+        ok(t === "【岁月】开场2020年，现在2030年，过了10年。满阳42岁（开场32），蓝35岁（开场25）。年纪和日子按现在的写。", "主模型一直带着：几几年他 32，现在已经 42", t);
+        ok(t.length < 80, "就一小句", t.length);
+        ok(e.yr().ppl.length === 2 && !/路人/.test(t), "抄不出原话的年龄不收");
+        ok(e.toasts.some(x => /10 年/.test(x) && /满阳 42 啦/.test(x)), "也跟你说一声", e.toasts.join("｜"));
+        ok(e.eps[YEP].pos === 1 && e.eps[YEP].role === 0 && e.ear() === "", "自己一格，不占老路那格");
+        const before = e.calls.length;
+        await e.write("2030年10月9日。许念把伞收了。", "2030年10月9日 | 10年1个月 | 2030年10月9日");
+        ok(e.yep() === t, "日子往前走、年纪没变：这一句一个字都不动", e.yep());
+        ok(e.calls.length === before + 1, "往后跟着平时那一眼走，不多花调用");
+        ok(e.calls[e.calls.length - 1].user.indexOf("【年月 · 上次记的】\n开场：2020年9月1日\n现在：2030年10月2日，离开场 10 年 1 个月") >= 0, "平时那一眼只多带两行", (e.calls[e.calls.length - 1].user.match(/【年月[\s\S]{0,80}/) || [""])[0]);
+        for (let i = 0; i < 30; i++) e.round(e.body(e.chat.length + 1));
+        e.T.restore("t");
+        ok(e.yep() === t, "过再多楼也不撤，长期带着");
+    }
+
+    section("年月：满一年才带，变了就改这一条");
+    {
+        const e = years({ rounds: 6, body: dayBody });
+        await e.T.now("t");
+        ok(e.yr().init && e.yr().ppl.length === 2 && e.yep() === "", "刚开场：认好了，但一个字都不占");
+        await e.write("2021年3月2日。雪化了。", "2021年3月2日 | 6个月 | 2021年3月2日");
+        ok(e.yr().hist.length === 2 && e.yep() === "", "过了半年：记着，还不带", JSON.stringify(e.yr().hist));
+        await e.write("2021年9月5日。又是一年。", "2021年9月5日 | 1年 | 2021年9月5日");
+        ok(/现在2021年，过了1年。满阳33岁（开场32），蓝26岁（开场25）/.test(e.yep()), "满一年：满阳 33 啦，蓝 26 啦", e.yep());
+        ok(e.toasts.some(x => /离开场 1 年：满阳 33 啦，蓝 26 啦/.test(x)), "提示也是这句", e.toasts.join("｜"));
+        await e.write("2023年9月5日。", "2023年9月5日 | 3年 | 2023年9月5日");
+        ok(/过了3年。满阳35岁（开场32），蓝28岁（开场25）/.test(e.yep()) && !/33|26/.test(e.yep()), "再变就改这一条，不是另加一条", e.yep());
+        ok(e.asked().length === 1, "自始至终只专门认过一次");
+        await e.write("那天他想起2005年的夏天。", "2005年 | 比开场早15年 | 他想起了2005年夏天那次");
+        ok(/过了3年/.test(e.yep()) && /抄不出原文/.test(e.text ? (e.win.__adrBookTest.run.status || {}).text || "" : ""), "时间要往回走、又抄不出原文：不改，状态行说一声", (e.win.__adrBookTest.run.status || {}).text);
+        await e.write("许念翻过一页。", "2033年 | 13年 | 十年过去了");
+        ok(/过了3年/.test(e.yep()), "跨了年却抄不出原文：不改");
+        await e.write("一睁眼，2015年6月1日，他重生了。", "2015年6月1日 | 比开场早5年 | 一睁眼，2015年6月1日");
+        ok(/比开场早5年/.test(e.yep()) && /满阳27岁（开场32）/.test(e.yep()), "真重生、真倒流：原文有就认", e.yep());
+    }
+
+    section("年月：状态栏只写月日、没写日期、没写年份");
+    {
+        const e = years({ rounds: 6, body: dayBody });
+        await e.T.now("t");
+        await e.write("12月30日。跨年前夜。", "12月30日 | 3个月 | 12月30日");
+        ok(e.yr().hist.slice(-1)[0].d === "2020年12月30日", "只写月日：年份接着用原来的", JSON.stringify(e.yr().hist));
+        await e.write("1月3日。新年。", "1月3日 | 4个月 | 1月3日");
+        ok(e.yr().hist.slice(-1)[0].d === "2021年1月3日" && e.yep() === "", "12 月翻到 1 月：是翻了年，没满一年还不带", JSON.stringify(e.yr().hist.slice(-1)));
+        await e.write("三年后，她回到这座城。", "没写 | 3年4个月 | 三年后，她回到这座城");
+        ok(/^2024年1月/.test(e.yr().hist.slice(-1)[0].d) && /满阳35岁/.test(e.yep()), "只写「三年后」：日期由程序往后推", JSON.stringify(e.yr().hist.slice(-1)) + e.yep());
+
+        const n = years({ rounds: 6, ask: "【开场】没写\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n【现在】没写 | 没写 | 没写" });
+        await n.T.now("t");
+        ok(n.yr().init && n.yep() === "", "通篇没有年份：先只记住各人几岁");
+        await n.write("五年后，满阳推开那扇门。", "没写 | 5年 | 五年后，满阳推开那扇门");
+        ok(n.yep() === "【岁月】离开场已经5年。满阳37岁（开场32）。年纪和日子按现在的写。", "没有年份就只说过了几年", n.yep());
+
+        const b = years({ rounds: 6, ask: "【开场】2020年1月10日\n【人】\n满阳 | 32 | 3月5日 | 满阳，年龄：32\n蓝 | 25 | 没写 | 蓝，25岁\n【现在】2020年1月12日 | 2天 | 2020年1月12日", body: () => "2020年1月12日。雪。" });
+        await b.T.now("t");
+        ok(b.yep() === "", "生日还没到");
+        await b.write("2020年4月1日。", "2020年4月1日 | 2个月 | 2020年4月1日");
+        ok(b.yep() === "【岁月】现在2020年。满阳33岁（开场32），蓝25岁。年纪和日子按现在的写。", "写了生日的，过了生日就长一岁，不等满一年", b.yep());
+        const g = years({ rounds: 6, ask: "【开场】永安三年春\n【人】\n蓝 | 25 | 没写 | 蓝，25岁\n【现在】永安十三年 | 10年 | 永安十三年", body: () => "永安十三年，春。", card: "蓝，25岁。永安三年春，她进了宫。" });
+        await g.T.now("t");
+        ok(/开场永安三年，现在永安十三年，过了10年。蓝35岁/.test(g.yep()), "古代年号也一样算", g.yep());
+    }
+
+    section("年月：删楼、换聊天、清账、认砸了");
+    {
+        const e = years({ rounds: 6, body: dayBody });
+        await e.T.now("t");
+        const base = e.chat.length;
+        await e.write("2022年9月5日。", "2022年9月5日 | 2年 | 2022年9月5日");
+        ok(/满阳34岁/.test(e.yep()), "两年后 34");
+        e.chat.length = base; e.round("改走另一条线。");
+        await e.T.now("t");
+        ok(e.yep() === "" && e.yr().init && e.yr().hist.length === 1, "把那几楼删了：年纪跟着退回去", e.yep() + JSON.stringify(e.yr()));
+        const f = years({ rounds: 30, body: i => "2030年10月2日。第" + i + "段。", ask: "【开场】2020年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n【现在】2030年10月2日 | 10年 | 2030年10月2日" });
+        await f.T.now("t");
+        const keep = f.yep();
+        f.chat.length -= 6; f.round("重写。");
+        await f.T.now("t");
+        ok(keep && f.yep() === keep && f.asked().length === 1, "认年月那一楼被删了，但只退一小截：照旧带着，不多花一次", f.yep());
+        f.chat.length = 12; f.round("从很早的地方另开一条线。");
+        await f.T.now("t");
+        ok(f.yep() === "" && !f.yr().init, "退回很早以前：先撤下，不拿十年后的年纪去写", f.yep());
+        for (let i = 0; i < 6; i++) f.round("2021年9月9日。");
+        f.ask = "【开场】2020年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n【现在】2021年9月9日 | 1年 | 2021年9月9日";
+        await f.T.now("t");
+        ok(/满阳33岁/.test(f.yep()) && f.asked().length === 2, "下次看的时候重新认", f.yep());
+        f.switchChat("other", {});
+        ok(await until(() => f.yep() === ""), "换到别的聊天，这句不跟过去");
+        const x = years({ rounds: 6, ask: "我不知道" });
+        x.setScript((n, sys) => sys.indexOf("理清年月") >= 0 ? "我不知道" : "【记账】\n#1 | 1日 | 记上了 | 甲 | 完了\n【老路】无\n【年月】没变");
+        await x.T.now("t");
+        ok(x.book().rows.length === 1 && !x.yr().init && /年月没认成/.test(x.T.run.status.text), "认砸了不连累记账，状态行说一声", x.T.run.status.text);
+        for (let k = 0; k < 4; k++) { for (let i = 0; i < 5; i++) x.round(x.body(x.chat.length + 1)); await x.T.now("t"); }
+        ok(x.asked().length === 3, "连着三次认不成就不再自动试", x.asked().length);
+    }
+
+    section("年月：编出来的年份不收");
+    {
+        const e = years({ rounds: 6, ask: "【开场】2024年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n【现在】2034年9月1日 | 10年 | 十年过去了" });
+        await e.T.now("t");
+        ok(e.yr().init && e.yr().od === "" && e.yep() === "" && e.yr().ppl.length === 1, "通篇没写年份、她编了一个：不收，年纪照记", JSON.stringify(e.yr()));
+        const h = years({ rounds: 6, body: () => "二〇三〇年十月，雨。", card: "满阳，年龄：32。故事开始于二零二零年。", ask: "【开场】2020年\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n【现在】2030年10月 | 10年 | 没有" });
+        await h.T.now("t");
+        ok(/满阳42岁/.test(h.yep()), "原文写的是汉字年份，她写成阿拉伯数字：认", h.yep());
+    }
+
+    section("年月：开关、总开关");
+    {
+        const e = years({ rounds: 6, body: () => "2030年10月2日。", ask: "【开场】2020年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n【现在】2030年10月2日 | 10年 | 2030年10月2日" });
+        await e.T.now("t");
+        ok(/42/.test(e.yep()), "带着");
+        e.st().bookYears = false; e.T.restore("t");
+        ok(e.yep() === "", "「记年月」关了就撤");
+        const n = e.calls.length;
+        await e.write("2033年。", null);
+        ok(e.calls.length === n + 1 && e.calls[n].sys.indexOf("【年月】") < 0 && e.calls[n].user.indexOf("【年月") < 0, "关着的时候一个字都不多问");
+        e.st().bookYears = true; e.st().bookEnabled = false; e.T.restore("t");
+        ok(e.yep() === "", "账本关了也撤");
+        e.st().bookEnabled = true; e.T.restore("t");
+        ok(/42/.test(e.yep()), "开回来就又带上");
+        const d = quick({}); delete d.st().bookYears;
+        ok(d.T.rules({ log: true, road: true, years: true }).indexOf("三栏") >= 0 && d.T.rules({ log: true, road: true }).indexOf("两栏") >= 0, "栏数写得对");
+    }
+
+    section("感情的事，永远不管");
+    {
+        const e = quick({ rounds: 60 });
+        seed(e, [row(1, 3, 9, "3月", "许念和陆星河分手，两天后又复合", "吵架 → 冷战 → 和好"), Object.assign(row(2, 11, 15, "4月", "他又去见了那个人", "瞒着 → 被撞见"), { e: 1 }),
+            row(3, 21, 27, "5月", "班级运动会，许念跑了第一", "被嘲笑 → 陆星河吃醋 → 全班改观"), row(4, 31, 33, "5月", "陆星河和好几个同学去爬山", "迷路 → 找到")]);
+        const go = async s => { e.T.saveState(Object.assign(e.book(), { ear: null, told: [] })); e.setScript(() => "【记账】无\n【老路】" + s); await e.T.now("t", true); return e.ear(); };
+        ok(await go("账1 | 苗头 | 别再分手复合了，换个新的矛盾") === "" && /感情的事，不管/.test(e.T.run.status.text), "第八百次分手复合：她想管，程序不让", e.T.run.status.text);
+        ok(await go("账1 | 已经开了 | 换个场合") === "", "已经开了也不管");
+        ok(await go("账2 | 苗头 | 别再让他出去见人了") === "", "她标了「感情」的那笔，字面上看不出来也不递");
+        const s1 = await go("账3 | 苗头 | 换成去海边露营，来个陌生人搅局");
+        ok(/海边露营/.test(s1) && /班级运动会/.test(s1), "外面的事照样提醒", s1);
+        ok(!/吃醋/.test(s1) && /被嘲笑 → 全班改观/.test(s1), "上次走法里关于感情的那一步不念给主模型听", s1);
+        for (const bad of ["让他们别再冷战", "这次让她原谅他", "写两个人亲热一下", "安排他出轨被发现"]) {
+            const t = await go("账3 | 苗头 | " + bad);
+            ok(t.indexOf(bad) < 0 && t.indexOf(e.T.plainSay.soon) >= 0, "她的话碰了感情，整句换掉：" + bad, t);
+        }
+        ok(/海|山/.test(await go("账4 | 苗头 | 这次去山里换成救人")), "「和好几个同学」不是「和好」");
+        ok(/两个人的感情怎么走也不归这里管/.test(e.T.frame), "挂上时固定带的那句也写明了");
+        ok(/感情不归你管/.test(e.T.preset) && /出轨多少次/.test(e.T.preset), "出厂提示词写明了");
+        e.st().bookPreset = "我自己写的提示词"; await go("无");
+        const sys = e.calls[e.calls.length - 1].sys;
+        ok(sys.indexOf("我自己写的提示词") >= 0 && /标着「感情」的账不许拿来提醒/.test(sys) && /一个字都不提两个人该怎么相处/.test(sys), "就算你自己改过提示词，这条也还在");
+        const T = e.T, r = T.parseRow("#3-#5 | 1日 | 他喝多了去敲门 | 敲门 → 开门 | 没完 | 感情", 1, 9), r2 = T.parseRow("#3-#5 | 1日 | 商战 | 甲 | 外事 | 完了", 1, 9), r3 = T.parseRow("#3-#5 | 1日 | 商战 | 甲 | 完了", 1, 9);
+        ok(r.e === 1 && r.o === 1 && r.h === "敲门 → 开门" && r2.e === 0 && r2.o === 0 && r2.h === "甲" && r3.h === "甲", "行尾的「外事 / 感情」认得出，前后颠倒、没写都行", JSON.stringify([r, r2, r3]));
+        ok(e.calls[e.calls.length - 1].user.indexOf("许念和陆星河分手，两天后又复合 | 吵架 → 冷战 → 和好 | 完了 | 感情") >= 0, "感情的事账上照记，标着「感情」");
+    }
+
+    section("年月和感情：面板");
+    {
+        const e = build({ rounds: 6, settings: { bookYears: true }, body: () => "2030年10月2日。" });
+        e.context.characters[0].description = CARD;
+        e.setScript((n, sys) => sys.indexOf("理清年月") >= 0 ? "【开场】2020年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n蓝 | 25 | 没写 | 蓝，25岁\n【现在】2030年10月2日 | 10年 | 2030年10月2日" : "【记账】\n#1 | 1日 | 他们分手了 | 甲 | 完了 | 感情\n【老路】无\n【年月】没变");
+        await boot(e);
+        const P = s => e.doc.querySelector("#adr048-popup-body " + s), Y = () => P("#adr044-book-years").textContent;
+        ok(P("#adr044-book-years-on").checked && /还没认/.test(Y()), "默认开着；还没认过就说还没认", Y());
+        click(e.win, P("#adr044-book-now"));
+        ok(await until(() => /满阳 42/.test(Y())), "看一眼之后：满阳 42", Y());
+        ok(/2030年10月2日 · 离开场 10 年 1 个月/.test(Y()) && /开场 32/.test(Y()) && /一直给主模型带着/.test(Y()), "现在哪天、离开场多久、开场几岁、正带着哪句，都看得见", Y());
+        ok(P(".adr-book-love"), "感情的那笔带个小标签");
+        await until(() => !P("#adr044-book-now").disabled);
+        click(e.win, P("#adr044-book-yr-edit"));
+        const F = f => P('#adr044-book-years [data-f="' + f + '"]');
+        ok(F("od").value === "2020年9月1日" && F("nd").value === "2030年10月2日" && F("ppl").value === "满阳 32\n蓝 25", "点「改一改」出框，填着现在的", F("ppl") && F("ppl").value);
+        F("ppl").value = "满阳 32 3月5日\n蓝 三十"; click(e.win, P("#adr044-book-yr-save"));
+        ok(/「蓝 三十」没看懂/.test(e.text("adr044-book-status")) && F("ppl"), "看不懂的告诉你怎么写，填的还在", e.text("adr044-book-status"));
+        e.T.refresh && e.T.refresh();
+        ok(F("ppl").value === "满阳 32 3月5日\n蓝 三十", "正在改的时候不会被刷掉");
+        F("ppl").value = "满阳 32\n蓝 28岁\n小宝 现在3"; F("nd").value = "2031年10月2日"; await tick(500); click(e.win, P("#adr044-book-yr-save"));
+        ok(/满阳43岁（开场32），蓝39岁（开场28），小宝3岁。/.test(e.eps[YEP].value), "手改立刻生效；开场后才出生的写「现在3」", e.eps[YEP].value);
+        ok(e.book().yr.ppl.every(p => p.by === "hand") && !F("ppl"), "存下就收起");
+        click(e.win, P("#adr044-book-yr-ask"));
+        ok(await until(() => /10 年/.test(Y()) && !P("#adr044-book-now").disabled), "重新认一遍", Y());
+        ok(/蓝38岁（开场28）/.test(e.eps[YEP].value) && /小宝2岁/.test(e.eps[YEP].value), "你填的人她不动，只更新日子", e.eps[YEP].value);
+        click(e.win, P("#adr044-book-yr-edit")); click(e.win, P("#adr044-book-yr-back"));
+        ok(!F("ppl") && /满阳 42/.test(Y()), "「不改了」就收回去");
+        const n = e.book().rows[0].n;
+        const det = P('.adr-book-row[data-n="' + n + '"]'); det.open = true; det.dispatchEvent(new e.win.Event("toggle"));
+        await until(() => P("#adr044-book-row-love-" + n));
+        click(e.win, P("#adr044-book-row-love-" + n));
+        ok(e.book().rows[0].e === 2 && !P(".adr-book-love"), "标错了可以改成「不算感情」");
+        await tick(500); click(e.win, P("#adr044-book-row-love-" + n));   // 同一个按钮有 450ms 防连点
+        ok(e.book().rows[0].e === 1 && !!P(".adr-book-love"), "再点回来");
+        P("#adr044-book-years-on").checked = false; change(e.win, P("#adr044-book-years-on"));
+        ok(e.st().bookYears === false && e.eps[YEP].value === "" && Y() === "", "面板上关掉：带着的那句立刻撤，格子收起");
     }
 
     console.log("\n通过 " + PASS + " 项，失败 " + FAIL + " 项");

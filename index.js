@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.62.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.63.0｜ripple & GPT & Claude
+ * v1.63.0 账本顺便记年月和年纪：角色卡写的是开场那一刻几岁，写到八百楼戏里过了十年，主模型还照着卡写 32。开场几岁、戏里走到哪天由统筹从原文里认，过了几年、现在几岁由程序算；离开场满一年起，一直给主模型带一句「开场2020年，现在2030年，满阳42岁（开场32）」，年纪没变一个字不动，变了只改这一句。同时给感情上了锁：分手、复合、出轨来多少次都只记账，永远不拿去提醒主模型（提议 江「就几 tokens 一下子岁月逻辑就正了」「绝对不干涉主角情感」；施工 Claude）
  * v1.62.0 统筹改成记账的：每隔几楼（拉杆，默认 5）看一遍剧情，把大事记进一本小账——哪几楼、戏里哪天、什么事、怎么走的。账只给她自己和用户看，平时主模型耳边一个字都没有；又要走走过的路了（10 楼开过运动会，200 楼又要开），才给主模型递一两句话，过几楼自动撤。顺手拿账去对世界书里的总结，明摆着写错了才弹窗请用户手动改。老统筹（派人、顺场、收线、急诊）退役（提议 江「做一个更宏观的统筹」；施工 Claude）
  * v1.61.0 十一套配色各有各的景：浮窗顶上一截、底下一截各一幅画（星河新月与河灯、樱枝与涟漪、珍珠月与珠链、白鹭与莲舟、霞纱与落日、薄纱结与烟、纸鸢与云海、墨竹与独钓、松枝与远山、流星、水珠），展开的分节、内嵌抽屉、放大编辑、浮标跟着配；全是静态的图，不加模糊不加动画（提议 江「小红霞是仙气飘飘的风格」；施工 Claude）
  * v1.60.0 你和角色的正文聊天，每次发最近多少轮给主模型自己订：共享设置里一个格子，默认 0 = 全带、不插手；填了数，更早的楼不发出去，楼本身一条不删，填回 0 又全带上。后台静默生成（酒馆自带的总结）不减。掌灯「往前读多少楼的摘要」出厂值 60 改成 0，和界面写的一致（提议 江「我和他的聊天能不能也自己订轮数丢」；施工 Claude）
@@ -143,7 +144,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.62.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.63.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -276,6 +277,7 @@
         bookEnabled: false,
         bookEvery: 5,               // 每几层助手楼看一次（最新一楼不算，它还可能重写）
         bookEarFloors: 5,           // 递给主模型的话挂几楼自动撤
+        bookYears: true,            // v1.63.0 顺便记年月和年纪：离开场满一年起，一直给主模型带一句现在各人几岁
         bookSumCheck: true,
         bookSumNames: "总结,摘要,summary",   // 世界书里哪些条目算总结：名字里带这些字的
         bookTemp: 0.3,
@@ -11507,7 +11509,10 @@
     //   4. 递给主模型的话里，「哪天、第几楼、什么事」由程序照账抄，不由她转述。她指不出账上哪一笔，就不递。
     //   5. 总结对不上，要过三道：总结里真有那句话；翻回那几楼原文再判一次；能从原文里抄出一字不差的证据。少一道都不弹。
     //   6. 用户改过的那一笔，她不动。
+    //   7. 两个人的感情不归她管（v1.63.0）。标了感情的账、字面上是感情的账，adrBookTell 一律不递；她的话里带了感情，整句换成固定的说法。
+    //   8. 年月和年纪（v1.63.0）：她只管从原文里认，过了几年、现在几岁由程序算。自己一格贴耳（ADR_BOOK_YEARS_EP_KEY），年纪没变就一个字不动。
     var ADR_BOOK_EP_KEY = "ARREBOL_D_BOOK";   // 与导演稿、抽卡、心结、口癖的贴耳格互异
+    var ADR_BOOK_YEARS_EP_KEY = "ARREBOL_D_YEARS";   // v1.63.0 年纪变了以后一直带着的那一句，自己一格
     var ADR_BOOK_META_KEY = "arrebol_d_book";
     var ADR_BOOK_LS_KEY = "arrebol_d_book_v1";   // 只在拿不到聊天数据时兜底：账会越记越长，不必每把聊天在浏览器里再存一份
     var ADR_BOOK_EVERY_DEFAULT = 5;
@@ -11528,22 +11533,37 @@
     var ADR_BOOK_IDLE_MS = 150000;
     var ADR_BOOK_PAGE = 30;               // 面板上一次先摆几笔
     var ADR_BOOK_SUM_NAMES_DEFAULT = "总结,摘要,summary";
+    var ADR_BOOK_PPL_MAX = 8;
+    var ADR_BOOK_HIST_MAX = 40;
+    var ADR_BOOK_YEARS_NEAR = 20;         // 认年月那一楼被删了：往回退不超过这么多楼，日子照旧
+    var ADR_BOOK_CARD_CHARS = 24000;      // 认年纪时角色卡最多给多少字，超了只给提到年龄的那几截
+    var ADR_BOOK_AGE_RE = /[\d〇零一二两三四五六七八九十百]\s*岁|年龄|年纪|出生|生日|生辰|芳龄|\bage\b|years?[\s-]old|birth/i;
+    // 两个人的感情。账可以记，但程序锁死：带这些字的那一笔永远不拿去提醒，给主模型的话里带了这些字就整句换成固定的说法
+    var ADR_BOOK_LOVE_RE = /分手|复合(?![弓材型肥])|出轨|劈腿|偷情|外遇|偷腥|插足|第三者|捉奸|吃醋|争风|冷战|和好(?![几多些])|表白|告白|暧昧|心动|动心|移情|旧情|恋爱|相爱|接吻|亲吻|拥吻|初吻|上床|同床|欢爱|做爱|缠绵|床事|情事|求婚|订婚|结婚|离婚|同居/;
+    var ADR_BOOK_LOVE_SAY_RE = /感情|亲热|亲密|原谅|撮合|在一起|分开/;
+    var ADR_BOOK_PLAIN_SAY = {
+        soon: "这次换一件没写过的事，换个场合，换些人来。",
+        now: "已经开场了就往下写，但场合、碰上的麻烦、最后的结果要和上次不一样。",
+        asked: "读者想写就写，别照抄上次的走法。"
+    };
     var ADR_BOOK_KIND_LABEL = { soon: "看见苗头", now: "已经开了", asked: "读者自己要的" };
 
     var ADR_BOOK_PRESET = [
         "你是这部长篇小说的统筹，手里有一本自己的账。你不写正文，不评文笔，也不指挥主笔。平时一句话都不说，只在主笔要把走过的路再走一遍时，提醒一句。",
         "",
         "一、记账",
-        "读新写的这几楼，把真正发生了的事记下来：办了一场运动会，打了一场商战，谁和谁摊了牌，谁受了伤，搬了家，定下一个约。以后翻到这一笔，要想得起是哪一段。",
+        "读新写的这几楼，把真正发生了的事记下来：办了一场运动会，打了一场商战，谁揭了谁的底，谁受了伤，搬了家，定下一个约。以后翻到这一笔，要想得起是哪一段。",
         "· 宁少勿多。几楼里通常只有一两件事。吃饭、赶路、闲聊、心情起伏，没有改变什么的，不记。一件都没有，就写「无」。",
         "· 一件事跨了很多楼还没演完，接着账上那一笔往下续，不另开一笔。",
         "· 什么事：写清谁、做了什么，20 字左右。用人名，不用「他」「她」。",
         "· 怎么走的：这件事从哪儿起、怎么转、落在哪儿，用箭头串成一小句，25 字左右。比如「当众被嘲笑 → 亮出底牌 → 全场震惊」。以后认不认得出老路，全靠这一句。",
         "· 日期：只写原文、状态栏或楼尾摘要里写明的，照抄。原文写「三天后」就写「三天后」。没写就写「没写」。不推算，不编。",
         "· 只记发生了的。回忆、计划、假设、梦里的，不算发生。",
+        "· 两个人的感情（分手、复合、出轨、吃醋、冷战、和好、表白、亲热）有大变化也可以记，末尾标「感情」；别的都标「外事」。",
         "· 留了尾巴的（约好没赴、欠着没还、秘密没揭开）标「没完」，其余标「完了」。账上原来没完的事，这几楼里了结了，就报一声「了」。",
         "",
         "二、认老路",
+        "你只管外面的事：办什么活动、遇上什么麻烦、去什么地方、来什么人。两个人的感情不归你管：分了又合、合了又分、出轨多少次，都是读者自己要玩的，不算老路，不劝，不评，也不替他们安排。",
         "拿新写的这几楼，尤其是最新一楼正往哪儿走，去对整本账：主笔是不是又走上一条走过的路。两种都算：",
         "· 同一件事。开过运动会，又要开运动会；打过一场商战，又要打一场。",
         "· 换了皮的同一条路。这次是拍卖会，上次是家宴，但都是「当众被看轻 → 亮出底牌 → 全场震惊」。",
@@ -11551,7 +11571,7 @@
         "只报最要紧的一处。拿不准就不报：你一开口主笔就要改道，说错一次比漏掉一次更坏。你递过的话都在记录里，同一处不再递，除非那时只是苗头，现在真开了。",
         "",
         "给主笔的话，一到两句，80 字以内，直接对主笔说。「哪天、第几楼、写过什么」程序会替你写在前面，你只写这次怎么办：",
-        "· 苗头：劝主笔换一件，给一个具体的、这部小说里长得出来的替换。从账上没完的事、没用过的场合、很久没露面的人里找。不要喊口号，「写得丰富些」不合格。",
+        "· 苗头：劝主笔换一件，给一个具体的、这部小说里长得出来的替换。从账上没完的事、没用过的场合、很久没露面的人里找。只换外面的事，不碰两个人的感情。不要喊口号，「写得丰富些」不合格。",
         "· 已经开了：不要掐断。说清这一次哪里要和上次不一样：换个人赢，换一边站，换一种代价，或者在半路被别的事打断。",
         "· 读者要的：读者自己在话里点了要写这件事。不拦，只提醒别照抄上次那条路。",
         "",
@@ -11562,18 +11582,24 @@
 
     // 输出格式由代码接管：解析器靠这几个小标题和竖线认，不放进可编辑的提示词里
     function adrBookRules(parts) {
-        var out = ["固定输出格式（只输出下面这" + (parts.log && parts.road && parts.sum ? "三" : (parts.log && parts.road ? "两" : "一")) + "栏，不要别的话。每行用竖线 | 隔开）："];
+        var many = ["一", "一", "两", "三", "四"][[parts.log, parts.road, parts.sum, parts.years].filter(Boolean).length];
+        var out = ["固定输出格式（只输出下面这" + many + "栏，不要别的话。每行用竖线 | 隔开）："];
         if (parts.log) out.push(
             "【记账】一行一笔，没有可记的写「无」。三种写法：",
-            "新的一笔：#起楼-#止楼 | 日期 | 什么事 | 怎么走的 | 完了 或 没完",
-            "接着账上某一笔往下续：续账3 | #起楼-#止楼 | 日期 | 什么事 | 怎么走的 | 完了 或 没完",
+            "新的一笔：#起楼-#止楼 | 日期 | 什么事 | 怎么走的 | 完了 或 没完 | 外事 或 感情",
+            "接着账上某一笔往下续：续账3 | #起楼-#止楼 | 日期 | 什么事 | 怎么走的 | 完了 或 没完 | 外事 或 感情",
             "账上没完的事了结了：了账3"
         );
         if (parts.road) out.push(
-            "【老路】没有就写「无」。有就只写一行：账3 | 苗头 或 已经开了 或 读者要的 | 给主笔的话"
+            "【老路】没有就写「无」。有就只写一行：账3 | 苗头 或 已经开了 或 读者要的 | 给主笔的话",
+            "（标着「感情」的账不许拿来提醒。给主笔的话只说外面的事，一个字都不提两个人该怎么相处。）"
         );
         if (parts.sum) out.push(
             "【对总结】没有就写「无」。有就一行一处，最多 3 处：账3 | 总结里的原话（一字不差地抄，40 字以内） | 错在哪（一句话）"
+        );
+        if (parts.years) out.push(
+            "【年月】看新写的楼写到最后，戏里走到了哪一天。和上次记的一样，或者没写明，就写「没变」。变了只写一行：现在的日期 | 离开场多久 | 原文里作证的一句（一字不差地抄，40 字以内）",
+            "（日期照抄，状态栏、楼尾摘要里写的也算。离开场多久写成「10年2个月」这样：从上次记的往后加，原文写「三年后」就加三年。回忆、梦、闪回、番外、预告里的日子不算。各人几岁不用你算。）"
         );
         return out.join("\n");
     }
@@ -11593,9 +11619,22 @@
     ].join("\n");
 
     // 递话后面固定带着的那一句：写死，不进编辑区
-    var ADR_BOOK_FRAME = "人物、设定和已经发生的事都照旧，只是别把走过的路原样再走一遍。不要提及这段提醒本身。";
+    var ADR_BOOK_FRAME = "人物、设定和已经发生的事都照旧，两个人的感情怎么走也不归这里管，只是外面的事别原样再来一遍。不要提及这段提醒本身。";
 
-    var adrBookRun = { busy: false, timer: null, abort: null, cancel: false, status: null, home: "", armedAt: 0, armTimer: null, plan: null, shown: ADR_BOOK_PAGE, open: 0, edit: 0, sumNote: "", chat: "" };
+    // v1.63.0 认年月和年纪：一把聊天认一次。写死，不进编辑区
+    var ADR_BOOK_YEARS_ASK = [
+        "你在给一部长篇小说理清年月和年纪。只认写明的，不推测，不编。",
+        "· 开场：故事从哪一天开始。看开场那几楼和设定，写到哪一级就抄到哪一级（只有年份就只写年份）。没写就写「没写」。",
+        "· 人：开场那一刻各人几岁。角色卡、读者人设、世界书里写的年龄，就是开场时的年龄。只写了出生年月、又知道开场年份的，算出来。只列主要人物，读者扮演的那位也算，最多 " + ADR_BOOK_PPL_MAX + " 个，最要紧的在前。名字用正文里叫的那个。没写年龄的不列；设定里不会变老的（仙人、吸血鬼、机器人）不列。",
+        "· 现在：最近几楼写到最后，戏里走到了哪一天，离开场多久。两头都写了年份就直接减；没有年份，就从账本和总结里一段一段数。数不出来写「没写」。回忆、梦、闪回、番外里的日子不算。",
+        "",
+        "固定输出格式，不要别的话：",
+        "【开场】日期",
+        "【人】一行一个：名字 | 开场几岁（只写数字） | 生日（几月几日，没写就写「没写」） | 写着年龄的那句原话（一字不差地抄，30 字以内）",
+        "【现在】日期 | 离开场多久（写成「10年2个月」这样） | 作证的那句原话（一字不差地抄，40 字以内）"
+    ].join("\n");
+
+    var adrBookRun = { busy: false, timer: null, abort: null, cancel: false, status: null, home: "", armedAt: 0, armTimer: null, plan: null, shown: ADR_BOOK_PAGE, open: 0, edit: 0, sumNote: "", chat: "", yrEdit: false };
 
     // ---- 设置 ----
 
@@ -11678,8 +11717,10 @@
         var t = adrBookLine(x.t, 120);
         if (!n || a < 0 || !t) return null;
         if (b < a) b = a;
-        return { n: n, a: a, b: b, d: adrBookLine(x.d, 40), t: t, h: adrBookLine(x.h, 160), o: x.o ? 1 : 0, by: x.by === "hand" ? "hand" : "her" };
+        return { n: n, a: a, b: b, d: adrBookLine(x.d, 40), t: t, h: adrBookLine(x.h, 160), o: x.o ? 1 : 0, e: x.e === 1 || x.e === 2 ? x.e : 0, by: x.by === "hand" ? "hand" : "her" };   // e：1 感情，2 用户说了不算感情
     }
+    // 这一笔是不是两个人感情的事。是就只记着，永远不拿去提醒
+    function adrBookIsLove(r) { return r.e === 1 || (r.e !== 2 && ADR_BOOK_LOVE_RE.test(r.t)); }
 
     function adrBookNormState(raw) {
         var o = raw && typeof raw === "object" ? raw : {};
@@ -11707,7 +11748,8 @@
                 .map(function (t) { return { n: adrBookInt(t.n, 0), k: ADR_BOOK_KIND_LABEL[t.k] ? t.k : "soon", f: adrBookInt(t.f, -1), t: String(t.t || "").slice(0, 300) }; }).slice(-ADR_BOOK_TOLD_MAX),
             clash: (Array.isArray(o.clash) ? o.clash : []).filter(function (c) { return c && c.k; })
                 .map(function (c) { return { k: String(c.k), n: adrBookInt(c.n, 0), a: adrBookInt(c.a, 0), b: adrBookInt(c.b, 0), e: String(c.e || ""), q: String(c.q || ""), src: String(c.src || ""), why: String(c.why || ""), s: ["open", "seen", "done"].indexOf(c.s) >= 0 ? c.s : "done" }; }).slice(-ADR_BOOK_CLASH_MAX),
-            sum: { seen: seen, to: Number.isFinite(Number(sum.to)) && sum.to != null ? Number(sum.to) : -1, init: !!sum.init }
+            sum: { seen: seen, to: Number.isFinite(Number(sum.to)) && sum.to != null ? Number(sum.to) : -1, init: !!sum.init },
+            yr: adrBookNormYears(o.yr)
         };
     }
 
@@ -11761,7 +11803,6 @@
         return -1;
     }
 
-    // 一楼的指纹：只看正文开头。别的插件往楼尾添东西（生图、状态栏、剧场）不算这楼变了。
     // 一楼的指纹：开头那几十个字。长度也记着——楼尾后来添了图、剧场，开头没变就还是那一楼
     function adrBookSig(m, len) {
         if (!m) return "";
@@ -11813,6 +11854,7 @@
         state.holes = state.holes.filter(function (h) { return h[0] <= good; }).map(function (h) { return [h[0], Math.min(h[1], good)]; });
         state.told = state.told.filter(function (t) { return t.f <= idx; });
         if (state.ear && state.ear.f > idx) state.ear = null;
+        adrBookYearsRewind(state.yr, good);
         return true;
     }
 
@@ -11878,6 +11920,7 @@
 
     function adrBookRestoreFloat(reason) {
         try { adrBookApplyFloat(adrBookEarText(adrBookState())); } catch (e) {}
+        adrBookYearsApply();
     }
 
     function adrBookSync(reason) {
@@ -11885,10 +11928,12 @@
         try { adrBookRefreshFields(); } catch (e) {}
     }
 
-    // 递给主模型的话：前半句程序照账抄，后半句是她写的
+    // 递给主模型的话：前半句程序照账抄，后半句是她写的。走法里关于感情的那几步不抄，免得主模型以为感情也不许再那么走
     function adrBookEarCompose(row, words) {
+        var how = row.h.split(/\s*(?:→|->|，|,|；|;)\s*/).filter(function (x) { return x && !ADR_BOOK_LOVE_RE.test(x) && !ADR_BOOK_LOVE_SAY_RE.test(x); });
+        how = how.length === row.h.split(/\s*(?:→|->|，|,|；|;)\s*/).length ? row.h : how.join(" → ");
         var span = row.a === row.b ? "第 " + row.a + " 楼" : "第 " + row.a + "–" + row.b + " 楼";
-        return "【统筹 · 这条路走过了】\n" + (row.d ? row.d + "，" : "") + span + "已经写过：" + row.t + (row.h ? "（" + row.h + "）" : "") + "。\n" + words;
+        return "【统筹 · 这条路走过了】\n" + (row.d ? row.d + "，" : "") + span + "已经写过：" + row.t + (how ? "（" + how + "）" : "") + "。\n" + words;
     }
 
     // ---- 总结：世界书里别的模型写的那份 ----
@@ -11912,8 +11957,9 @@
                 var title = String(en.comment || en.name || "").trim();
                 var text = String(en.content || "").trim();
                 if (!text) return;
-                if (title) out.all.push(title);
-                if (title && keys.some(function (k) { return title.toLowerCase().indexOf(k) >= 0; })) out.entries.push({ name: title, text: text });
+                var it = { name: title, text: text };
+                out.all.push(it);
+                if (title && keys.some(function (k) { return title.toLowerCase().indexOf(k) >= 0; })) out.entries.push(it);
             });
         }
         if (typeof c.loadWorldInfo === "function") {
@@ -11936,9 +11982,9 @@
     function adrBookSumNoteText(sum) {
         if (!sum.books.length) return "没找到绑着的世界书，对不了总结。";
         if (sum.entries.length) return "认到 " + sum.entries.length + " 条总结：" + sum.entries.slice(0, 8).map(function (e) { return e.name; }).join("、") + (sum.entries.length > 8 ? " 等" : "");
-        var some = sum.all.slice(0, 10);
+        var titles = sum.all.map(function (e) { return e.name; }).filter(Boolean), some = titles.slice(0, 10);
         return "「" + sum.books.join("」「") + "」里没有名字带「" + adrBookSumNames().join("」「") + "」的条目。"
-            + (some.length ? "里面有：" + some.join("、") + (sum.all.length > some.length ? " 等 " + sum.all.length + " 条" : "") + "。把总结那条的名字写到上面就认得了。" : "");
+            + (some.length ? "里面有：" + some.join("、") + (titles.length > some.length ? " 等 " + titles.length + " 条" : "") + "。把总结那条的名字写到上面就认得了。" : "");
     }
 
     function adrBookSumLines(entries) {
@@ -11994,7 +12040,7 @@
     // ---- 交给她的东西 ----
 
     function adrBookRowLine(r, lean) {
-        return "账" + r.n + " | " + adrBookSpan(r) + " | " + (r.d || "没写") + " | " + r.t + (lean ? "" : " | " + (r.h || "—") + " | " + (r.o ? "没完" : "完了"));
+        return "账" + r.n + " | " + adrBookSpan(r) + " | " + (r.d || "没写") + " | " + r.t + (lean ? "" : " | " + (r.h || "—") + " | " + (r.o ? "没完" : "完了") + (adrBookIsLove(r) ? " | 感情" : ""));
     }
 
     function adrBookLedgerText(rows) {
@@ -12008,6 +12054,9 @@
         return out.join("\n");
     }
 
+    // 这一眼要不要她报年月：认过开场、又有新写的楼
+    function adrBookLookYears(state, win) { return adrBookYearsOn() && state.yr.init && win.n > 0; }
+
     function adrBookLookMessages(state, chat, win, sumText) {
         var parts = ["【你的账本 · 从旧到新：编号 | 楼层 | 日期 | 什么事 | 怎么走的 | 完没完】\n" + adrBookLedgerText(state.rows)];
         var tone = "";
@@ -12016,6 +12065,11 @@
         var told = state.told.slice(-5).map(function (t) { return "· #" + t.f + " 时递的（账" + t.n + "，" + ADR_BOOK_KIND_LABEL[t.k] + "）：" + t.t; });
         parts.push("【你递过的话】\n" + (told.length ? told.join("\n") : "（还没递过。）"));
         if (sumText) parts.push("【总结里新写或改过的几段 · 另一个模型写的】\n" + sumText);
+        var years = adrBookLookYears(state, win);
+        if (years) {
+            var now = adrBookYearsNow(state.yr);
+            parts.push("【年月 · 上次记的】\n开场：" + (state.yr.od || "没写") + "\n现在：" + (now.known && (now.date || now.months != null) ? [now.date, adrBookPassText(now.months)].filter(Boolean).join("，") : "还不知道。这几楼里写明了就一定要报"));
+        }
         parts.push("【新写的楼 · 这一趟记账只记这些】\n" + (win.text || "（没有。）"));
         var tail = [];
         for (var i = win.to + 1; i <= win.idx; i++) {
@@ -12023,9 +12077,9 @@
         }
         parts.push("【最新一楼 · 还可能重写，先不记账，只用来看它往哪儿走】\n" + tail.filter(Boolean).slice(-4).join("\n\n"));
         parts.push("【任务】" + (win.n ? "把 #" + win.from + "–#" + win.to + " 的大事记下来。" : "这一趟没有要记的楼，【记账】写「无」。")
-            + "再看是不是又在走老路。" + (sumText ? "最后拿那几段总结对一遍账。" : "") + "按固定格式输出。");
+            + "再看是不是又在走老路。" + (sumText ? "拿那几段总结对一遍账。" : "") + (years ? "最后看戏里走到了哪天。" : "") + "按固定格式输出。");
         return [
-            { role: "system", content: adrBookPresetText() + "\n\n" + adrBookRules({ log: true, road: true, sum: !!sumText }) },
+            { role: "system", content: adrBookPresetText() + "\n\n" + adrBookRules({ log: true, road: true, sum: !!sumText, years: years }) },
             { role: "user", content: parts.join("\n\n") }
         ];
     }
@@ -12042,7 +12096,7 @@
     function adrBookParseRow(line, from, to) {
         var s = String(line || "").replace(/^[\s·•*]+/, "").replace(/^[-–—]\s+/, "").replace(/^\d+[.、)）]\s*/, "").trim();
         if (!s || adrBookNone(s)) return null;
-        var out = { kind: "new", ref: 0, a: from, b: to, d: "", t: "", h: "", o: 0 };
+        var out = { kind: "new", ref: 0, a: from, b: to, d: "", t: "", h: "", o: 0, e: 0 };
         var m = /^(续|接着?|了结?)\s*账\s*#?\s*(\d+)\s*[|｜：:，,]?\s*/.exec(s);
         if (m) { out.kind = m[1].charAt(0) === "了" ? "close" : "more"; out.ref = Number(m[2]); s = s.slice(m[0].length); }
         if (out.kind === "close") return out;
@@ -12055,7 +12109,10 @@
             out.b = nums.length > 1 ? nums[1] : nums[0];
             if (out.b < out.a) { var x = out.a; out.a = out.b; out.b = x; }
         }
-        if (cells.length > 1 && /^(?:已?完了?|没完|未完|还没完|未了|已了结?)[。.]?$/.test(cells[cells.length - 1])) out.o = /没|未/.test(cells.pop()) ? 1 : 0;
+        for (var k = 0; k < 2; k++) {   // 行尾两格标签，先后颠倒也认
+            if (cells.length > 1 && /^(?:外事|外面的?事?|感情|感情的?事)[。.]?$/.test(cells[cells.length - 1])) out.e = /感情/.test(cells.pop()) ? 1 : 0;
+            if (cells.length > 1 && /^(?:已?完了?|没完|未完|还没完|未了|已了结?)[。.]?$/.test(cells[cells.length - 1])) out.o = /没|未/.test(cells.pop()) ? 1 : 0;
+        }
         out.a = Math.min(Math.max(out.a, from), to);
         out.b = Math.min(Math.max(out.b, out.a), to);
         if (cells.length === 1) out.t = cells[0];
@@ -12071,7 +12128,7 @@
         if (!t) throw new Error("回来是空的");
         if (need.log && t.indexOf("【记账】") < 0) throw new Error("没认出【记账】：" + t.slice(0, 60));
         if (!need.log && need.sum && t.indexOf("【对总结】") < 0 && !adrBookNone(t)) throw new Error("没认出【对总结】：" + t.slice(0, 60));
-        var out = { rows: [], road: null, claims: [] };
+        var out = { rows: [], road: null, claims: [], now: null };
         function lines(name) { return adrTicField(t, name).split(/\r?\n/).map(function (s) { return s.trim(); }).filter(function (s) { return s && !adrBookNone(s); }); }
         if (need.log) lines("记账").forEach(function (l) { var r = adrBookParseRow(l, from, to); if (r) out.rows.push(r); });
         if (need.road) lines("老路").some(function (l) {
@@ -12089,6 +12146,7 @@
             var n = adrBookRefN(c[0]);
             if (n && c.length >= 2 && c[1]) out.claims.push({ n: n, q: c[1].replace(/^[「『“"]+|[」』”"]+$/g, "").slice(0, 200), why: adrBookLine(c.slice(2).join("，"), 160) });
         });
+        if (need.years) out.now = adrBookParseNow(lines("年月")[0]);
         return out;
     }
 
@@ -12107,6 +12165,7 @@
                     if (r.d && !old.d) old.d = adrBookLine(r.d, 40);
                 }
                 old.o = r.o;
+                if (r.e && !old.e) old.e = r.e;
                 got.more++;
                 got.touched[old.n] = 1;
                 return;
@@ -12114,7 +12173,7 @@
             if (!r.t) return;
             var same = state.rows.some(function (x) { return adrBookNorm(x.t) === adrBookNorm(r.t) && x.a <= r.b && r.a <= x.b; });
             if (same) return;
-            var row = adrBookNormRow({ n: state.next++, a: r.a, b: r.b, d: r.d, t: r.t, h: r.h, o: r.o, by: "her" });
+            var row = adrBookNormRow({ n: state.next++, a: r.a, b: r.b, d: r.d, t: r.t, h: r.h, o: r.o, e: r.e, by: "her" });
             state.rows.push(row);
             got.add++;
             got.touched[row.n] = 1;
@@ -12127,13 +12186,16 @@
     function adrBookTell(state, chat, road, idx, touched) {
         var row = adrBookRowByN(state, road.n);
         if (!row) return "她指的那一笔账上没有";
+        if (adrBookIsLove(row)) return "那是两个人感情的事，不管";
         if (touched[row.n]) return "说的是正在演的这件事";
         if (adrBookCount(chat, row.b + 1, idx) < Math.max(5, Math.min(adrBookEvery(), 10))) return "离上次太近，算同一段";
         var rank = { soon: 1, asked: 1, now: 2 };
         var again = state.told.some(function (t) { return t.n === row.n && rank[road.k] <= rank[t.k] && adrBookCount(chat, t.f + 1, idx) < ADR_BOOK_QUIET_FLOORS; });
         if (again) return "这件事刚提醒过，不反复念";
-        state.ear = { t: adrBookEarCompose(row, road.t), n: row.n, k: road.k, f: idx };
-        state.told.push({ n: row.n, k: road.k, f: idx, t: road.t });
+        // 她写的那句碰了两个人的感情，就整句不要，换成只说外面的事的固定说法
+        var words = ADR_BOOK_LOVE_RE.test(road.t) || ADR_BOOK_LOVE_SAY_RE.test(road.t) ? ADR_BOOK_PLAIN_SAY[road.k] : road.t;
+        state.ear = { t: adrBookEarCompose(row, words), n: row.n, k: road.k, f: idx };
+        state.told.push({ n: row.n, k: road.k, f: idx, t: words });
         return "";
     }
 
@@ -12243,7 +12305,7 @@
             }
             var sigTo = win.n ? adrBookSig(chat[win.to]) : "", sigNew = adrBookSig(chat[idx]);
             var out = await adrBookAsk(adrBookLookMessages(state, chat, win, pick.text), "📒 在读 " + (win.n ? "#" + win.from + "–" + win.to : "最新一楼"));
-            var res = adrBookParse(out, win.from, win.to, { log: true, road: true, sum: !!pick.text });
+            var res = adrBookParse(out, win.from, win.to, { log: true, road: true, sum: !!pick.text, years: adrBookLookYears(state, win) });
 
             var chat2 = adrLampChat();
             if (win.n && !adrBookSame(chat2[win.to], sigTo)) { adrBookStatus("读的时候那几楼变了，这一眼作废，下一楼再看", "#d6b177"); return false; }
@@ -12254,6 +12316,7 @@
                 fresh.lastIdx = win.to;
                 fresh.marks.push({ i: win.to, s: sigTo });
             }
+            var yrBefore = adrBookYearsText(fresh.yr), yrNote = adrBookYearsTake(fresh.yr, res.now, adrBookNorm(win.text), win.to);
             var note = "";
             if (res.road) note = adrBookSame(chat2[idx], sigNew) ? adrBookTell(fresh, chat2, res.road, idx, got.touched) : "最新一楼重写了";
             if (adrBookSumOn()) {
@@ -12265,6 +12328,7 @@
             }
             adrBookSaveState(fresh);
             adrBookSync("book-look");
+            if (adrBookYearsOn()) adrBookYearsToast(yrBefore, fresh.yr);
 
             var told = res.road && !note;
             var bits = [];
@@ -12272,11 +12336,397 @@
             bits.push(told ? "又要走老路，已经给主模型递话" + (adrBookEnabled() ? "" : "（账本或总开关关着，暂时不进它耳朵）") : (res.road ? "她觉得像老路，没递：" + note : "没在走老路"));
             var line = "📒 " + bits.join(" · ");
             if (told) { try { adrDToast("📒 统筹：这条路走过了，给主模型递了句话"); } catch (eTo) {} }
+            if (yrNote) line += " · " + yrNote;
             if (res.claims.length) line += " · " + await adrBookJudge(res.claims, sum.entries);
+            // 账已经存好了，再认年月
+            if (adrBookYearsDue(adrBookState())) line += " · " + await adrBookYearsTry();
             adrBookStatus(line, "#8ed99d");
             try { console.log("[Arrebol D] book #" + win.to + " (" + (reason || "") + ")"); } catch (eL) {}
             return true;
         });
+    }
+
+    // ---- v1.63.0 年月和年纪 ----
+    // 角色卡写的是开场那一刻的年龄。写到第 800 楼，戏里过了十年，主模型看到的卡上还是 32，它就一直写 32。
+    // 分工：开场几岁、戏里走到哪天，由她从原文里认；过了几年、现在几岁，由程序算。
+    // 离开场满一年（或者谁过了生日）起，一直给主模型带着一句；年纪没变，这一句一个字都不动。
+
+    function adrBookYearsOn() { return settings().bookYears !== false; }
+
+    // 汉字数字和阿拉伯数字都认：二〇三〇、十二、廿三、元（年）、正 / 冬 / 腊（月）
+    function adrBookNum(s) {
+        var t = String(s == null ? "" : s).trim();
+        if (/^\d+$/.test(t)) return Number(t);
+        if (t === "元" || t === "正") return 1;
+        if (t === "冬") return 11;
+        if (t === "腊") return 12;
+        var D = { "〇": 0, "零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9 };
+        if (!t || !/^[〇零一二两三四五六七八九十百千廿卅]+$/.test(t)) return null;
+        if (!/[十百千廿卅]/.test(t)) return Number(t.split("").map(function (c) { return D[c]; }).join(""));
+        var total = 0, cur = 0;
+        t.replace(/廿/g, "二十").replace(/卅/g, "三十").split("").forEach(function (c) {
+            var u = { "十": 10, "百": 100, "千": 1000 }[c];
+            if (u) { total += (cur || 1) * u; cur = 0; } else cur = D[c];
+        });
+        return total + cur;
+    }
+
+    var ADR_BOOK_NUM = "\\d+|[〇零一二两三四五六七八九十百千廿卅]+";
+
+    // 「2030年9月28日」「2030-09-28」「永安三年腊月」→ { era, y, m, d, label }。没写年份的 y 是 null
+    function adrBookDate(s) {
+        var t = String(s || "").replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 65248); }).replace(/\s+/g, "");
+        var out = { era: "", y: null, m: null, d: null, label: "" };
+        var iso = /(\d{4})[-\/.](\d{1,2})(?:[-\/.](\d{1,2}))?/.exec(t);
+        if (iso) { out.y = Number(iso[1]); out.m = Number(iso[2]); out.d = iso[3] ? Number(iso[3]) : null; out.label = out.y + "年"; }
+        else {
+            var ym = new RegExp("([\\u4e00-\\u9fa5]{0,6}?)(" + ADR_BOOK_NUM + "|元)年(?![后前间多半级之以来内])").exec(t);
+            if (ym) {
+                out.era = ym[1].replace(/^(?:现在|如今|大约|约|时|是|在|为)+/, "").replace(/^(?:公元|西元)/, "");
+                out.y = adrBookNum(ym[2]);
+                out.label = out.era + ym[2] + "年";
+                if (out.era === "前") { out.era = ""; out.y = -out.y; out.label = "公元前" + ym[2] + "年"; }
+            }
+            var mo = new RegExp("(" + ADR_BOOK_NUM + "|正|冬|腊)月(?:初?(" + ADR_BOOK_NUM + "))?").exec(ym ? t.slice(ym.index + ym[0].length) : t);
+            if (mo) { out.m = adrBookNum(mo[1]); out.d = mo[2] ? adrBookNum(mo[2]) : null; }
+        }
+        if (out.m != null && (out.m < 1 || out.m > 12)) out.m = out.d = null;
+        if (out.d != null && (out.d < 1 || out.d > 31)) out.d = null;
+        return out.y == null && out.m == null ? null : out;
+    }
+
+    // 两头都写了同一种年份才减得出来，返回过了几个月；减不出来返回 null
+    function adrBookDateDiff(a, b) {
+        if (!a || !b || a.y == null || b.y == null || a.era !== b.era) return null;
+        if (!a.era && Math.abs(a.y - b.y) >= 1000 && Math.min(Math.abs(a.y), Math.abs(b.y)) < 100) return null;   // 一头写「2020年」一头写「20年」
+        var n = (b.y - a.y) * 12;
+        if (a.m && b.m) {
+            n += b.m - a.m;
+            if (a.d && b.d && b.d < a.d) n--;
+        }
+        return n;
+    }
+
+    // 「10年2个月」「一年半」「半年」「比开场早10年」→ 几个月；看不出来返回 null
+    function adrBookMonths(s) {
+        var t = String(s || "").replace(/\s+/g, "");
+        var N = "(" + ADR_BOOK_NUM + ")", hit = false, n = 0, m;
+        if (/^(?:当天|同一天|刚开场|没过多久|0)$/.test(t)) return 0;
+        if ((m = new RegExp(N + "[几来多]?年(半)?").exec(t))) { n += adrBookNum(m[1]) * 12 + (m[2] ? 6 : 0); hit = true; }
+        else if (/半年/.test(t)) { n += 6; hit = true; }
+        if ((m = new RegExp(N + "[几来多]?个?半?月").exec(t))) { n += adrBookNum(m[1]); hit = true; }
+        if ((m = new RegExp(N + "[几来多]?(天|日|周|个?星期|个?礼拜)").exec(t))) { n += Math.floor(adrBookNum(m[1]) * (/天|日/.test(m[2]) ? 1 : 7) / 30); hit = true; }
+        if (!hit) return null;
+        if (/不到/.test(t) && n > 0) n--;
+        return /早|倒|^[-－负]/.test(t) ? -n : n;
+    }
+
+    function adrBookFullYears(months) { return months >= 0 ? Math.floor(months / 12) : -Math.floor(-months / 12); }
+
+    function adrBookPassText(months) {
+        if (months == null) return "";
+        var a = Math.abs(months), y = Math.floor(a / 12), m = a % 12;
+        if (!a) return "刚开场";
+        return (months < 0 ? "比开场早 " : "离开场 ") + [y ? y + " 年" : "", m ? m + " 个月" : ""].filter(Boolean).join(" ");
+    }
+
+    function adrBookNormYears(raw) {
+        var o = raw && typeof raw === "object" ? raw : {};
+        return {
+            init: !!o.init,
+            tries: adrBookInt(o.tries, 0),
+            od: adrBookLine(o.od, 40),                                                                        // 开场那天
+            ppl: (Array.isArray(o.ppl) ? o.ppl : []).filter(function (p) { return p && String(p.n || "").trim() && Number.isFinite(Number(p.a)); })
+                .map(function (p) { return { n: adrBookLine(p.n, 20), a: Math.round(Number(p.a)), b: adrBookLine(p.b, 20), by: p.by === "hand" ? "hand" : "her" }; }).slice(0, ADR_BOOK_PPL_MAX),   // a＝开场几岁；开场后才出生的是负数
+            hist: (Array.isArray(o.hist) ? o.hist : []).filter(function (h) { return h && Number.isFinite(Number(h.f)); })
+                .map(function (h) { return { f: Math.floor(Number(h.f)), d: adrBookLine(h.d, 40), m: h.m != null && Number.isFinite(Number(h.m)) ? Math.round(Number(h.m)) : null, by: h.by === "hand" ? "hand" : "her" }; }).slice(-ADR_BOOK_HIST_MAX)   // 走到第几楼时戏里是哪天：删楼、换分支就退回去
+        };
+    }
+
+    // 现在：哪天、离开场几个月、各人几岁。全由程序算
+    function adrBookYearsNow(yr) {
+        var last = yr.hist[yr.hist.length - 1] || null;
+        var od = adrBookDate(yr.od), nd = last ? adrBookDate(last.d) : null;
+        var diff = adrBookDateDiff(od, nd), months = diff != null ? diff : (last ? last.m : null);
+        var years = adrBookFullYears(months || 0);
+        function past(x, b) { return x.m > b.m || (x.m === b.m && (!x.d || !b.d || x.d >= b.d)); }
+        return {
+            known: !!last, sure: diff != null, od: od, nd: nd, date: last ? last.d : "", months: months, years: years,
+            ppl: yr.ppl.map(function (p) {
+                var b = adrBookDate(p.b), grow = years;
+                if (b && b.m && diff != null && od.m && nd.m) grow = nd.y - od.y + (past(nd, b) ? 1 : 0) - (past(od, b) ? 1 : 0);   // 写了生日的，过了生日才长
+                return { n: p.n, was: p.a, now: p.a + grow, grow: grow };
+            })
+        };
+    }
+
+    // 一直给主模型带着的那一句。离开场不满一年、谁都没长岁数，就什么都不带
+    function adrBookYearsText(yr) {
+        if (!yr.init || !yr.hist.length) return "";
+        var now = adrBookYearsNow(yr);
+        if (!now.years && !now.ppl.some(function (p) { return p.grow; })) return "";
+        var head = [];
+        if (now.sure) head = now.od.label === now.nd.label ? ["现在" + now.nd.label] : ["开场" + now.od.label, "现在" + now.nd.label];
+        if (now.years) head.push((now.years < 0 ? "比开场早" : (now.sure ? "过了" : "离开场已经")) + Math.abs(now.years) + "年");
+        var who = now.ppl.filter(function (p) { return p.now >= 0; }).map(function (p) { return p.n + p.now + "岁" + (p.was >= 0 && p.grow ? "（开场" + p.was + "）" : ""); });
+        return "【岁月】" + [head.join("，"), who.join("，")].filter(Boolean).join("。") + "。年纪和日子按现在的写。";
+    }
+
+    function adrBookYearsApply() {
+        try {
+            var c = ctx();
+            if (typeof c.setExtensionPrompt !== "function") return;
+            var EPT = c.extensionPromptTypes || c.extension_prompt_types || {}, EPR = c.extensionPromptRoles || c.extension_prompt_roles || {};
+            var text = adrBookEnabled() && adrBookYearsOn() ? adrBookYearsText(adrBookState().yr) : "";
+            c.setExtensionPrompt(ADR_BOOK_YEARS_EP_KEY, text, EPT.IN_CHAT != null ? EPT.IN_CHAT : 1, adrDFloatDepth(), false, EPR.SYSTEM != null ? EPR.SYSTEM : 0);
+        } catch (e) {}
+    }
+
+    // 抄的那句在不在原文里，而且说的真是时间
+    function adrBookTimeQuoted(quote, normText) {
+        var q = adrBookNorm(String(quote || "").replace(/^[「『“"]+|[」』”"]+$/g, ""));
+        return q.length >= 2 && /[\d年岁月日天周季春夏秋冬载]/.test(q) && normText.indexOf(q) >= 0;
+    }
+
+    // 这个年份材料里写没写过：阿拉伯数字、二〇二〇、二零二零都算
+    function adrBookYearIn(date, normText) {
+        var d = adrBookDate(date);
+        if (!d || d.y == null) return false;
+        var n = String(Math.abs(d.y));
+        function han(zero) { return n.split("").map(function (c) { return (zero + "一二三四五六七八九").charAt(Number(c)); }).join(""); }
+        return [adrBookNorm(d.label)].concat(n.length > 2 ? [n, han("〇"), han("零")] : []).some(function (x) { return normText.indexOf(x) >= 0; });
+    }
+
+    // 她报：戏里走到哪天了。跨了年、或者时间往回走，必须抄得出原文，不然不收。返回空串＝收了或没变，否则是没收的原因
+    function adrBookYearsTake(yr, got, normText, floor) {
+        if (!got) return "";
+        var cur = adrBookYearsNow(yr), d = got.d || cur.date, gd = adrBookDate(d);
+        // 只写了「三年后」没写日期，而开场是知道年份的：现在的日期由程序往后推
+        if (!got.d && got.m != null && cur.od && cur.od.y > 0 && got.m !== cur.months) {
+            var all = cur.od.y * 12 + (cur.od.m ? cur.od.m - 1 : 0) + got.m;
+            d = cur.od.era + Math.floor(all / 12) + "年" + (cur.od.m ? (all % 12 + 1) + "月" : "");
+            gd = adrBookDate(d);
+        }
+        // 状态栏常常只写月日。原来知道是哪年的，年份接着用；月份绕回去了（12 月 → 1 月）就是翻了年
+        if (gd && gd.y == null && gd.m && cur.nd && cur.nd.y > 0) {
+            var turned = cur.nd.m && gd.m < cur.nd.m && (got.m == null || got.m >= (cur.months || 0));
+            d = adrBookLine(cur.nd.era + (cur.nd.y + (turned ? 1 : 0)) + "年" + d, 40);
+        }
+        var diff = adrBookDateDiff(cur.od, adrBookDate(d));
+        var months = diff != null ? diff : (got.m != null ? got.m : cur.months);
+        if (d === cur.date && months === cur.months) return "";
+        var was = cur.months || 0, to = months || 0;
+        if ((adrBookFullYears(to) !== adrBookFullYears(was) || to < was) && !adrBookTimeQuoted(got.q, normText)) {
+            return "她说现在" + (adrBookPassText(months) || "换了日子") + "，抄不出原文，年月先不改";
+        }
+        yr.hist = yr.hist.filter(function (h) { return h.f < floor; });
+        yr.hist.push({ f: floor, d: d, m: months });
+        return "";
+    }
+
+    // 删楼、换分支：年月也退回那一楼。认年月那一楼也没了的：只退了一小截，日子照旧；退得远，忘掉，下次看的时候重新认
+    function adrBookYearsRewind(yr, good) {
+        if (!yr.hist.length) return;
+        var first = yr.hist[0];
+        yr.hist = yr.hist.filter(function (h) { return h.f <= good; });
+        if (yr.hist.length) return;
+        if (good >= 0 && first.f - good <= ADR_BOOK_YEARS_NEAR) { first.f = good; yr.hist = [first]; return; }
+        yr.init = false;
+        yr.tries = 0;
+    }
+
+    // 「2030年9月 | 10年 | 原文那句」
+    function adrBookParseNow(line) {
+        var c = adrBookCells(String(line || "").replace(/^[·•*\-\s]+/, ""));
+        if (!c[0] || /^(?:没变|不变|没有变化?|同上)/.test(c[0]) || (adrBookNone(c[0]) && c.length < 2)) return null;
+        var blank = /^(?:没写|未写明?|没有写|不详|未知|不明|[—\-–]+)$/;
+        return { d: blank.test(c[0]) ? "" : adrBookLine(c[0], 40), m: adrBookMonths(c[1]), q: c.slice(2).join("，") };
+    }
+
+    function adrBookParseYears(raw) {
+        var t = String(raw == null ? "" : raw).replace(/^\s*```\w*\s*/, "").replace(/\s*```\s*$/, "").trim();
+        if (t.indexOf("【开场】") < 0 && t.indexOf("【人】") < 0) throw new Error("没认出【开场】：" + t.slice(0, 60));
+        function field(name) { var x = adrTicField(t, name); return x.charAt(0) === "【" ? "" : x; }   // 空着的一栏会读到下一栏去
+        var od = adrBookLine(field("开场").split(/\r?\n/)[0], 40);
+        var out = { od: adrBookDate(od) ? od : "", ppl: [], now: adrBookParseNow(field("现在").split(/\r?\n/)[0]) };
+        field("人").split(/\r?\n/).forEach(function (l) {
+            var c = adrBookCells(l.replace(/^[·•*\-\s]+/, "")), m = new RegExp(ADR_BOOK_NUM).exec(c[1] || "");
+            if (!c[0] || !m || adrBookNone(c[0])) return;
+            var b = adrBookDate(c[2]);
+            out.ppl.push({ n: adrBookLine(c[0], 20), a: adrBookNum(m[0]), b: b && b.m ? b.m + "月" + (b.d ? b.d + "日" : "") : "", q: c.slice(3).join("，") });
+        });
+        return out;
+    }
+
+    // 长设定只留提到年龄、生日的那几截
+    function adrBookAround(text) {
+        var re = new RegExp(ADR_BOOK_AGE_RE.source, "gi"), out = [], from = -1, to = -1, m;
+        while ((m = re.exec(text))) {
+            var a = Math.max(0, m.index - 160), b = Math.min(text.length, m.index + 120);
+            if (from >= 0 && a <= to) { to = b; continue; }
+            if (from >= 0) out.push(text.slice(from, to));
+            from = a; to = b;
+        }
+        if (from >= 0) out.push(text.slice(from, to));
+        return out.join("\n……\n");
+    }
+
+    // 认开场要看的东西：角色卡、读者人设、世界书里提到年龄的几段、开场几楼；认现在：账本、总结、最近几楼
+    async function adrBookYearsMaterial(state, chat, to) {
+        function sub(s) { try { var f = ctx().substituteParams; return typeof f === "function" ? String(f(s)) : s; } catch (e) { return s; } }
+        var parts = [], card = "", me = "";
+        adrDExtractNoCap = true;
+        try { card = extractCharacterCardText(); me = extractPersonaText(); } catch (e1) {} finally { adrDExtractNoCap = false; }
+        if (card.length > ADR_BOOK_CARD_CHARS) card = card.slice(0, 1500) + "\n……\n" + adrBookAround(card.slice(1500)).slice(0, ADR_BOOK_CARD_CHARS);
+        if (card) parts.push("【角色卡】\n" + sub(card));
+        if (me) parts.push("【读者人设】\n" + sub(me).slice(0, 6000));
+        var world = { all: [] }, sum = { entries: [] };
+        try { sum = await adrBookSummary(); world = sum; } catch (e2) {}
+        adrBookCheckHome();
+        var lore = world.all.filter(function (en) { return sum.entries.indexOf(en) < 0 && ADR_BOOK_AGE_RE.test(en.text); })
+            .map(function (en) { return "〔" + (en.name || "没名字的条目") + "〕\n" + (en.text.length > 1500 ? en.text.slice(0, 200) + "\n……\n" + adrBookAround(en.text.slice(200)) : en.text); }).join("\n\n");
+        if (lore) parts.push("【世界书里提到年龄的几段】\n" + sub(lore).slice(0, ADR_BOOK_CARD_CHARS));
+        var first = [];
+        for (var i = 0, n = 0; i <= to && n < 2; i++) {
+            if (!chat[i] || adrBookIsNote(chat[i])) continue;
+            if (adrBookIsPen(chat[i])) n++;
+            first.push(adrBookFloorText(i, chat[i], false).slice(0, 3000));
+        }
+        parts.push("【开场那几楼】\n" + first.filter(Boolean).join("\n\n"));
+        if (state.rows.length) parts.push("【账本 · 从旧到新：编号 | 楼层 | 日期 | 什么事】\n" + state.rows.map(function (r) { return adrBookRowLine(r, true); }).join("\n").slice(-ADR_BOOK_CARD_CHARS));
+        var told = sum.entries.map(function (en) { return "〔" + en.name + "〕\n" + en.text; }).join("\n\n");
+        if (told) parts.push("【总结 · 另一个模型写的】\n" + (told.length > ADR_BOOK_SUM_CHARS ? told.slice(0, 3000) + "\n……\n" + told.slice(-(ADR_BOOK_SUM_CHARS - 3000)) : told));
+        var recent = [];
+        for (var j = to, k = 0; j >= 0 && k < 3; j--) {
+            if (!adrBookIsPen(chat[j])) continue;
+            recent.unshift(adrBookFloorText(j, chat[j], false).slice(0, 4000));
+            k++;
+        }
+        parts.push("【最近几楼】\n" + recent.join("\n\n"));
+        return parts.join("\n\n");
+    }
+
+    // 认一遍：开场哪年、各人几岁、现在走到哪天。一把聊天自动认一次，之后跟着每一眼往前走
+    async function adrBookYearsInner() {
+        var chat = adrLampChat(), state = adrBookState(), idx = findLastMessageIndex(chat);
+        var to = state.lastIdx >= 0 ? state.lastIdx : adrBookPrevPen(chat, idx);
+        if (to < 0) to = idx;
+        if (to < 0) return "这把聊天还没有正文";
+        var src = await adrBookYearsMaterial(state, chat, to), norm = adrBookNorm(src);
+        var out;
+        try {
+            out = adrBookParseYears(await adrBookAsk([
+                { role: "system", content: ADR_BOOK_YEARS_ASK },
+                { role: "user", content: src + "\n\n【任务】认出开场是哪天、各人开场几岁、现在走到哪天。按固定格式输出。" }
+            ], "🕰️ 在认年月和年纪"));
+        } catch (e) {
+            if (!e || (e.name !== "LampAbort" && e.name !== "BookMoved")) { var bad = adrBookState(); bad.yr.tries++; adrBookSaveState(bad); }
+            throw e;
+        }
+        var fresh = adrBookState(), yr = fresh.yr, before = adrBookYearsText(yr), lost = 0;
+        var mine = yr.ppl.filter(function (p) { return p.by === "hand"; });   // 用户自己填的人留着，她不动
+        var hers = out.ppl.filter(function (p) {
+            if (mine.some(function (x) { return x.n === p.n; })) return false;
+            var q = adrBookNorm(p.q);
+            var there = (q.length >= 2 && new RegExp(ADR_BOOK_NUM).test(q) && norm.indexOf(q) >= 0) || new RegExp("(?:^|\\D)" + p.a + "岁|年龄" + p.a + "(?:\\D|$)").test(norm);
+            if (!there) lost++;
+            return there;
+        });
+        yr.ppl = mine.concat(hers);
+        if (out.od && (adrBookDate(out.od).y == null || adrBookYearIn(out.od, norm))) yr.od = out.od;
+        yr.init = true;
+        yr.tries = 0;
+        // 说过了一年以上的：要么现在这个年份材料里写着，要么抄得出原话。都没有就先空着，不拿编出来的年份去算
+        if (out.now) {
+            var diff = adrBookDateDiff(adrBookDate(yr.od), adrBookDate(out.now.d)), months = diff != null ? diff : out.now.m;
+            if (adrBookFullYears(months || 0) && !adrBookYearIn(out.now.d, norm) && !adrBookTimeQuoted(out.now.q, norm)) out.now = { d: "", m: null };
+        }
+        if (out.now) yr.hist = [{ f: to, d: out.now.d, m: out.now.m }];
+        else if (!yr.hist.length) yr.hist = [{ f: to, d: "", m: null }];
+        adrBookSaveState(fresh);
+        adrBookSync("book-years");
+        adrBookYearsToast(before, yr);
+        var now = adrBookYearsNow(yr);
+        return "🕰️ " + (now.ppl.length ? now.ppl.map(function (p) { return p.n + " " + p.now; }).join("、") : "没认到谁几岁，可以点「改一改」自己填")
+            + (now.months != null ? "，" + adrBookPassText(now.months) : "，没认出离开场多久") + (lost ? "（有 " + lost + " 个抄不出原话，没收）" : "");
+    }
+
+    // 顺手认的那种：认砸了不连累已经做完的事，说一声就行
+    async function adrBookYearsTry() {
+        try { return await adrBookYearsInner(); }
+        catch (e) {
+            if (e && (e.name === "LampAbort" || e.name === "BookMoved")) throw e;
+            return "年月没认成：" + (e && e.message ? e.message : e);
+        }
+    }
+
+    function adrBookYearsToast(before, yr) {
+        var after = adrBookYearsText(yr);
+        if (!after || after === before) return;
+        var now = adrBookYearsNow(yr), who = now.ppl.filter(function (p) { return p.grow && p.now >= 0; }).slice(0, 4).map(function (p) { return p.n + " " + p.now + " 啦"; });
+        try { adrDToast("🕰️ " + adrBookPassText(now.months) + (who.length ? "：" + who.join("，") : "")); } catch (e) {}
+    }
+
+    // 该不该顺手认：开着、没认过、没有连着认砸三次
+    function adrBookYearsDue(state) { return adrBookYearsOn() && !state.yr.init && state.yr.tries < 3; }
+
+    // ---- 年月的面板 ----
+
+    function adrBookYearsHTML(state) {
+        if (!adrBookYearsOn()) return "";
+        var yr = state.yr, now = adrBookYearsNow(yr);
+        if (adrBookRun.yrEdit) {
+            return '<div class="adr-book-yr">'
+                + '<label>开场是哪天</label><input type="text" class="adr-book-f" data-f="od" value="' + esc(yr.od) + '" placeholder="2020年9月1日">'
+                + '<label>现在是哪天</label><input type="text" class="adr-book-f" data-f="nd" value="' + esc(now.date) + '" placeholder="2030年9月">'
+                + '<label>离开场多久（两头都写了年份就不用填）</label><input type="text" class="adr-book-f" data-f="m" value="' + esc(now.sure || now.months == null ? "" : adrBookPassText(now.months).replace(/^离开场 |刚开场/, "")) + '" placeholder="10年2个月">'
+                + '<label>开场时各人几岁（一行一个，后面可以加生日。开场后才出生的写「小宝 现在3」）</label>'
+                + '<textarea class="adr-book-f" data-f="ppl" rows="4" placeholder="满阳 32 3月5日">' + esc(yr.ppl.map(function (p, i) { return p.n + (p.a < 0 ? " 现在" + now.ppl[i].now : " " + p.a) + (p.b ? " " + p.b : ""); }).join("\n")) + '</textarea>'
+                + '<div class="adr-book-acts"><button type="button" id="adr044-book-yr-save">存下</button><button type="button" id="adr044-book-yr-back">不改了</button></div></div>';
+        }
+        if (!yr.init) {
+            return '<div class="adr-book-yr"><div class="adr-book-say-h">🕰️ 年月和年纪还没认' + (yr.tries >= 3 ? "，试了几次没成" : "。下次看的时候顺便认一遍") + '</div>'
+                + '<div class="adr-book-acts"><button type="button" id="adr044-book-yr-ask">现在认</button><button type="button" id="adr044-book-yr-edit">自己填</button></div></div>';
+        }
+        var ear = adrBookYearsText(yr);
+        return '<div class="adr-book-yr"><div class="adr-book-say-h">🕰️ ' + esc([now.date, now.months != null ? adrBookPassText(now.months) : "没认出离开场多久"].filter(Boolean).join(" · ")) + '</div>'
+            + (now.ppl.length ? '<div class="adr-book-ages">' + now.ppl.map(function (p) { return '<span>' + esc(p.n) + ' <b>' + (p.now < 0 ? "还没出生" : p.now) + '</b>' + (p.grow && p.was >= 0 ? '<i>开场 ' + p.was + '</i>' : "") + '</span>'; }).join("") + '</div>'
+                : '<div class="adr-book-say-t">设定里没认到谁几岁，可以自己填。</div>')
+            + '<div class="adr-book-say-h adr-book-yr-ear">' + (ear ? "一直给主模型带着：" + esc(ear.replace(/^【岁月】/, "")) : "年纪还没变，先不占主模型的字") + '</div>'
+            + '<div class="adr-book-acts"><button type="button" id="adr044-book-yr-edit">改一改</button><button type="button" id="adr044-book-yr-ask">重新认一遍</button></div></div>';
+    }
+
+    function adrBookYearsSave(btn) {
+        var host = btn && btn.closest ? btn.closest(".adr-book-yr") : null;
+        if (!host) return;
+        var v = {};
+        Array.prototype.slice.call(host.querySelectorAll(".adr-book-f")).forEach(function (el) { v[el.getAttribute("data-f")] = String(el.value || "").trim(); });
+        var state = adrBookState(), yr = state.yr, before = adrBookYearsText(yr), old = adrBookYearsNow(yr), bad = "";
+        if (v.od && !adrBookDate(v.od)) bad = "开场那天没看懂，写成「2020年9月1日」这样";
+        var months = v.m ? adrBookMonths(v.m) : null;
+        if (v.m && months == null) bad = "「离开场多久」没看懂，写成「10年2个月」这样";
+        var ppl = [];
+        String(v.ppl || "").split(/\r?\n/).forEach(function (l) {
+            l = l.trim();
+            if (!l) return;
+            var m = /^(.+?)[\s|｜,，:：]*(现在)?\s*(\d{1,5})\s*岁?(?:[\s|｜,，]+(.*))?$/.exec(l);
+            var b = m && m[4] ? adrBookDate(m[4]) : null;
+            if (!m || (m[4] && !(b && b.m))) { bad = bad || "「" + l.slice(0, 20) + "」没看懂，写成「满阳 32」或「满阳 32 3月5日」"; return; }
+            ppl.push({ n: m[1], a: Number(m[3]), b: m[4] || "", now: !!m[2], by: "hand" });
+        });
+        if (bad) { adrBookStatus(bad, "#d4726a"); return; }
+        yr.od = v.od || "";
+        if ((v.nd || "") !== old.date || months !== (old.sure ? null : old.months) || !yr.hist.length) yr.hist.push({ f: Math.max(state.lastIdx, 0), d: v.nd || "", m: months != null ? months : (v.nd && old.date === v.nd ? old.months : null), by: "hand" });
+        // 「现在3」：从现在往回推到开场
+        ppl.forEach(function (p) { if (p.now) p.a -= adrBookYearsNow({ od: yr.od, hist: yr.hist, ppl: [p] }).ppl[0].grow; });
+        yr.ppl = ppl;
+        yr.init = true;
+        adrBookRun.yrEdit = false;
+        adrBookSaveState(state);
+        adrBookBlur();
+        adrBookSync("book-years-hand");
+        adrBookYearsToast(before, adrBookState().yr);
+        adrBookStatus("存下了。你填的人她不会再动", "#8ed99d");
     }
 
     // ---- 对总结：先核总结里真有那句，再翻原文，抄得出证据才算 ----
@@ -12448,7 +12898,7 @@
         if (adrBookRun.armTimer) clearTimeout(adrBookRun.armTimer);
         adrBookRun.armTimer = setTimeout(function () { adrBookDisarm(); adrBookRefreshFill(adrBookState()); }, 30000);
         adrBookRefreshFill(state);
-        adrBookStatus("还有 " + plan.floors + " 楼没记。要分 " + plan.calls + " 次读完，一共约 " + adrBookWan(plan.chars) + "字" + (adrBookSumOn() ? "，读完再把总结对一遍" : "")
+        adrBookStatus("还有 " + plan.floors + " 楼没记。要分 " + plan.calls + " 次读完，一共约 " + adrBookWan(plan.chars) + "字" + (adrBookSumOn() ? "，读完再把总结对一遍" : "") + (adrBookFillYears(state) ? "，再认一遍年月" : "")
             + "。中途可以打断，下次接着补。再点一次开始", "#d6b177");
     }
 
@@ -12460,6 +12910,9 @@
         if (adrBookRun.armTimer) clearTimeout(adrBookRun.armTimer);
         adrBookRun.armTimer = null;
     }
+
+    // 开场或现在没写年份的，离开场多久得从整本账里数，补完再认一遍；减得出来的不用
+    function adrBookFillYears(state) { return adrBookYearsOn() && !adrBookYearsNow(state.yr).sure && !state.yr.hist.some(function (h) { return h.by === "hand"; }); }
 
     function adrBookFill() {
         return adrBookJob(true, async function () {
@@ -12497,6 +12950,7 @@
             }
             var tail = "";
             if (adrBookSumOn()) tail = " · " + await adrBookCheckAllInner();
+            if (adrBookFillYears(adrBookState())) tail += " · " + await adrBookYearsTry();
             adrBookStatus("📒 补完了，添了 " + added + " 笔" + tail, "#8ed99d");
             return true;
         });
@@ -12601,7 +13055,7 @@
         var shown = rows.slice(-adrBookRun.shown).reverse();
         return shown.map(function (r) {
             return '<details class="adr-book-row" data-n="' + r.n + '"' + (adrBookRun.open === r.n ? " open" : "") + '><summary>'
-                + '<span class="adr-book-when"><b>' + esc(adrBookSpan(r)) + '</b>' + (r.d ? '<i>' + esc(r.d) + '</i>' : "") + (r.o ? '<em>没完</em>' : "") + '</span>'
+                + '<span class="adr-book-when"><b>' + esc(adrBookSpan(r)) + '</b>' + (r.d ? '<i>' + esc(r.d) + '</i>' : "") + (adrBookIsLove(r) ? '<i class="adr-book-love">感情</i>' : "") + (r.o ? '<em>没完</em>' : "") + '</span>'
                 + '<span class="adr-book-what">' + esc(r.t) + '</span></summary>'
                 + '<div class="adr-book-in">' + (adrBookRun.open === r.n ? adrBookRowInnerHTML(r) : "") + '</div></details>';
         }).join("")
@@ -12614,6 +13068,7 @@
         if (adrBookRun.edit !== r.n) {
             return how + '<div class="adr-book-acts"><button type="button" id="adr044-book-row-edit-' + r.n + '">改一改</button>'
                 + '<button type="button" id="adr044-book-row-flip-' + r.n + '">' + (r.o ? "标成完了" : "标成没完") + '</button>'
+                + '<button type="button" id="adr044-book-row-love-' + r.n + '">' + (adrBookIsLove(r) ? "不算感情" : "算感情") + '</button>'
                 + '<button type="button" id="adr044-book-row-del-' + r.n + '">删掉</button></div>';
         }
         return '<label>日期</label><input type="text" class="adr-book-f" data-f="d" value="' + esc(r.d) + '" placeholder="原文没写">'
@@ -12623,12 +13078,12 @@
             + '<button type="button" id="adr044-book-row-back-' + r.n + '">不改了</button></div>';
     }
 
-    function adrBookSetHTMLAll(id, html) {
+    function adrBookSetHTMLAll(id, html, keep) {
         try {
             Array.prototype.slice.call(rootDoc().querySelectorAll("#" + id)).forEach(function (el) {
-                if (el.__adrBookHtml === html) return;
+                if (el.__adrBookHtml === html || (keep && el.querySelector(keep))) return;
                 var act = rootDoc().activeElement;
-                if (act && act !== el && el.contains(act) && String(act.tagName || "").toLowerCase() === "input") return;   // 正在里面打字，不重画
+                if (act && act !== el && el.contains(act) && /^(?:input|textarea)$/i.test(String(act.tagName || ""))) return;   // 正在里面打字，不重画
                 el.innerHTML = html;
                 el.__adrBookHtml = html;
             });
@@ -12650,13 +13105,15 @@
         var noteClass = checkClass === "adr048-check" ? "adr048-note" : "adr044-note";
         var s0 = adrBookRun.status || { text: "", color: "" };
         return adrxDrawerStart("book-main", "📒 账本 · 不走老路", true, true)
-            + '<div class="' + noteClass + '">隔几楼看一遍剧情，把大事记一笔。账只给你和她自己看，<b>主模型看不见，平时一个字都不占</b>。哪天又要开一场开过的运动会，她才给主模型递一两句，过几楼自动撤。</div>'
+            + '<div class="' + noteClass + '">隔几楼看一遍剧情，把大事记一笔。账只给你和她自己看，<b>主模型看不见</b>。又要开一场开过的运动会了，她才给主模型递一两句，过几楼自动撤。她只管外面的事，<b>两个人的感情怎么走她不插手</b>。</div>'
             + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-book-enabled"' + (st.bookEnabled === true ? " checked" : "") + '> 开着账本（每次看调一次统筹的 API）</label>'
             + '<label>每几楼看一次：<b id="adr044-book-every-val">' + adrBookEvery() + '</b> 楼</label>'
             + '<input type="range" id="adr044-book-every" min="' + ADR_BOOK_EVERY_MIN + '" max="' + ADR_BOOK_EVERY_MAX + '" step="1" value="' + adrBookEvery() + '">'
+            + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-book-years-on"' + (adrBookYearsOn() ? " checked" : "") + '> 顺便记年月和年纪</label>'
             + '<div class="' + actionsClass + '"><button type="button" id="adr044-book-now"' + (adrBookRun.busy ? " disabled" : "") + '>📒 现在看一眼</button><button type="button" id="adr044-book-stop"' + (adrBookRun.busy ? "" : " disabled") + '>打断</button></div>'
             + '<div class="adr044-template-status adr-book-status" id="adr044-book-status"' + (s0.color ? ' style="color:' + esc(s0.color) + '"' : '') + '>' + esc(s0.text) + '</div>'
             + '<div id="adr044-book-ear"></div>'
+            + '<div id="adr044-book-years"></div>'
             + '<div id="adr044-book-clash"></div>'
             + '<div class="adr-book-list" id="adr044-book-list"></div>'
             + '<div class="adr-book-fillbox ' + actionsClass + '" style="display:none!important"><button type="button" id="adr044-book-fill">从头补账</button></div>'
@@ -12690,6 +13147,8 @@
             adrCdSetValueSafe("adr044-book-preset", st.bookPreset || "");
             adrCdSetTextAll("adr044-book-preset-note", adrBookPresetNote());
             adrBookSetHTMLAll("adr044-book-ear", adrBookEarHTML(state));
+            adrCdSetCheckedSafe("adr044-book-years-on", adrBookYearsOn());
+            adrBookSetHTMLAll("adr044-book-years", adrBookYearsHTML(state), adrBookRun.yrEdit ? "textarea" : "");   // 正在改就不重画
             adrBookSetHTMLAll("adr044-book-clash", adrBookClashListHTML(state));
             adrBookSetHTMLAll("adr044-book-list", adrBookListHTML(state));
             adrBookRefreshFill(state);
@@ -12708,6 +13167,7 @@
                 adrBookDisarm();
                 adrBookRun.shown = ADR_BOOK_PAGE;
                 adrBookRun.open = adrBookRun.edit = 0;
+                adrBookRun.yrEdit = false;
                 adrBookRun.sumNote = "";
                 adrCdSetTextAll("adr044-book-sum-note", "");
                 if (!adrBookRun.busy) adrBookStatus("", "");
@@ -12743,6 +13203,9 @@
             adrBookRun.open = adrBookRun.edit = 0;
         } else if (what === "flip") {
             row.o = row.o ? 0 : 1;
+        } else if (what === "love") {
+            row.e = adrBookIsLove(row) ? 2 : 1;
+            if (row.e === 1 && state.ear && state.ear.n === n) state.ear = null;   // 正拿它提醒着，立刻撤下
         } else {
             var host = btn && btn.closest ? btn.closest(".adr-book-row") : null;
             if (!host) return;
@@ -12756,7 +13219,7 @@
         adrBookSaveState(state);
         adrBookBlur();
         adrBookSync("book-row");
-        adrBookStatus(what === "del" ? "删掉了" : (what === "flip" ? "改好了" : "存下了。你改过的这笔她不会再动"), "#8ed99d");
+        adrBookStatus(what === "del" ? "删掉了" : (what === "flip" ? "改好了" : (what === "love" ? (row.e === 1 ? "算感情的事：只记着，永远不拿它提醒主模型" : "不算感情：再走一遍她会提醒") : "存下了。你改过的这笔她不会再动")), "#8ed99d");
     }
 
     function adrBookPlainText(state) {
@@ -12821,8 +13284,15 @@
             return true;
         }
         if (id === "adr044-book-preset-reset") { save("bookPreset", ""); saveNow(); adrBookRefreshFields(); return true; }
-        var m = /^adr044-book-row-(edit|back|save|flip|del)-(\d+)$/.exec(id);
+        var m = /^adr044-book-row-(edit|back|save|flip|love|del)-(\d+)$/.exec(id);
         if (m) { adrBookRowAct(m[1], Number(m[2]), btn); return true; }
+        if (id === "adr044-book-yr-ask") {
+            adrBookRun.yrEdit = false;
+            adrBookJob(true, async function () { adrBookStatus(await adrBookYearsInner(), "#8ed99d"); return true; }).catch(function () {});
+            return true;
+        }
+        if (id === "adr044-book-yr-edit" || id === "adr044-book-yr-back") { adrBookRun.yrEdit = id === "adr044-book-yr-edit"; adrBookBlur(); adrBookRefreshFields(); return true; }
+        if (id === "adr044-book-yr-save") { adrBookYearsSave(btn); return true; }
         if (id.indexOf("adr044-book-drop-") === 0) {
             var key = id.slice("adr044-book-drop-".length), s2 = adrBookState();
             s2.clash.forEach(function (c) { if (c.k.replace(/[^\w]/g, "_") === key) c.s = "done"; });
@@ -12854,6 +13324,14 @@
                     adrCdTouch(el); save("bookEnabled", !!el.checked); saveNow();
                     adrBookSync("book-toggle");
                     adrBookStatus(el.checked ? "账本开了，写够 " + adrBookEvery() + " 楼她来看第一眼" : "账本关了：不看也不递话，记过的账都在", "#8ed99d");
+                });
+            });
+            each("adr044-book-years-on", function (el) {
+                tap(el);
+                el.addEventListener("change", function () {
+                    adrCdTouch(el); save("bookYears", !!el.checked); saveNow();
+                    adrBookSync("book-years-toggle");
+                    adrBookStatus(el.checked ? "记年月开了" : "不记年月了，给主模型带着的那句撤下了", "#8ed99d");
                 });
             });
             each("adr044-book-every", function (el) {
@@ -12919,7 +13397,7 @@
             now: adrBookNow, onMessage: adrBookOnMessage, parse: adrBookParse, parseRow: adrBookParseRow, parseJudge: adrBookParseJudge, state: adrBookState, saveState: adrBookSaveState, normState: adrBookNormState,
             window: adrBookWindow, rewind: adrBookRewind, since: adrBookSince, earText: adrBookEarText, earLeft: adrBookEarLeft, restore: adrBookRestoreFloat, summary: adrBookSummary, sumPick: adrBookSumPick, checkAll: adrBookCheckAll,
             fill: adrBookFill, fillTap: adrBookFillTap, fillPlan: adrBookFillPlan, counter: adrBookCounterInfo, run: adrBookRun, abort: adrBookAbort, button: adrBookHandleButtonId, refresh: adrBookRefreshFields, popup: adrBookPopupShow, chatChanged: adrBookOnChatChanged,
-            preset: ADR_BOOK_PRESET, judge: ADR_BOOK_JUDGE, rules: adrBookRules, frame: ADR_BOOK_FRAME, epKey: ADR_BOOK_EP_KEY, metaKey: ADR_BOOK_META_KEY
+            preset: ADR_BOOK_PRESET, judge: ADR_BOOK_JUDGE, rules: adrBookRules, frame: ADR_BOOK_FRAME, plainSay: ADR_BOOK_PLAIN_SAY, isLove: adrBookIsLove, date: adrBookDate, dateDiff: adrBookDateDiff, months: adrBookMonths, yearsText: adrBookYearsText, yearsNow: adrBookYearsNow, yearsAsk: ADR_BOOK_YEARS_ASK, epKey: ADR_BOOK_EP_KEY, metaKey: ADR_BOOK_META_KEY
         };
     } catch (eBookHook) {}
     // ================= 账本 模块结束 =================
