@@ -53,6 +53,7 @@ function build(opts) {
     win.toastr = { info(t) { toasts.push(t); }, success(t) { toasts.push(t); }, warning() {}, error() {} };
     win.fetch = async (url, init) => {
         const b = JSON.parse(init.body);
+        if (url === "/api/worldinfo/get") return { ok: true, status: 200, text: async () => JSON.stringify(disk[b.name] || { entries: {} }) };
         calls.push({ url: String(url), body: b, sys: b.messages[0].content, user: (b.messages[1] || {}).content || "", headers: init.headers });
         if (hang) await new Promise((res, rej) => {
             hang.resolve = res;
@@ -79,9 +80,21 @@ function build(opts) {
         event_types: { APP_READY: "app_ready", MESSAGE_RECEIVED: "message_received", MESSAGE_SENT: "message_sent", CHAT_CHANGED: "chat_changed", MESSAGE_UPDATED: "message_updated" }
     };
     if (!opts.noWorldApi) context.loadWorldInfo = async name => books[name] ? { entries: books[name] } : null;
+    // 能写的世界书：跟酒馆一样，读出来的是复印件，存的时候先换内存再存盘，存没存进去它不吭声
+    const disk = {}, saves = [], world = { drop: false, editor: [] };
+    if (opts.writable) {
+        const cache = {}, copy = x => JSON.parse(JSON.stringify(x));
+        Object.keys(books).forEach(n => { const es = {}; books[n].forEach((x, i) => { es[i] = Object.assign({ uid: i, disable: false }, x); }); cache[n] = { entries: es }; if (opts.originalData) cache[n].originalData = { entries: copy(Object.values(es)) }; disk[n] = copy(cache[n]); });
+        context.loadWorldInfo = async n => cache[n] ? copy(cache[n]) : null;
+        context.saveWorldInfo = async (n, data, now) => { saves.push({ n, now }); cache[n] = data; if (!world.drop) disk[n] = copy(data); };
+        context.reloadWorldInfoEditor = n => { world.editor.push(n); };
+        context.getRequestHeaders = () => ({ "X-CSRF-Token": "t" });
+        world.text = (n, u) => cache[n].entries[u].content;
+        world.set = (n, u, text) => { cache[n].entries[u].content = text; disk[n] = copy(cache[n]); };
+    }
     win.eval(SRC);
     return {
-        win, doc: win.document, chat, calls, toasts, context, handlers, eps, epLog, books,
+        win, doc: win.document, chat, calls, toasts, context, handlers, eps, epLog, books, disk, saves, world,
         st: () => extensionSettings[SET_KEY], meta: () => chatMetadata,
         book: () => win.__adrBookTest.state(),
         ear: () => (eps[EP] ? eps[EP].value : ""),
@@ -359,7 +372,7 @@ function sigOf(e, i) {
         ok(c && c.s === "open" && c.e === "大总结" && c.a === 3, "判了总结错、抄得出原文：记下来", JSON.stringify(c));
         const box = () => e.doc.querySelector("#adr044-auto-trigger-popup");
         ok(box() && box().getAttribute("data-kind") === "book" && box().textContent.indexOf("举办音乐会") >= 0 && box().textContent.indexOf("彩旗猎猎") >= 0, "弹窗：总结写的和原文写的摆在一起", box() && box().textContent);
-        ok(entries[0].content.indexOf("音乐会") >= 0, "她不碰世界书");
+        ok(entries[0].content.indexOf("音乐会") >= 0, "没有你的话，她不碰世界书");
         ok(e.T.button("adr044-book-ack") && !box() && e.book().clash[0].s === "seen", "点「知道了」才走");
         for (let i = 0; i < 5; i++) e.round(e.body(e.chat.length + 1));
         await e.T.now("t");
@@ -426,6 +439,128 @@ function sigOf(e, i) {
         ok(e.book().clash[0].s === "open" && !!e.doc.querySelector("#adr044-auto-trigger-popup"), "补完账，整份总结对一遍，错的照样弹");
     }
 
+    section("让霞改总结（v1.64.0）");
+    {
+        const BOOK = "星河的世界书";
+        const SUM = "# 前情\n- 2026年9月，满星订婚。而满阳之妹星星将嫁入陆家（星河）后子嗣姓陆；满阳点头。\n- 2月28日，学校举办音乐会，三班拿了第二。许念很高兴。";
+        const clash = (k, n, q2, src, why, s) => ({ k, n, a: 3, b: 3, e: "大总结", q: q2, src, why, s: s || "open" });
+        const C1 = () => clash("1:a", 1, "而满阳之妹星星将嫁入陆家（星河）后子嗣姓陆", "贺令妹今日新婚之喜", "总结写将嫁入，原文已经办完婚礼");
+        const C2 = () => clash("2:b", 2, "学校举办音乐会", "操场上彩旗猎猎", "总结写的是音乐会，原文是运动会");
+        const mk = (list, opts) => {
+            const e = quick(Object.assign({ rounds: 6, writable: true, books: { [BOOK]: [{ comment: "人物设定", content: "满星是满阳的妹妹。" }, { comment: "大总结", content: SUM }] } }, opts || {}));
+            seed(e, [row(1, 3, 3, "10月6日", "满星和陆星河大婚", "接亲 → 礼成"), row(2, 5, 5, "2月28日", "学校开运动会，三班第二", "检录 → 第二")], { clash: list });
+            e.box = () => e.doc.querySelector("#adr044-auto-trigger-popup");
+            e.b = id => e.doc.querySelector("#adr044-auto-trigger-popup #" + id);
+            e.sum = () => e.world.text(BOOK, 1);
+            e.press = async id => { e.T.button(id); await until(() => !e.T.run.fix.keys.length); };
+            e.T.popup();
+            return e;
+        };
+        let e = mk([C1(), C2()]);
+        ok(e.b("adr044-book-pfix").textContent === "让霞改" && e.b("adr044-book-ack").textContent === "我自己改（还有 1 处）", "弹窗两枚：让霞改、我自己改", e.box().textContent);
+        ok(e.calls.length === 0 && e.saves.length === 0, "没点之前她不碰世界书");
+        e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆");
+        const h = e.hangNext();
+        e.T.button("adr044-book-pfix"); await until(() => h.resolve);
+        ok(e.b("adr044-book-pfix").disabled && e.b("adr044-book-pfix").textContent === "在改…", "点了：按钮变成「在改…」，不能连点");
+        e.T.button("adr044-book-pfix"); e.release(); await until(() => !e.T.run.fix.keys.length);
+        ok(e.calls.length === 1, "只调用一次", String(e.calls.length));
+        ok(e.sum() === SUM.replace("将嫁入陆家", "已嫁入陆家"), "只换了那一句，别的一个字没动", e.sum());
+        ok(e.disk[BOOK].entries[1].content === e.sum() && e.saves.length === 1 && e.saves[0].now === true && e.world.editor[0] === BOOK, "马上存进世界书，世界书编辑页跟着刷新");
+        ok(e.disk[BOOK].entries[0].content === "满星是满阳的妹妹。", "别的条目没碰");
+        const u0 = e.calls[0].user;
+        ok(u0.indexOf("要改的这句：而满阳之妹星星将嫁入陆家（星河）后子嗣姓陆；") >= 0 && u0.indexOf("贺令妹今日新婚之喜") >= 0 && u0.indexOf("10月6日 | 满星和陆星河大婚") >= 0 && u0.length < 900, "交给她的只有那一句、前后文、原文作证、账上那笔，很短", u0.length + " " + u0);
+        ok(e.box().textContent.indexOf("改好了") >= 0 && e.box().textContent.indexOf("将嫁入") >= 0 && e.box().textContent.indexOf("已嫁入") >= 0 && !!e.b("adr044-book-pundo"), "弹窗里摆出原来和现在，能改回去", e.box().textContent);
+        await e.press("adr044-book-pundo");
+        ok(e.sum() === SUM && e.disk[BOOK].entries[1].content === SUM && e.calls.length === 1, "改回去：和原来一字不差，不花钱");
+        ok(e.book().clash[0].s === "seen" && e.box().textContent.indexOf("举办音乐会") >= 0, "改回去的留在账本页里，弹窗轮到下一处", JSON.stringify(e.book().clash));
+        e.setScript(() => "第1处：2月28日，学校开运动会，三班拿了第二");
+        await e.press("adr044-book-pfix");
+        ok(e.sum().indexOf("- 2月28日，学校开运动会，三班拿了第二。许念很高兴。") > 0, "行首的「- 」和句号她抄丢了也不会丢", e.sum());
+        e.T.button("adr044-book-ack");
+        ok(!e.box() && e.book().clash[1].s === "done", "点「好」收起来");
+
+        // 一起改
+        e = mk([C1(), C2()]);
+        e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；\n第2处 | 2月28日，学校开运动会，三班拿了第二。");
+        await e.press("adr044-book-fix-all");
+        ok(e.calls.length === 1 && e.saves.length === 1 && e.sum() === SUM.replace("将嫁入陆家", "已嫁入陆家").replace("举办音乐会", "开运动会"), "两处一起改：一次调用，存一次", e.sum());
+        ok(e.book().clash.every(c => c.s === "fixed") && !e.box(), "都改好了，弹窗收起");
+        for (let i = 0; i < 5; i++) e.round(e.body(e.chat.length + 1));
+        e.setScript(() => NONE + "\n【对总结】无");
+        await e.T.now("t");
+        ok(e.book().clash.every(c => c.s === "fixed"), "再看一眼，改好的还留着能改回去");
+        e.world.set(BOOK, 1, SUM.replace("举办音乐会", "开了运动会"));   // 总结插件拿自己那份盖了回去；第二处是用户又动过
+        for (let i = 0; i < 5; i++) e.round(e.body(e.chat.length + 1));
+        await e.T.now("t");
+        ok(e.book().clash[0].s === "open" && e.book().clash[1].s === "done", "写错的那句又被盖回来：再弹一次；自己又改过的：收起", JSON.stringify(e.book().clash));
+
+        // 她交回来的不能用
+        const bad = async (said, name) => {
+            const x = mk([C1()]); x.setScript(() => said);
+            await x.press("adr044-book-pfix");
+            ok(x.sum() === SUM && x.saves.length === 0 && x.book().clash[0].s === "open" && x.box().textContent.indexOf("总结没动") >= 0, name, x.box().textContent);
+            return x;
+        };
+        e = await bad("第1处 | 不改", "她说不改：不动，弹窗里说一声");
+        e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；");
+        await e.press("adr044-book-pfix");
+        ok(e.sum().indexOf("已嫁入") > 0, "再点一次，改成了");
+        await bad("好的，我来帮你改。", "没按格式写：不动");
+        await bad("第1处 | " + "满星嫁进了陆家，婚礼办得热闹。".repeat(12), "一句话改出一大段：不收");
+        await bad("第1处 | 而满阳之妹星星将嫁入陆家（星河）后子嗣姓陆。", "写错的字原封不动：不收");
+
+        // 酒馆没存进去
+        e = mk([C1()]); e.world.drop = true;
+        e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；");
+        await e.press("adr044-book-pfix");
+        ok(e.sum() === SUM && e.book().clash[0].s === "open" && /没存进去/.test(e.box().textContent), "酒馆没存进去也不吭声：自己读盘发现了，内存退回原样，如实说", e.box().textContent);
+        // API 坏了
+        e = mk([C1()]); e.setScript(() => 500);
+        await e.press("adr044-book-pfix");
+        ok(e.sum() === SUM && e.saves.length === 0 && /没做成/.test(e.box().textContent) && !e.b("adr044-book-pfix").disabled, "调用失败：世界书没动，还能再点", e.box().textContent);
+        // 改的时候总结被别人动了
+        e = mk([C1()]); e.setScript(() => { e.world.set(BOOK, 1, "整份重写过了。"); return "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；"; });
+        await e.press("adr044-book-pfix");
+        ok(e.sum() === "整份重写过了。" && e.saves.length === 0, "她在改的工夫总结被重写了：不拿旧的盖上去");
+        // 换了聊天
+        e = mk([C1()]); e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；");
+        const hh = e.hangNext(); e.T.button("adr044-book-pfix"); await until(() => hh.resolve);
+        e.switchChat("别的聊天", {}); e.release(); await until(() => !e.T.run.fix.keys.length);
+        ok(e.sum() === SUM && e.book().clash.length === 0 && !e.box(), "改到一半换了聊天：作废，不写进别的聊天");
+        // 从角色卡导进来的书带着底稿
+        e = mk([C1()], { originalData: true }); e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；");
+        await e.press("adr044-book-pfix");
+        ok(e.disk[BOOK].originalData.entries[1].content === e.sum() && e.sum().indexOf("已嫁入") > 0, "带底稿的书，底稿一起改");
+        // 酒馆太老、不给写
+        e = quick({ rounds: 6, books: { [BOOK]: [{ comment: "大总结", content: SUM }] } });
+        seed(e, [row(1, 3, 3, "", "大婚", "")], { clash: [C1()] }); e.T.popup();
+        ok(e.doc.querySelector("#adr044-book-ack").textContent === "知道了" && !e.doc.querySelector("#adr044-book-pfix"), "酒馆不给写世界书：没有「让霞改」，照旧自己改");
+
+        // 整句怎么凑
+        const cut = (raw, q2) => { const p = e.T.find(raw, q2), z = p && e.T.sentence(raw, p[0], p[1]); return z && raw.slice(z[0], z[1]); };
+        ok(cut("甲。他说：「二月二十八，音乐会。」乙。", "二月二十八音乐会") === "他说：「二月二十八，音乐会。」", "标点对不上也找得到；收尾的引号带上", cut("甲。他说：「二月二十八，音乐会。」乙。", "二月二十八音乐会"));
+        const long = "一二三四，".repeat(80) + "学校开音乐会，" + "五六七八，".repeat(80);
+        ok(cut(long, "学校开音乐会") === "学校开音乐会", "一大段没有句号：在逗号那儿停，不整段交出去", cut(long, "学校开音乐会"));
+        ok(cut("没有这句。", "学校开音乐会") == null, "找不到就是找不到");
+
+        // 面板里真的点一遍
+        e = build({ rounds: 6, writable: true, books: { [BOOK]: [{ comment: "大总结", content: SUM }] } });
+        seed(e, [row(1, 3, 3, "10月6日", "大婚", ""), row(2, 5, 5, "2月28日", "运动会", "")], { clash: [Object.assign(C1(), { s: "seen" }), Object.assign(C2(), { s: "seen" })] });
+        await boot(e);
+        const P = s => e.doc.querySelector("#adr048-popup-body " + s);
+        ok(P("#adr044-book-fix-1_a") && P("#adr044-book-drop-1_a") && P("#adr044-book-fix-all").textContent === "2 处一起改（1 次调用）", "面板里每处都有「让霞改」「不用管这处」，两处以上能一起改");
+        ok(e.text("adr044-book-ear") === "现在没有老路要提醒主模型。", "「没在跟主模型说话」换了说法，不和「一直带着」打架");
+        e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；");
+        click(e.win, P("#adr044-book-fix-1_a"));
+        await until(() => P("#adr044-book-undo-1_a"));
+        ok(e.world.text(BOOK, 0).indexOf("已嫁入") > 0 && P("#adr044-book-clash").textContent.indexOf("总结改好了 1 处") >= 0 && P("#adr044-book-clash").textContent.indexOf("总结写错了 1 处") >= 0, "点「让霞改」：改好的挪到下面，原来和现在都摆着", P("#adr044-book-clash").textContent);
+        ok(!e.doc.querySelector("#adr044-auto-trigger-popup"), "在面板里改的不另外弹窗");
+        click(e.win, P("#adr044-book-undo-1_a"));
+        await until(() => P("#adr044-book-fix-1_a"));
+        ok(e.world.text(BOOK, 0) === SUM, "面板里也能改回去");
+    }
+
     section("面板");
     {
         const rows = []; for (let i = 0; i < 45; i++) rows.push(row(i + 1, 2 * i + 1, 2 * i + 1, i % 2 ? "" : i + "日", "第" + i + "件事", "起 → 落" + i, i === 44));
@@ -449,8 +584,10 @@ function sigOf(e, i) {
         ok(PA(".adr-book-row")[0].open && !!P("#adr044-book-row-edit-45"), "还是同一把聊天，酒馆又报一次「换了聊天」：点开的那笔不会自己合上");
         await tick(520); click(W, P("#adr044-book-row-edit-45")); await until(() => P(".adr-book-f"));
         const f = PA(".adr-book-f"); f[0].value = "8月8日"; f[1].value = "我改过的事";
+        await tick(60); e.T.refresh();
+        ok(PA(".adr-book-f")[1] && PA(".adr-book-f")[1].value === "我改过的事", "正在改的那一笔，面板刷新不会把打好的字冲掉", PA(".adr-book-f")[1] && PA(".adr-book-f")[1].value);
         await tick(520); click(W, P("#adr044-book-row-save-45")); await until(() => e.book().rows[44].by === "hand");
-        ok(e.book().rows[44].t === "我改过的事" && e.book().rows[44].d === "8月8日" && !P(".adr-book-f") && PA(".adr-book-row")[0].textContent.indexOf("我改过的事") >= 0, "改一改、存下");
+        ok(e.book().rows[44].t === "我改过的事" && e.book().rows[44].d === "8月8日" && !P(".adr-book-f") && PA(".adr-book-row")[0].textContent.indexOf("我改过的事") >= 0, "改一改、存下", JSON.stringify([e.book().rows[44], !P(".adr-book-f"), PA(".adr-book-row")[0].textContent]));
         await tick(520); click(W, P("#adr044-book-row-flip-45")); await until(() => e.book().rows[44].o === 0);
         ok(e.book().rows[44].o === 0, "标成完了");
         await tick(520); click(W, P("#adr044-book-row-del-45")); await tick(60);

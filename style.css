@@ -7996,6 +7996,12 @@ html #adr048-popup-panel[data-arb-theme][data-arb-theme] #adr048-popup-body#adr0
     font-weight: 500 !important;
     letter-spacing: 3px !important;
 }
+/* v1.64.0 账本弹窗：两枚按钮并排靠右，要她动手的那枚亮一点 */
+#adr044-auto-trigger-popup .adr-book-popacts { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+#adr044-auto-trigger-popup#adr044-auto-trigger-popup .adr-book-popacts .adr044-lamp-quip-ack { margin: 12px 0 0 !important; min-height: 38px !important; letter-spacing: 1.5px !important; }
+#adr044-auto-trigger-popup#adr044-auto-trigger-popup .adr-book-popacts .adr-book-go { background: rgba(229, 184, 215, .24) !important; border-color: rgba(229, 184, 215, .6) !important; }
+#adr044-auto-trigger-popup#adr044-auto-trigger-popup .adr-book-popacts button:disabled { opacity: .5 !important; }
+#adr044-auto-trigger-popup#adr044-auto-trigger-popup .adr-book-oops { color: #ffb3a6 !important; -webkit-text-fill-color: #ffb3a6 !important; margin-top: 8px; }
 
 /* —— 楼里的剧场卡片：虚线灰盒子换成一片淡霞；颜色用半透明，深浅酒馆主题上都成立 —— */
 .mes_text details.arrebol-d-theater,
@@ -9574,6 +9580,9 @@ html #adr048-fab[data-adr-palette="ink"] .arb-fab-xq-ink { display: inline !impo
 :is(#adr048-popup-panel, #adr044-drawer, #adr044-auto-trigger-popup) .adr-book-badrow + .adr-book-badrow { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--adr-deck-line, rgba(128, 128, 128, .25)); }
 :is(#adr048-popup-panel, #adr044-drawer, #adr044-auto-trigger-popup) .adr-book-cl { font-size: 13px; line-height: 1.75; margin: 3px 0; word-break: break-word; }
 :is(#adr048-popup-panel, #adr044-drawer, #adr044-auto-trigger-popup) .adr-book-cl i { font-style: normal; font-size: 11px; opacity: .62; margin-right: 7px; }
+
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-cl b { font-weight: 600; }
+:is(#adr048-popup-panel, #adr044-drawer) .adr-book-badacts { display: flex; flex-wrap: wrap; gap: 8px; }
 
 :is(#adr048-popup-panel, #adr044-drawer) .adr-book-list {
     max-height: 420px;
