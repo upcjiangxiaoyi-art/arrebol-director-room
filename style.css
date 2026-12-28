@@ -7581,6 +7581,9 @@ html #adr044-drawer#adr044-drawer .adr-lamp-jump.adr-lamp-jump.adr-lamp-jump {
     font-size: 12px !important;
     font-weight: 600 !important;
 }
+/* v1.63.1 重 roll 靠最左，和右边两枚分开，拇指不碰错 */
+html #adr048-popup-panel[data-arb-theme] #adr048-popup-body#adr048-popup-body .adr-lamp-jump.adr-lamp-jump.adr-lamp-jump.adr-lamp-reroll,
+html #adr044-drawer#adr044-drawer .adr-lamp-jump.adr-lamp-jump.adr-lamp-jump.adr-lamp-reroll { margin-right: auto !important; }
 
 /* v1.56.1 对话区顶上那一行「前面还有 N 句」：一条细细的虚线胶囊，不抢戏 */
 html #adr048-popup-panel[data-arb-theme] #adr048-popup-body#adr048-popup-body#adr048-popup-body #adr044-lamp-thread-more#adr044-lamp-thread-more.adr-lamp-more,

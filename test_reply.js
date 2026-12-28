@@ -15,6 +15,7 @@ function ok(c, name, extra) {
 }
 function section(t) { console.log("\n── " + t + " ──"); }
 const tick = ms => new Promise(r => setTimeout(r, ms));
+async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 15000)) { try { if (f()) return true; } catch (x) {} await tick(15); } return false; }
 
 const ONE = "他这句明显是在试探你。我会这么回——\n[[回复]]\n我把伞往柜台里又推了半寸：「不当就不当。那它为什么在你这儿放了十年？」\n[[/回复]]\n这样把球踢回给他，他躲不掉。";
 const TWO = "两条路：\n[[回复]]\n「那我明天再来。」我转身就走，没回头。\n[[/回复]]\n这条是吊着他。\n[[回复]]\n我没接伞，只看着他：「你认得这把伞。」\n[[/回复]]\n这条直接摊牌，我更看好这条。";
@@ -24,7 +25,8 @@ function build(opts) {
     const dom = new JSDOM("<!doctype html><html><body><div id=\"chat\"></div><textarea id=\"send_textarea\"></textarea><div id=\"extensions_settings2\"></div></body></html>",
         { url: "https://example.org/", pretendToBeVisual: true, runScripts: "outside-only" });
     const win = dom.window; win.top = win;
-    const chat = [], extensionSettings = {}, chatMetadata = {}, handlers = {};
+    const chat = [], extensionSettings = {}, chatMetadata = opts.meta || {}, handlers = {};
+    Object.keys(opts.ls || {}).forEach(k => win.localStorage.setItem(k, opts.ls[k]));
     extensionSettings[SET_KEY] = Object.assign({
         activeTab: "lamp", lampMode: "gossip",
         plotApiEndpoint: "https://plot.example/v1", plotApiKey: "k-plot", plotModel: "plot-model"
@@ -40,7 +42,8 @@ function build(opts) {
     win.fetch = async (url, init) => {
         const body = JSON.parse(init.body);
         calls.push({ url: String(url), body });
-        const answer = script(calls.length, body);
+        const answer = await script(calls.length, body, init.signal);
+        if (typeof answer === "number") return { ok: false, status: answer, text: async () => "余额不足" };
         return { ok: true, status: 200, text: async () => JSON.stringify({ choices: [{ message: { content: answer } }] }) };
     };
     try { Object.defineProperty(win.navigator, "clipboard", { configurable: true, value: { writeText: async t => { if (opts.clipFail) throw new Error("denied"); copied.push(String(t)); } } }); } catch (e) {}
@@ -195,6 +198,136 @@ const click = (W, el) => el.dispatchEvent(new W.Event("click", { bubbles: true }
     e2.doc.getElementById("send_textarea").remove();
     await tick(500); click(e2.win, P2("#adr044-lamp-reply-input")); await tick(100);
     ok(P2("#adr044-lamp-chat-status").textContent.indexOf("没找到酒馆的输入框") === 0, "找不到酒馆输入框：说清楚，让你先用复制");
+
+    // ==== v1.63.1 关掉再打开、重新载入，框里的字还在；重 roll ====
+    const open = async opts => {
+        const x = build(opts);
+        x.doc.dispatchEvent(new x.win.Event("DOMContentLoaded")); await tick(500);
+        (x.handlers["app_ready"] || []).forEach(f => { try { f(); } catch (z) {} }); await tick(400);
+        x.reopen = async () => {   // 关掉浮窗再点浮标：浮窗每次都是重新建的
+            const old = x.doc.querySelector("#adr048-popup-panel");
+            if (old) old.remove();
+            click(x.win, x.doc.querySelector("#adr048-fab"));
+            await new Promise(r => x.win.setTimeout(r, 40));   // 点一下浮标排两次开窗，排在它们后面
+        };
+        await x.reopen();
+        x.P = s => x.doc.querySelector("#adr048-popup-body " + s);
+        x.box = () => x.P("#adr044-lamp-reply").value;
+        x.status = () => x.P("#adr044-lamp-chat-status").textContent;
+        x.msgs = () => (x.meta() ? x.meta().gossip.msgs : []);
+        x.idle = () => until(() => !x.P("#adr044-lamp-send").disabled);
+        x.tap = async id => { await tick(460); click(x.win, x.P("#" + id)); await tick(20); };   // 同一枚按钮 450ms 防连点
+        x.say = async text => { const n = x.calls.length; x.P("#adr044-lamp-input").value = text; await x.tap("adr044-lamp-send"); await until(() => x.calls.length > n); await x.idle(); };
+        x.roll = async () => { const n = x.calls.length; await x.tap("adr044-lamp-reroll"); await until(() => x.calls.length > n); await x.idle(); };
+        return x;
+    };
+
+    section("关掉浮窗再打开，替你写的回复还在");
+    {
+        const a = await open();
+        a.setScript(() => TWO);
+        await a.say("给我两个回法");
+        ok(a.box().indexOf("「那我明天再来。」") === 0, "她写好了，框里有字");
+        await a.reopen();
+        ok(!a.P("#adr044-lamp-reply-wrap").classList.contains("adr-lamp-hide") && a.box().indexOf("「那我明天再来。」") === 0, "关掉再打开：框里的字还在", JSON.stringify(a.box()));
+        await a.tap("adr044-lamp-reply-next");
+        await a.reopen();
+        ok(a.box().indexOf("我没接伞") === 0 && /第 2 \/ 2/.test(a.P("#adr044-lamp-reply-label").textContent), "翻到第二个回法再关：打开还是第二个", a.box());
+        a.P("#adr044-lamp-reply").value = "我没接伞。（改过）"; a.P("#adr044-lamp-reply").dispatchEvent(new a.win.Event("input", { bubbles: true }));
+        await a.reopen();
+        ok(a.box() === "我没接伞。（改过）", "你改的两笔也还在", a.box());
+        await a.tap("adr044-lamp-reply-copy"); await tick(30);
+        ok(a.copied[a.copied.length - 1] === "我没接伞。（改过）", "复制的就是框里这份");
+        await a.tap("adr044-lamp-reply-next"); await a.tap("adr044-lamp-reply-next");
+        ok(a.box().indexOf("我没接伞，只看着他") === 0, "翻一圈回来：是她的原话", a.box());
+        a.P("#adr044-lamp-reply").value = "切走之前改的"; a.P("#adr044-lamp-reply").dispatchEvent(new a.win.Event("input", { bubbles: true }));
+        // Safari 切到后台把页面收走，回来重新载入
+        const ls = {}; for (let i = 0; i < a.win.localStorage.length; i++) { const k = a.win.localStorage.key(i); ls[k] = a.win.localStorage.getItem(k); }
+        const b = await open({ meta: { arrebol_d_lamp: JSON.parse(JSON.stringify(a.meta())) }, ls });
+        ok(b.box() === "切走之前改的" && /第 2 \/ 2/.test(b.P("#adr044-lamp-reply-label").textContent), "整个页面重新载入：还是第二个回法，改的两笔也在", b.box());
+        b.setScript(() => ONE);
+        await b.say("再写一个");
+        ok(b.box() === R1, "她写了新的：换成新的，旧的改动不会盖上来", b.box());
+    }
+
+    section("蛐蛐：重 roll");
+    {
+        const a = await open();
+        const btn = a.P("#adr044-lamp-reroll");
+        ok(!!btn && !!a.doc.querySelector("#adr044-drawer #adr044-lamp-reroll"), "浮窗和抽屉里都有「重 roll」");
+        await a.tap("adr044-lamp-reroll");
+        ok(a.calls.length === 0 && /还没/.test(a.status()), "还没聊过：不发请求，说一声", a.status());
+
+        // 胡言乱语：换掉这一句
+        a.setScript(() => "锟斤拷锟斤拷");
+        await a.say("他是不是心虚");
+        const firstHist = JSON.stringify(a.calls[0].body.messages);
+        a.setScript(() => ONE);
+        await a.roll();
+        ok(a.msgs().length === 2 && a.msgs()[0].t === "他是不是心虚" && a.msgs()[1].t === ONE, "她胡说了一句：原地换成新的，你那句不用重打、也不重复", JSON.stringify(a.msgs().map(m => m.r + m.t.slice(0, 8))));
+        ok(JSON.stringify(a.calls[1].body.messages) === firstHist, "重 roll 发出去的和第一次一模一样：那句胡话不会带给她看");
+        ok(a.box() === R1, "新的一句里有回复：框里跟着换", a.box());
+
+        // 还在说的时候
+        let release; a.setScript(() => new Promise(r => { release = () => r("新的一句"); }));
+        await a.tap("adr044-lamp-reroll"); await until(() => a.calls.length === 3);
+        ok(a.P("#adr044-lamp-reroll").disabled && a.P("#adr044-lamp-thread").textContent.indexOf("他这句明显是在试探你") < 0, "正在重说：按钮按不动，旧的那句先收起来");
+        ok(a.msgs()[1].t === ONE, "新的没到之前，旧的还存着");
+        release(); await a.idle();
+        ok(a.msgs().length === 2 && a.msgs()[1].t === "新的一句", "到了才换");
+
+        // 重 roll 的时候没钱了
+        a.setScript(() => 402);
+        await a.roll();
+        ok(a.msgs().length === 2 && a.msgs()[1].t === "新的一句" && a.P("#adr044-lamp-thread").textContent.indexOf("新的一句") >= 0 && /原来那句还在/.test(a.status()), "重 roll 时没钱了：原来那句不丢", a.status());
+        // 重 roll 到一半打断
+        a.setScript((n, b, signal) => new Promise((res, rej) => { if (signal) signal.addEventListener("abort", () => { const x = new Error("aborted"); x.name = "AbortError"; rej(x); }); }));
+        const n0 = a.calls.length;
+        await a.tap("adr044-lamp-reroll"); await until(() => a.calls.length > n0); await a.tap("adr044-lamp-stop"); await a.idle();
+        ok(a.msgs().length === 2 && a.msgs()[1].t === "新的一句" && /原来那句还在/.test(a.status()), "重 roll 到一半打断：原来那句也不丢", a.status());
+
+        // 你说完她没接上（没钱了）
+        a.setScript(() => 402);
+        await a.say("那他还会来吗");
+        ok(a.msgs().length === 3 && a.msgs()[2].r === "u" && /没接上/.test(a.status()) && /重 roll/.test(a.status()), "没钱了没接上：状态行告诉你可以重 roll", a.status());
+        a.setScript(() => "会来的。");
+        await a.roll();
+        ok(a.msgs().length === 4 && a.msgs()[2].t === "那他还会来吗" && a.msgs()[3].t === "会来的。", "充好钱点重 roll：接着答你那句，不用重打", JSON.stringify(a.msgs().map(m => m.r + m.t.slice(0, 8))));
+        const h = a.calls[a.calls.length - 1].body.messages;
+        ok(h[h.length - 1].role === "user" && h[h.length - 1].content.split("那他还会来吗").length === 2, "发出去的最后一句是你的，只有一遍");
+
+        // 剧情又往前走了，重 roll 的还是当时那一楼
+        a.chat.push({ is_user: true, name: "江", mes: "我走了" }, { is_user: false, name: "沈砚", mes: "<content>第二天，雪停了。</content><report>雪停了。</report>" });
+        a.setScript(() => "他明天准来。");
+        await a.roll();
+        ok(/【本篇原文 · #1 /.test(JSON.stringify(a.calls[a.calls.length - 1].body.messages[0])) && a.msgs()[3].f === 1, "又出了新楼才重 roll：她看的还是你问那句时的那一楼");
+    }
+
+    section("自动蛐蛐的那句也能重 roll");
+    {
+        const a = await open({ settings: { lampAutoQuip: true } });
+        a.setScript(() => "@@##乱码");
+        await a.L().autoQuip("t", true);
+        ok(a.msgs().length === 2 && a.msgs()[1].auto === true, "她自己来了一句");
+        a.setScript(() => "他肯定认得这把伞！");
+        await a.tap("adr044-lamp-reroll"); await until(() => a.msgs()[1].t === "他肯定认得这把伞！");
+        ok(a.msgs().length === 2 && a.msgs()[1].auto === true && a.msgs()[1].t === "他肯定认得这把伞！" && a.msgs()[0].r === "n", "原地换掉，不多出一条", JSON.stringify(a.msgs()));
+        ok(JSON.stringify(a.calls[1].body.messages) === JSON.stringify(a.calls[0].body.messages), "发出去的和第一次一样，乱码不带给她看");
+        const pop = a.doc.querySelector("#adr044-auto-trigger-popup");
+        ok(!!pop && pop.textContent.indexOf("他肯定认得这把伞！") >= 0 && pop.textContent.indexOf("乱码") < 0, "小窗里那句也跟着换", pop && pop.textContent);
+        // 自动蛐蛐没钱了，留下一行 📵
+        a.chat.push({ is_user: true, name: "江", mes: "我走了" }, { is_user: false, name: "沈砚", mes: "<content>第二天，雪停了。</content>" });
+        a.setScript(() => 402);
+        await a.L().autoQuip("t", true);
+        ok(a.msgs().length === 3 && /📵/.test(a.msgs()[2].t), "没钱了：记一行没发出来");
+        await a.tap("adr044-lamp-reroll"); await until(() => a.calls.length === 4 && !/在看/.test(a.status()));
+        ok(a.msgs().filter(m => /📵/.test(m.t)).length === 1, "还是没钱：不会堆出一串 📵", JSON.stringify(a.msgs().map(m => m.t)));
+        a.setScript(() => "雪都停了，他还不来？");
+        await a.tap("adr044-lamp-reroll"); await until(() => a.msgs().some(m => m.t === "雪都停了，他还不来？"));
+        ok(!a.msgs().some(m => /📵/.test(m.t)) && a.msgs()[a.msgs().length - 1].f === 3, "充好钱重 roll：来了，那行 📵 收掉", JSON.stringify(a.msgs().map(m => m.t)));
+        await a.tap("adr044-lamp-mode-edit");
+        ok(a.P("#adr044-lamp-reroll").classList.contains("adr-lamp-hide"), "改稿模式里不露面");
+    }
 
     console.log("\n" + "═".repeat(32));
     console.log("通过 " + PASS + " · 失败 " + FAIL);
