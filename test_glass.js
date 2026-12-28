@@ -140,7 +140,7 @@ function build(saved, opts = {}) {
     } finally { o.close(); }
 
     // —— 八、样式表 ——
-    const part = css.slice(css.indexOf('v1.58.0 第十一套配色')).replace(/\/\*[\s\S]*?\*\//g, '');
+    const part = css.slice(css.indexOf('v1.58.0 第十一套配色'), css.indexOf('v1.61.0 十一套配色各有各的景')).replace(/\/\*[\s\S]*?\*\//g, '');
     check(part.length > 2000 && !/backdrop-filter/.test(part) && !/animation\s*:|@keyframes/.test(part) && !/filter:\s*blur/.test(part), '这一段样式：没有实时毛玻璃，没有新动画，没有实时模糊');
     check(/\.adr-glass-row \{ display: none; \}/.test(part), '「雾有多厚」平时藏着，只在这一套配色下露出来');
     check(part.split('}').filter(r => /\{/.test(r)).every(r => /glass/.test(r.split('{')[0])), '这一段每一条规则都只管「隔雾看霞」，碰不到另外十套');

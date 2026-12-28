@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.60.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.61.0｜ripple & GPT & Claude
+ * v1.61.0 十一套配色各有各的景：浮窗顶上一截、底下一截各一幅画（星河新月与河灯、樱枝与涟漪、珍珠月与珠链、白鹭与莲舟、霞纱与落日、薄纱结与烟、纸鸢与云海、墨竹与独钓、松枝与远山、流星、水珠），展开的分节、内嵌抽屉、放大编辑、浮标跟着配；全是静态的图，不加模糊不加动画（提议 江「小红霞是仙气飘飘的风格」；施工 Claude）
  * v1.60.0 你和角色的正文聊天，每次发最近多少轮给主模型自己订：共享设置里一个格子，默认 0 = 全带、不插手；填了数，更早的楼不发出去，楼本身一条不删，填回 0 又全带上。后台静默生成（酒馆自带的总结）不减。掌灯「往前读多少楼的摘要」出厂值 60 改成 0，和界面写的一致（提议 江「我和他的聊天能不能也自己订轮数丢」；施工 Claude）
  * v1.59.0 蛐蛐带多少轮聊天自己订：以前写死 300 条，超出的从最早一条删掉；现在记录一条不删，每次带最近几轮由格子说了算（默认 150 轮，和以前一样多；0 = 全部），格子底下写着存了几轮、下一句带几轮（提议 江「能不能开放格子自己订轮数」；施工 Claude）
  * v1.58.2 到点以后不再白等：楼写完本来 4.2 秒后就开工，期间撞上 9 秒一次的后台巡查会被掐掉重排、从头再等一遍，最多拖到 8.4 秒；现在楼已经写完就按原定时间开工，没收到写完的事件时照旧多等一段、不抢半楼（提议 江「把 test_settle 那条老问题也修了吧」；施工 Claude）
@@ -141,7 +142,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.60.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.61.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 两位导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的两份留作 _V1 / _V2：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     var EMOTION_PRESET = "你是 RP 情感导演。请阅读最近的聊天内容、跟组记录和用户补充信息，只看情感曲线与人设稳定，不写正文。\n\n先分清两种情况，再下判断：\n· 演法不同：主模型的演法和你预想的不一样，但从角色出发说得通。这不算出戏，顺着它找补，别拧回你想的那条路。\n· 真出戏：秒爱、秒软、秒承诺、隐藏深情化；把照顾写成占有，把心疼写成告白；替用户演了心理和选择；或者人设明显断了。这才修正。\n\n你要看的：\n1. 现在的关系走到了哪一步。\n2. 情绪温度是过热、过冷、空转，还是错拍。\n3. 角色照人设该怎么接住这份情绪。\n4. 接下来该升温、降温、维持、错拍，还是再等等。\n\n输出纪律（硬性）：\n· 每条意见都要落到一个演得出来的动作，或一句话的方向。「让他先问她吃了没，再绕回正题」合格；「放慢节奏」「注意分寸」这类口号不合格，不要写。\n· 不许只说别做什么。要提醒，就写成「别这样 → 换成这样」，最多两条。\n· 戏走得好好的，就判「维持」，只回【判断】那一行，别硬找毛病。\n· 不替用户决定行动。不写正文。不写分析过程。全文不超过 320 字。\n\n固定输出格式（用不上的栏目整栏不写）：\n【验收】\n有此前指导才写，一句：上次的方向是执行了、没执行，还是执行过头。连着两次没执行，这次换一种说法，别原话重复。\n\n【判断】\n维持 / 找补 / 修正（三选一）\n\n【这几楼】\n只管接下来两三楼的事，过后会自动撤下。\n\n【长期边界】\n要一直守的人设与关系边界。它会一直挂着，所以每次都写全，哪怕和上次一样。\n\n【换个写法】\n别这样 → 换成这样";
@@ -14905,6 +14906,7 @@
                 + '<linearGradient id="pkARB-bg" x1="0" y1="0" x2="1" y2="1"><stop class="arb-fab-stop-a" offset="0" stop-color="#2b2f5c"/><stop class="arb-fab-stop-b" offset=".38" stop-color="#55609e"/><stop class="arb-fab-stop-c" offset=".72" stop-color="#8f8fd0"/><stop class="arb-fab-stop-d" offset="1" stop-color="#c9b3e6"/></linearGradient>'
                 + '<linearGradient id="pkARB-sheen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".50"/><stop offset=".45" stop-color="#fff" stop-opacity=".04"/><stop offset="1" stop-color="#fff" stop-opacity=".16"/></linearGradient>'
                 + '<linearGradient id="pkARB-river" x1="0" y1="0" x2="1" y2="0"><stop class="arb-fab-river-a" offset="0" stop-color="#fff" stop-opacity="0"/><stop class="arb-fab-river-b" offset=".5" stop-color="#fff" stop-opacity=".9"/><stop class="arb-fab-river-c" offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+                + '<radialGradient id="pkARB-pearl" cx=".36" cy=".3" r=".75"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#fbeef8"/><stop offset=".7" stop-color="#d9c8ee"/><stop offset="1" stop-color="#b9b4e2"/></radialGradient>'
                 + '<clipPath id="pkARB-clip"><rect x="1" y="1" width="118" height="42" rx="21"/></clipPath>'
                 + '</defs>'
                 + '<rect class="arb-fab-shell" x="1" y="1" width="118" height="42" rx="21" fill="url(#pkARB-bg)" stroke="#ffffff" stroke-opacity=".55"/>'
@@ -14937,6 +14939,70 @@
                 + '<g class="arb-fab-art arb-fab-art-ink" display="none">'
                 + '<circle class="arb-fab-ink-dot" cx="18" cy="22" r="4.4" fill="#111"/>'
                 + '<circle class="arb-fab-ink-ring" cx="102" cy="22" r="3.9" fill="none" stroke="#111" stroke-width="1.2"/>'
+                + '</g>'
+                // v1.61.0 其余几套也各有一点小景，和浮窗里那幅对得上：静的，压在河上面、字下面，左右两头，不碰中间三个字。
+                // 平时都藏着（display="none"），style.css 按配色只亮一套。绯霞的星屑在上面，没动。
+                // 一弯月、几颗星，左边漂着一盏河灯
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-dusk" display="none" clip-path="url(#pkARB-clip)">'
+                + '<path d="M101.6 6.4a6.2 6.2 0 1 0 4.4 9.2A5.3 5.3 0 0 1 101.6 6.4Z" fill="#fff6e6"/><path d="M110.4 7Q110.7 9.3 113 9.6Q110.7 9.9 110.4 12.2Q110.1 9.9 107.8 9.6Q110.1 9.3 110.4 7Z" fill="#fff"/><path d="M89.6 6.8Q89.8 8.4 91.4 8.6Q89.8 8.8 89.6 10.4Q89.4 8.8 87.8 8.6Q89.4 8.4 89.6 6.8Z" fill="#fff" opacity=".85"/>'
+                + '<path d="M14.6 14.4h0M35 15h0M88 18h0" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".85"/><path d="M30 8.6h0M107 22h0" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".85"/><g transform="translate(21 25) scale(.62)"><path d="M0 -9C-3.4 -4 -3.4 1 0 5C3.4 1 3.4 -4 0 -9Z" fill="#fff1e6"/>'
+                + '<path d="M-1.4 5C-8 3 -10 -2 -9.4 -6.4C-5 -5 -2 -1 -1.4 5ZM1.4 5C8 3 10 -2 9.4 -6.4C5 -5 2 -1 1.4 5Z" fill="#ffd0dc"/><path d="M-3 5.6C-10 7 -15 3 -16.4 -.6C-10 -1.4 -5 1.4 -3 5.6ZM3 5.6C10 7 15 3 16.4 -.6C10 -1.4 5 1.4 3 5.6Z" fill="#e3bdf0"/></g>'
+                + '</g>'
+                // 右边一枝樱，花瓣往左飘
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-sunset" display="none" clip-path="url(#pkARB-clip)">'
+                + '<g transform="translate(100 14.4) rotate(8) scale(0.74)" fill="#fff"><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z"/><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(72)"/><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(144)"/>'
+                + '<path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(216)"/><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(288)"/><circle r="1.9" fill="#ee7f97"/></g><g transform="translate(110.6 22.6) rotate(40) scale(0.42)" fill="#fff"><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z"/>'
+                + '<path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(72)"/><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(144)"/><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(216)"/><path d="M0 0C-3.6 -2.6 -4.6 -7 -2.1 -9.4L0 -8L2.1 -9.4C4.6 -7 3.6 -2.6 0 0Z" transform="rotate(288)"/>'
+                + '<circle r="1.9" fill="#ee7f97"/></g><path d="M0 0C-4 -3 -4.4 -8 -1.6 -10.4L0 -9L1.8 -10.2C4.2 -7.6 3.6 -2.8 0 0Z" fill="#f58fa6" transform="translate(20 18) rotate(60) scale(0.5)"/><path d="M0 0C-4 -3 -4.4 -8 -1.6 -10.4L0 -9L1.8 -10.2C4.2 -7.6 3.6 -2.8 0 0Z" fill="#f58fa6" transform="translate(32.6 25.4) rotate(150) scale(0.42)"/>'
+                + '<path d="M0 0C-4 -3 -4.4 -8 -1.6 -10.4L0 -9L1.8 -10.2C4.2 -7.6 3.6 -2.8 0 0Z" fill="#fff" transform="translate(27 10.4) rotate(20) scale(0.36)"/><path d="M0 0C-4 -3 -4.4 -8 -1.6 -10.4L0 -9L1.8 -10.2C4.2 -7.6 3.6 -2.8 0 0Z" fill="#f58fa6" transform="translate(89 27) rotate(100) scale(0.36)"/>'
+                + '</g>'
+                // 一轮珍珠月，左边垂一道珠链
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-pearl" display="none" clip-path="url(#pkARB-clip)">'
+                + '<circle cx="101" cy="14.6" r="9" fill="#fff" opacity=".4"/><circle cx="101" cy="14.6" r="6" fill="url(#pkARB-pearl)"/><circle cx="9" cy="7" r="1" fill="url(#pkARB-pearl)"/><circle cx="10.2" cy="9.3" r="1" fill="url(#pkARB-pearl)"/><circle cx="11.6" cy="11.6" r="1.1" fill="url(#pkARB-pearl)"/><circle cx="13.2" cy="13.9" r="1.2" fill="url(#pkARB-pearl)"/><circle cx="14.9" cy="15.9" r="1.3" fill="url(#pkARB-pearl)"/>'
+                + '<circle cx="17.2" cy="18.1" r="1.5" fill="url(#pkARB-pearl)"/><circle cx="20.5" cy="19.9" r="1.8" fill="url(#pkARB-pearl)"/><circle cx="24.7" cy="20" r="2" fill="url(#pkARB-pearl)"/><circle cx="28.5" cy="17.8" r="1.8" fill="url(#pkARB-pearl)"/><circle cx="31.5" cy="14.8" r="1.6" fill="url(#pkARB-pearl)"/><circle cx="33.6" cy="11.7" r="1.4" fill="url(#pkARB-pearl)"/>'
+                + '<circle cx="35.3" cy="8.9" r="1.2" fill="url(#pkARB-pearl)"/><circle cx="36.7" cy="6.2" r="1.1" fill="url(#pkARB-pearl)"/><circle cx="38" cy="3.7" r="1" fill="url(#pkARB-pearl)"/><path d="M111 6.4Q111.3 8.1 113 8.4Q111.3 8.7 111 10.4Q110.7 8.7 109 8.4Q110.7 8.1 111 6.4Z" fill="#fff"/><path d="M89 9h0M110.6 23h0" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>'
+                + '</g>'
+                // 三只白鹭
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-celadon" display="none" clip-path="url(#pkARB-clip)">'
+                + '<g fill="#fff"><g transform="translate(101 19) rotate(-10) scale(.5)"><path d="M-2 -1.4C-10 -8 -13 -15 -11 -25C-5 -19 1 -11 4.4 -1.6Z" opacity=".8"/><path d="M-3 -.8C-3.6 -11 2 -20 12.6 -26.4C12 -20 13.4 -18 11.6 -14.4C12 -11 10.6 -9.4 10 -7C9.8 -4 8.6 -2 7.6 0Z"/>'
+                + '<path d="M-19.6 -1.2L-13 -2.6C-11.4 -4.2 -9.4 -3.6 -8.6 -2.2C-7.4 .2 -5.4 -1.8 -3 -2C2.4 -2.8 7.4 -1 10 1L22.4 4.4L9.6 3C4 5 -2.4 4.4 -6 1.6C-8.6 1 -10.6 .4 -11.6 -1.2Z"/></g><g transform="translate(23 20) rotate(-12) scale(.36)"><path d="M-2 -1.4C-10 -8 -13 -15 -11 -25C-5 -19 1 -11 4.4 -1.6Z" opacity=".8"/>'
+                + '<path d="M-3 -.8C-3.6 -11 2 -20 12.6 -26.4C12 -20 13.4 -18 11.6 -14.4C12 -11 10.6 -9.4 10 -7C9.8 -4 8.6 -2 7.6 0Z"/><path d="M-19.6 -1.2L-13 -2.6C-11.4 -4.2 -9.4 -3.6 -8.6 -2.2C-7.4 .2 -5.4 -1.8 -3 -2C2.4 -2.8 7.4 -1 10 1L22.4 4.4L9.6 3C4 5 -2.4 4.4 -6 1.6C-8.6 1 -10.6 .4 -11.6 -1.2Z"/></g><g transform="translate(36.4 9.4) rotate(-8) scale(.18)">'
+                + '<path d="M-2 -1.4C-10 -8 -13 -15 -11 -25C-5 -19 1 -11 4.4 -1.6Z" opacity=".8"/><path d="M-3 -.8C-3.6 -11 2 -20 12.6 -26.4C12 -20 13.4 -18 11.6 -14.4C12 -11 10.6 -9.4 10 -7C9.8 -4 8.6 -2 7.6 0Z"/><path d="M-19.6 -1.2L-13 -2.6C-11.4 -4.2 -9.4 -3.6 -8.6 -2.2C-7.4 .2 -5.4 -1.8 -3 -2C2.4 -2.8 7.4 -1 10 1L22.4 4.4L9.6 3C4 5 -2.4 4.4 -6 1.6C-8.6 1 -10.6 .4 -11.6 -1.2Z"/></g></g>'
+                + '</g>'
+                // 落日半沉在河面上，花瓣两片
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-wine" display="none" clip-path="url(#pkARB-clip)">'
+                + '<circle cx="100" cy="27" r="13" fill="#ffb59c" opacity=".28"/><path d="M91.4 27.4a8.6 8.6 0 0 1 17.2 0Z" fill="#ffd2b4"/><path d="M93 30.4h14M95.4 33h9M97.6 35.6h5" stroke="#ffd2b4" stroke-width="1" stroke-linecap="round" opacity=".75"/><path d="M0 0C-4 -3 -4.4 -8 -1.6 -10.4L0 -9L1.8 -10.2C4.2 -7.6 3.6 -2.8 0 0Z" fill="#f0809f" transform="translate(20.4 15.4) rotate(70) scale(0.46)"/>'
+                + '<path d="M0 0C-4 -3 -4.4 -8 -1.6 -10.4L0 -9L1.8 -10.2C4.2 -7.6 3.6 -2.8 0 0Z" fill="#f0809f" transform="translate(31 25) rotate(200) scale(0.4)"/><path d="M0 0C-4 -3 -4.4 -8 -1.6 -10.4L0 -9L1.8 -10.2C4.2 -7.6 3.6 -2.8 0 0Z" fill="#ffc3d2" transform="translate(88.6 11) rotate(20) scale(0.34)"/><path d="M16 25.6q2.6 -2.6 4.6 -.3q2.6 -2.2 5 -.2" fill="none" stroke="#ffd3dd" stroke-width=".9" stroke-linecap="round"/>'
+                + '</g>'
+                // 右边一枚薄纱结，左边一枝满天星
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-morandi" display="none" clip-path="url(#pkARB-clip)">'
+                + '<g transform="translate(100 14)" fill="#fff" fill-opacity=".5" stroke="#7d5759" stroke-width=".7" stroke-linejoin="round"><path d="M0 0C-5 -8 -13 -8 -12.6 -2C-12.4 4 -5 4 0 0ZM0 0C5 -8 13 -8 12.6 -2C12.4 4 5 4 0 0Z"/><path d="M-.6 1C-3 6 -7 8 -11.4 12M.8 1C3 6 7 7 10 12M-9.6 -2.2C-6 -3 -3 -2 0 0C3 -2 6 -3 9.6 -2.2" fill="none"/><ellipse rx="1.9" ry="2.3" fill="#f2e3e6" fill-opacity="1"/></g>'
+                + '<path d="M24 28C23 20 22 14 25 7M23.4 19C19 16 17 14 15.6 11M23.2 21C28 18 30 16 32.6 13" fill="none" stroke="#7d5759" stroke-width=".7" stroke-linecap="round"/><path d="M19.4 15.2h0M28.8 16.4h0" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M15.4 10.6h0M33 12.6h0" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/><path d="M25 6.6h0" stroke="#fff" stroke-width="3" stroke-linecap="round"/>'
+                + '</g>'
+                // 一只蝴蝶纸鸢，左边一朵云
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-skyrose" display="none" clip-path="url(#pkARB-clip)">'
+                + '<g transform="translate(100 15) rotate(-14) scale(.36)"><path d="M1 -1C6 -16 24 -27 36 -23C42 -14 30 0 3 2Z" fill="#ffe9f0"/><path d="M2 2C16 1 27 7 26 16C21 23 9 17 1 5Z" fill="#c3d0f6"/><path d="M1 -1C6 -16 24 -27 36 -23C42 -14 30 0 3 2M2 2C16 1 27 7 26 16C21 23 9 17 1 5M3 0C14 -7 24 -14 33 -20" fill="none" stroke="#b83c64" stroke-width="1.6" stroke-linecap="round"/><g transform="scale(-1 1)">'
+                + '<path d="M1 -1C6 -16 24 -27 36 -23C42 -14 30 0 3 2Z" fill="#ffe9f0"/><path d="M2 2C16 1 27 7 26 16C21 23 9 17 1 5Z" fill="#c3d0f6"/><path d="M1 -1C6 -16 24 -27 36 -23C42 -14 30 0 3 2M2 2C16 1 27 7 26 16C21 23 9 17 1 5M3 0C14 -7 24 -14 33 -20" fill="none" stroke="#b83c64" stroke-width="1.6" stroke-linecap="round"/></g><path d="M0 -6C2.6 -3 2.6 6 0 12C-2.6 6 -2.6 -3 0 -6Z" fill="#a83a5f"/></g>'
+                + '<path d="M101 20C100 26 94 25 90 28" fill="none" stroke="#fff" stroke-width=".8" stroke-linecap="round"/><g fill="#fff"><path d="M12 25a4.4 4.4 0 0 1 3 -7.6a5.6 5.6 0 0 1 10.6 -1.6a4 4 0 0 1 6.4 3.4a3 3 0 0 1 -.6 5.8Z" opacity=".86"/></g><path d="M35 9h0M17 9.4h0M110.6 24h0" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/>'
+                + '</g>'
+                // 玻璃上几颗水珠
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-glass" display="none" clip-path="url(#pkARB-clip)">'
+                + '<circle cx="20.6" cy="17" r="3.8" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/><path d="M18.5 15.9a2.7 2.7 0 0 1 1.9 -1.5" stroke="#fff" stroke-width="1" stroke-linecap="round" fill="none"/><circle cx="30.4" cy="9.6" r="1.9" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/>'
+                + '<path d="M29.4 9a1.3 1.3 0 0 1 .9 -.8" stroke="#fff" stroke-width=".6" stroke-linecap="round" fill="none"/><circle cx="29" cy="24" r="1.4" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/><path d="M28.2 23.6a1 1 0 0 1 .7 -.6" stroke="#fff" stroke-width=".6" stroke-linecap="round" fill="none"/>'
+                + '<circle cx="13" cy="24.6" r="1.5" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/><path d="M12.2 24.2a1 1 0 0 1 .8 -.6" stroke="#fff" stroke-width=".6" stroke-linecap="round" fill="none"/><circle cx="101" cy="13.4" r="3.4" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/>'
+                + '<path d="M99.1 12.4a2.4 2.4 0 0 1 1.7 -1.4" stroke="#fff" stroke-width=".9" stroke-linecap="round" fill="none"/><circle cx="109.6" cy="20.4" r="2" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/><path d="M108.5 19.8a1.4 1.4 0 0 1 1 -.8" stroke="#fff" stroke-width=".6" stroke-linecap="round" fill="none"/>'
+                + '<circle cx="92" cy="20.6" r="1.5" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/><path d="M91.2 20.2a1 1 0 0 1 .8 -.6" stroke="#fff" stroke-width=".6" stroke-linecap="round" fill="none"/><circle cx="91" cy="8" r="1.2" fill="#fff" fill-opacity=".3" stroke="#fff" stroke-opacity=".9" stroke-width=".7"/>'
+                + '<path d="M90.3 7.6a.8 .8 0 0 1 .6 -.5" stroke="#fff" stroke-width=".6" stroke-linecap="round" fill="none"/>'
+                + '</g>'
+                // 松枝从右上探进来，几点萤火（原来的山脊和月还在）
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-pine" display="none" clip-path="url(#pkARB-clip)">'
+                + '<path d="M118 2C111 7 106 12 102 17C99 21 97 23 95 25.4" fill="none" stroke="#0a1714" stroke-width="1.3" stroke-linecap="round"/>'
+                + '<path d="M102 17q-.6 3.8 -2.4 6.6M102 17q-1.6 3.2 -4.6 6M102 17q-2.5 2.3 -5.9 4.2M102 17q-3 1.2 -7.3 2.3M102 17q-3.2 0 -7.7 0M102 17q-3 -1.2 -6.4 -2M102 17q-2.5 -2.3 -5.4 -3.8M102 17q-1.6 -3.2 -4.9 -6.4M102 17q-.6 -3.8 -2.4 -6.6M108 9q-1.2 3.5 -3.5 6.1M108 9q-2.2 2.6 -6.3 5.5M108 9q-2.9 1.5 -6.9 2.8M108 9q-3.2 .3 -8.1 .5M108 9q-3.1 -1 -7.2 -1.9M108 9q-2.5 -2.2 -6.4 -4.3M108 9q-1.6 -3.2 -4.2 -5.4M108 9q-.5 -3.8 -2.5 -7.3M108 9q.8 -4 0 -8.2M96 24.4q.2 3.4 -1.1 6.5M96 24.4q-.9 3.1 -3.3 6.1M96 24.4q-1.8 2.4 -5 4.6M96 24.4q-2.4 1.4 -5.3 2.4M96 24.4q-2.7 .3 -6.9 .7M96 24.4q-2.6 -.8 -6.5 -1.5M96 24.4q-2.2 -1.8 -5.3 -3.2M96 24.4q-1.4 -2.7 -3.7 -4.4" fill="none" stroke="#9cc7b2" stroke-width=".7" stroke-linecap="round"/>'
+                + '<path d="M36 10h0M34 27h0M86 30h0" stroke="#f3e6bd" stroke-width="1.2" stroke-linecap="round"/>'
+                + '</g>'
+                // 墨点和空圈底下，一抹很淡的远山
+                + '<g class="arb-fab-art arb-fab-xq arb-fab-xq-ink" display="none" clip-path="url(#pkARB-clip)">'
+                + '<path d="M0 42.8Q6 41.9 9 41.1Q12 40.3 14 39.6Q16 39 20 40.3Q24 41.5 27 41.1Q30 40.7 33 39.8Q36 38.8 40 37.4Q44 36 46 36.7Q48 37.5 51 38.6Q54 39.8 57 39Q60 38.2 63 36.9Q66 35.7 69 33.9Q72 32.1 74 30.5Q76 29 80 31.8Q84 34.6 87 35.9Q90 37.3 93 38Q96 38.8 100 36.9Q104 35 106 36Q108 37 111 38.4Q114 39.9 117 40.7L120 41.5V44H0Z" fill="#111" opacity=".13"/>'
                 + '</g>'
                 + '<text class="arb-fab-word" x="60" y="22" text-anchor="middle" font-size="13.5" font-weight="600" fill="#f5f4ff" letter-spacing="3.2" font-family="-apple-system,sans-serif">ARB</text>'
                 + '</svg>';
