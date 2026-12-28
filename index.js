@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.64.1｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.64.2｜ripple & GPT & Claude
+ * v1.64.2 修「改回去」：同一条总结里有两句一模一样的，会退错一句还说成功。现在记住她改的是哪一处，证明不了是那句就不动、如实说；同一句错写两回的，改完一句接着告诉你另一句（漏洞由江转来的 GPT bot 用虚构条目复现；施工 Claude）
  * v1.64.1 年纪那一句只当事实核对：主模型拿到以后老在正文里念「二十四岁……如今三十二岁」，补一句别刻意提、别强调（提议 江「仅仅是事实校对，不要在正文里刻意强调年龄之类的」；施工 Claude）
  * v1.64.0 让霞改总结：她发现世界书里的总结写错了，弹窗上多一枚「让霞改」，一次调用，只换错的那一句，存完读一遍核实，能改回去；不点就还是你自己改（提议 江「让霞发现不对和用户说了，直接让霞自己去改，也可以不调用，用户手动改」；施工 Claude）
  * v1.63.1 蛐蛐两处：加一枚「重 roll」，她胡说了就原地换一句，没钱没接上就接着答你那句、不用重打，新的没到之前旧的不丢；她替你写的回复，关掉浮窗再打开框里就空了，修好，翻到第几个回法、改过的两笔也都留着（提议 江「重 roll 一下」「我退出，粘贴框就没东西了，就得我一直守着页面」；施工 Claude）
@@ -147,7 +148,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.64.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.64.2";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -11850,6 +11851,7 @@
             clash: (Array.isArray(o.clash) ? o.clash : []).filter(function (c) { return c && c.k; })
                 .map(function (c) { return { k: String(c.k), n: adrBookInt(c.n, 0), a: adrBookInt(c.a, 0), b: adrBookInt(c.b, 0), e: String(c.e || ""), q: String(c.q || ""), src: String(c.src || ""), why: String(c.why || ""),
                     w: String(c.w || ""), u: String(c.u || ""), o: String(c.o || ""), z: String(c.z || ""),   // v1.64.0 她改过的：哪本世界书、哪一条、原来那句、改成了什么
+                    at: adrBookInt(c.at, -1), h: String(c.h || ""), l: adrBookInt(c.l, 0), y: c.y ? 1 : 0,   // v1.64.2 那句在第几个字、那一条当时的指纹和字数、当时是不是独一句
                     s: ["open", "seen", "done"].indexOf(c.s) >= 0 || (c.s === "fixed" && c.o && c.z) ? c.s : "done" }; }).slice(-ADR_BOOK_CLASH_MAX),
             sum: { seen: seen, to: Number.isFinite(Number(sum.to)) && sum.to != null ? Number(sum.to) : -1, init: !!sum.init },
             yr: adrBookNormYears(o.yr)
@@ -12059,13 +12061,13 @@
     async function adrBookSummary() {
         var c = ctx(), ch = getCurrentCharacterObject(), names = adrBookWorldNames(), out = { entries: [], all: [], books: [] };
         var keys = adrBookSumNames().map(function (s) { return s.toLowerCase(); });
-        function take(book) {
+        function take(book, from) {
             adrBookEntryList(book).forEach(function (en) {
                 if (!en || en.disable === true || en.enabled === false) return;
                 var title = String(en.comment || en.name || "").trim();
                 var text = String(en.content || "").trim();
                 if (!text) return;
-                var it = { name: title, text: text };
+                var it = { name: title, text: text, w: from || "", u: String(en.uid != null ? en.uid : ""), raw: String(en.content || "") };
                 out.all.push(it);
                 if (title && keys.some(function (k) { return title.toLowerCase().indexOf(k) >= 0; })) out.entries.push(it);
             });
@@ -12074,7 +12076,7 @@
             for (var i = 0; i < names.length; i++) {
                 try {
                     var data = await c.loadWorldInfo(names[i]);
-                    if (data && data.entries) { out.books.push(names[i]); take(data); }
+                    if (data && data.entries) { out.books.push(names[i]); take(data, names[i]); }
                 } catch (e3) {}
             }
         }
@@ -12918,16 +12920,19 @@
         var norm = entries.map(function (e) { return adrBookNorm(e.text); });
         state.clash.forEach(function (c) {
             if (c.s === "fixed") {
-                if (entries.some(function (e) { return e.text.indexOf(c.z) >= 0; })) return;
-                // 改好的那句不见了。写错的又回来了＝总结插件拿它自己那份盖了回去，得再告诉你一次；不然就是你后来又改过，收起
-                if (norm.some(function (t) { return adrBookQuoted(c.q, t); })) { c.s = "open"; c.w = c.u = c.o = c.z = ""; } else adrBookClashClose(c);
+                var en = entries.filter(function (e) { return e.w === c.w && e.u === c.u; })[0], at = en ? adrBookPlace(en.raw, c.z, c) : -1;
+                if (at >= 0) return;
+                // 改好的那句不见了（或者说不准还在不在）。写错的又回来了＝总结插件拿它自己那份盖了回去，得再告诉你一次；不然就是你后来又改过，收起
+                var back = norm.some(function (t) { return adrBookQuoted(c.q, t); }) && !state.clash.some(function (x) { return x !== c && x.q === c.q && (x.s === "open" || x.s === "seen"); });
+                if (back) { c.s = "open"; adrBookUnfix(c); } else if (at === -1) adrBookClashClose(c);
                 return;
             }
             if (c.s !== "done" && !norm.some(function (t) { return adrBookQuoted(c.q, t); })) adrBookClashClose(c);
         });
     }
 
-    function adrBookClashClose(c) { c.s = "done"; c.q = c.src = c.why = c.w = c.u = c.o = c.z = ""; }
+    function adrBookUnfix(c) { c.w = c.u = c.o = c.z = c.h = ""; c.at = -1; c.l = c.y = 0; }
+    function adrBookClashClose(c) { c.s = "done"; c.q = c.src = c.why = ""; adrBookUnfix(c); }
 
     // ---- v1.64.0 让霞改总结 ----
     // 用户点了才动世界书。她只交回改好的那一句，程序拿它换掉原来那一句，别的一个字不碰；原句留着，随时改回去。
@@ -13003,7 +13008,7 @@
                     var span = adrBookSentence(raw, hit[0], hit[1]);
                     var same = spots.filter(function (p) { return p.w === names[i] && p.u === uid && span[0] < p.b && p.a < span[1]; })[0];
                     if (same) { if (hit[0] >= same.a && hit[1] <= same.b) same.items.push(x); return; }
-                    spots.push({ w: names[i], u: uid, a: span[0], b: span[1], o: raw.slice(span[0], span[1]), before: raw.slice(Math.max(0, span[0] - 160), span[0]), after: raw.slice(span[1], span[1] + 160), items: [x] });
+                    spots.push({ w: names[i], u: uid, a: span[0], b: span[1], raw: raw, o: raw.slice(span[0], span[1]), before: raw.slice(Math.max(0, span[0] - 160), span[0]), after: raw.slice(span[1], span[1] + 160), items: [x] });
                 });
             });
         }
@@ -13047,27 +13052,62 @@
         return out;
     }
 
-    // 换掉世界书里的几句，存一次，再从酒馆那边读回来核实。edits：[{u, from, to}]。返回真换上的那几个
+    // v1.64.2 那一句在这一条的第几个字。一条总结里可能有几句一模一样的，不能找到第一句就当是它；也不靠前后文猜，证明得了才算：
+    //   当时那一整条原封不动还在，只是头上或尾上添了字（总结插件往后续写就是这样）→ 就在记下的位置。
+    //   中间动过 → 当时和现在都只有这一句，才认。
+    // 返回 -1＝不在了，-2＝有几句一样的，说不准是哪句
+    function adrBookPlace(raw, text, m) {
+        var n = adrBookTimes(raw, text), more = raw.length - m.l;
+        if (!n) return -1;
+        if (m.h && more >= 0) {
+            var head = adrBookHash(raw.slice(0, m.l)) === m.h && raw.substr(m.at, text.length) === text ? m.at : -1;
+            var foot = adrBookHash(raw.slice(more)) === m.h && raw.substr(more + m.at, text.length) === text ? more + m.at : -1;
+            if (head >= 0 && foot >= 0 && head !== foot) return -2;
+            if (head >= 0 || foot >= 0) return Math.max(head, foot);
+        }
+        return n === 1 && (m.y || !m.h) ? raw.indexOf(text) : -2;   // 没有 h＝1.64.1 以前改的，没记位置
+    }
+
+    function adrBookTimes(raw, text) {
+        if (!text) return 0;
+        for (var n = 0, i = raw.indexOf(text); i >= 0; i = raw.indexOf(text, i + 1)) n++;
+        return n;
+    }
+
+    // 记下那句的位置
+    function adrBookPin(c, raw, at, text) { c.at = at; c.h = adrBookHash(raw); c.l = raw.length; c.y = adrBookTimes(raw, text) === 1 ? 1 : 0; return c; }
+
+    // 换掉世界书里的几句，存一次，再从酒馆那边读回来核实。edits：[{u, from, to, 位置}]。返回真换上的那几个；没换的在 x.miss 上写着为什么
     async function adrBookWorldSwap(name, edits) {
         var c = ctx(), old = await c.loadWorldInfo(name);
         if (!old || !old.entries) throw new Error("没读到世界书「" + name + "」");
-        var book = JSON.parse(JSON.stringify(old)), done = [];
-        edits.forEach(function (x) {
-            var en = adrBookEntryByUid(book, x.u), at = en ? String(en.content || "").indexOf(x.from) : -1;
-            if (at < 0) return;                                              // 这会儿那句已经不在了：别人刚改过，不动
-            var raw = String(en.content), ls = raw.lastIndexOf("\n", at - 1) + 1, le = raw.indexOf("\n", at + x.from.length);
-            if (le < 0) le = raw.length;
-            en.content = raw.slice(0, at) + x.to + raw.slice(at + x.from.length);
+        var book = JSON.parse(JSON.stringify(old)), done = [], uids = edits.map(function (x) { return x.u; }).filter(function (u, i, all) { return all.indexOf(u) === i; });
+        uids.forEach(function (u) {
+            var en = adrBookEntryByUid(book, u), raw = String(en && en.content || ""), next = raw, used = [];
+            edits.forEach(function (x) {
+                if (x.u !== u) return;
+                x.pos = en ? adrBookPlace(raw, x.from, x) : -1;
+                if (x.pos < 0) { x.miss = x.pos === -2 ? "twin" : "gone"; return; }
+                if (used.some(function (y) { return x.pos < y.pos + y.from.length && y.pos < x.pos + x.from.length; })) { x.miss = "gone"; return; }
+                used.push(x);
+            });
+            if (!used.length) return;
+            used.sort(function (x, y) { return y.pos - x.pos; });            // 从后往前换，前面的位置不会挪
+            used.forEach(function (x) { next = next.slice(0, x.pos) + x.to + next.slice(x.pos + x.from.length); });
+            en.content = next;
             // 从角色卡导进来的书另带一份底稿，导出角色卡用的是它，一起改
             var base = book.originalData && Array.isArray(book.originalData.entries) ? book.originalData.entries.filter(function (o) { return o && o.uid === en.uid; })[0] : null;
-            if (base && en.uid != null) base.content = en.content;
-            x.title = String(en.comment || en.name || "").trim();
-            x.line = raw.slice(ls, le).trim();
-            x.newLine = (raw.slice(ls, at) + x.to + raw.slice(at + x.from.length, le)).trim();
-            done.push(x);
+            if (base && en.uid != null) base.content = next;
+            var was = adrBookHash(raw), title = String(en.comment || en.name || "").trim();
+            function lineAt(t, i) { var e = t.indexOf("\n", i); return t.slice(t.lastIndexOf("\n", i - 1) + 1, e < 0 ? t.length : e).trim(); }
+            used.forEach(function (x) {
+                x.newAt = x.pos + used.reduce(function (sum, y) { return y.pos < x.pos ? sum + y.to.length - y.from.length : sum; }, 0);
+                x.was = was; x.title = title; x.text = next;
+                x.line = lineAt(raw, x.pos); x.newLine = lineAt(next, x.newAt);
+                done.push(x);
+            });
         });
         if (!done.length) return done;
-        done.forEach(function (x) { x.text = adrBookEntryByUid(book, x.u).content; });   // 一条里可能改了几句，核实要拿都改完的样子比
         try {
             await c.saveWorldInfo(name, book, true);
             await adrBookWorldVerify(c, name, done);
@@ -13077,6 +13117,19 @@
         }
         try { if (typeof c.reloadWorldInfoEditor === "function") c.reloadWorldInfoEditor(name); } catch (e3) {}
         return done;
+    }
+
+    // 同一条里别的改过的那几句，位置跟着挪
+    function adrBookFixShift(state, w, done) {
+        state.clash.forEach(function (c) {
+            if (c.s !== "fixed" || c.w !== w) return;
+            var same = done.filter(function (x) { return x.u === c.u && x.was === c.h; });
+            if (!same.length) return;
+            var at = c.at, only = c.y;
+            same.forEach(function (x) { if (x.pos < c.at) at += x.to.length - x.from.length; });
+            adrBookPin(c, same[0].text, at, c.z);
+            c.y = c.y && only ? 1 : 0;
+        });
     }
 
     // 酒馆存世界书不看服务器答应没答应，所以自己再读一遍盘上的
@@ -13107,12 +13160,25 @@
         var names = use.map(function (p) { return p.w; }).filter(function (w, i, a) { return a.indexOf(w) === i; }), n = 0, home = adrBookRun.home;
         for (var i = 0; i < names.length; i++) {
             var mine = use.filter(function (p) { return p.w === names[i]; });
-            var done = await adrBookWorldSwap(names[i], mine.map(function (p) { return { u: p.u, from: p.o, to: p.z, p: p }; }));
+            var done = await adrBookWorldSwap(names[i], mine.map(function (p) {
+                return adrBookPin({ u: p.u, from: p.o, to: p.z, p: p }, p.raw, p.a, p.o);
+            }));
             if (adrDChatKey() !== home) throw adrBookStop("BookMoved", "中途换了聊天");
             var st = adrBookState();
+            adrBookFixShift(st, names[i], done);
             done.forEach(function (x) {
                 x.p.items.forEach(function (it) {
-                    st.clash.forEach(function (c) { if (c.k === it.k) { c.s = "fixed"; c.w = names[i]; c.u = x.u; c.o = x.from; c.z = x.to; n++; } });
+                    st.clash.forEach(function (c) {
+                        if (c.k !== it.k) return;
+                        c.s = "fixed"; c.w = names[i]; c.u = x.u; c.o = x.from; c.z = x.to;
+                        adrBookPin(c, x.text, x.newAt, x.to);
+                        n++;
+                    });
+                    // 一模一样的错句别处还有一句：另记一处，接着告诉用户
+                    var again = it.k + "+";
+                    if (x.text.indexOf(x.from) >= 0 && !st.clash.some(function (c) { return c.k === again; })) {
+                        st.clash.push({ k: again, n: it.n, a: it.a, b: it.b, e: it.e, q: it.q, src: it.src, why: it.why, s: "open" });
+                    }
                 });
                 adrBookFixSeen(st, x);
             });
@@ -13148,11 +13214,13 @@
         var ok = await adrBookJob(true, async function () {
             var c = adrBookState().clash.filter(function (x) { return x.k === key && x.s === "fixed"; })[0];
             if (!c) throw new Error("这处已经不在了");
-            var done = await adrBookWorldSwap(c.w, [{ u: c.u, from: c.z, to: c.o }]);
+            var edit = { u: c.u, from: c.z, to: c.o, at: c.at, h: c.h, l: c.l, y: c.y };
+            var done = await adrBookWorldSwap(c.w, [edit]);
             if (adrDChatKey() !== adrBookRun.home) throw adrBookStop("BookMoved", "中途换了聊天");
-            if (!done.length) throw new Error("那句后来又被改过，对不上了，得你自己去世界书里改");
+            if (!done.length) throw new Error(edit.miss === "twin" ? "总结里有几句一模一样的，说不准哪句是她改的，没敢动，得你自己去世界书里改" : "那句后来又被改过，对不上了，没动，得你自己去世界书里改");
             var st = adrBookState();
-            st.clash.forEach(function (x) { if (x.s === "fixed" && x.w === c.w && x.u === c.u && x.z === c.z) { x.s = "seen"; x.w = x.u = x.o = x.z = ""; } });
+            st.clash.forEach(function (x) { if (x.s === "fixed" && x.w === c.w && x.u === c.u && x.z === c.z && x.at === c.at) { x.s = "seen"; adrBookUnfix(x); } });
+            adrBookFixShift(st, c.w, done);
             adrBookFixSeen(st, done[0]);
             adrBookSaveState(st);
             adrBookStatus("📒 改回去了，总结还是原来那句", "#8ed99d");

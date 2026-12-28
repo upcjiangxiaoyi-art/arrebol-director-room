@@ -537,6 +537,105 @@ function sigOf(e, i) {
         seed(e, [row(1, 3, 3, "", "大婚", "")], { clash: [C1()] }); e.T.popup();
         ok(e.doc.querySelector("#adr044-book-ack").textContent === "知道了" && !e.doc.querySelector("#adr044-book-pfix"), "酒馆不给写世界书：没有「让霞改」，照旧自己改");
 
+        // v1.64.2 一条总结里有两句一模一样的
+        const tw = (text, list) => {
+            const x = quick({ rounds: 6, writable: true, books: { [BOOK]: [{ comment: "人物设定", content: "x" }, { comment: "大总结", content: text }] } });
+            seed(x, [row(1, 3, 3, "10月6日", "满星和陆星河大婚", ""), row(2, 5, 5, "2月28日", "学校开运动会", "")], { clash: list });
+            x.sum = () => x.world.text(BOOK, 1); x.note = () => x.T.run.status.text;
+            x.box = () => x.doc.querySelector("#adr044-auto-trigger-popup");
+            x.press = async id => { x.T.button(id); await until(() => !x.T.run.fix.keys.length); };
+            x.look = async () => { for (let i = 0; i < 5; i++) x.round(x.body(x.chat.length + 1)); x.setScript(() => NONE + "\n【对总结】无"); await x.T.now("t"); };
+            x.setScript(() => "第1处 | 满星已嫁入陆家。");
+            return x;
+        };
+        const W1 = (k, s) => clash(k || "1:a", 1, "满星将嫁入陆家", "贺令妹今日新婚之喜", "已经办完婚礼", s);
+        const TWIN = "- 十月，满星已嫁入陆家。满星已嫁入陆家。后来办了回门宴。\n- 到了冬天。满星将嫁入陆家。两家又摆酒。";
+        e = tw(TWIN, [W1()]);
+        await e.press("adr044-book-fix-1_a");
+        ok(e.sum() === TWIN.replace("将嫁入", "已嫁入"), "前面本来就有一句一样的：改的是写错的那句", e.sum());
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === TWIN && e.disk[BOOK].entries[1].content === TWIN, "改回去：退的是她改过的那句，不是前面本来就对的那句", e.sum());
+
+        e = tw(TWIN, [W1()]);
+        await e.press("adr044-book-fix-1_a");
+        e.world.set(BOOK, 1, e.sum() + "\n- 开春。满星已嫁入陆家。满星回门。");   // 总结插件往后面添
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === TWIN + "\n- 开春。满星已嫁入陆家。满星回门。", "改完以后总结往后又添了几句：照样退得准", e.sum());
+
+        e = tw("冬天。满星将嫁入陆家。摆酒。", [W1()]);
+        await e.press("adr044-book-fix-1_a");
+        e.world.set(BOOK, 1, "【第二卷】\n入冬了。满星已嫁入陆家。两家摆酒。");
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === "【第二卷】\n入冬了。满星将嫁入陆家。两家摆酒。", "前后都改过，但从头到尾只有这一句：能退", e.sum());
+
+        e = tw(TWIN, [W1()]);
+        await e.press("adr044-book-fix-1_a");
+        const gone = "- 十月，满星已嫁入陆家。满星已嫁入陆家。后来办了回门宴。\n- 到了冬天，两家人吃了顿饭。";
+        e.world.set(BOOK, 1, gone);
+        const s0 = e.saves.length;
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === gone && e.saves.length === s0 && /没做成/.test(e.note()) && e.book().clash[0].s === "fixed", "她改过的那句已经被重写了，只剩本来就对的：不动，不说成功", e.note() + e.sum());
+
+        const PARA = "那一年两家来往得很勤，年节都在一处过，长辈们也都看在眼里，谁也没有多说什么，只等着日子往下走，孩子们自己拿主意，不必旁人替他们着急。";
+        const SAME = PARA + "满星已嫁入陆家。" + PARA;
+        e = tw(SAME + "\n" + PARA + "满星将嫁入陆家。" + PARA, [W1()]);
+        await e.press("adr044-book-fix-1_a");
+        const both = SAME + "\n" + SAME;
+        ok(e.sum() === both, "（两段一模一样）");
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === SAME + "\n" + PARA + "满星将嫁入陆家。" + PARA, "前后文也一样，但总结没再动过：按记下的位置退，退得准");
+        e.T.button("adr044-book-fix-1_a"); await until(() => !e.T.run.fix.keys.length);
+        e.world.set(BOOK, 1, "新开头。\n" + both);
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === "新开头。\n" + SAME + "\n" + PARA + "满星将嫁入陆家。" + PARA, "只在头上添了字：原来那份原封不动还在，退得准", e.sum().slice(0, 40));
+        e.T.button("adr044-book-fix-1_a"); await until(() => !e.T.run.fix.keys.length);
+        const mid = e.sum().replace("那一年", "那几年"), s1 = e.saves.length;
+        e.world.set(BOOK, 1, mid);
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === mid && e.saves.length === s1 && e.book().clash[0].s === "fixed" && /没做成/.test(e.note()) && /一模一样/.test(e.note()), "有几句一样的、中间又动过，说不准是哪句：不猜，不动，如实说", e.note());
+
+        // 写错的那句出现了两回
+        const TWICE = "秋天。满星将嫁入陆家。下聘。\n冬天。满星将嫁入陆家。备宴。";
+        e = tw(TWICE, [W1()]);
+        await e.press("adr044-book-pfix");
+        ok(e.sum() === "秋天。满星已嫁入陆家。下聘。\n冬天。满星将嫁入陆家。备宴。" && e.book().clash.length === 2 && e.book().clash[1].s === "open", "同一句错写了两回：改了一句，另一句不会被当成没事，接着告诉你", JSON.stringify(e.book().clash.map(c => [c.k, c.s])));
+        e.T.button("adr044-book-ack");
+        await e.press("adr044-book-pfix");
+        ok(e.sum() === TWICE.replace(/将嫁入/g, "已嫁入") && e.book().clash.filter(c => c.s === "fixed").length === 1, "第二句也改好了", e.sum());
+        e = tw(TWICE, [W1()]);
+        await e.press("adr044-book-pfix"); await e.press("adr044-book-fix-all");
+        const ks = e.book().clash.map(c => c.k.replace(/[^\w]/g, "_"));
+        ok(e.book().clash.every(c => c.s === "fixed") && e.book().clash.length === 2, "两句都改了，各记各的");
+        await e.press("adr044-book-undo-" + ks[1]);
+        ok(e.sum() === "秋天。满星已嫁入陆家。下聘。\n冬天。满星将嫁入陆家。备宴。" && e.book().clash[0].s === "fixed" && e.book().clash[1].s === "seen", "退第二句：只退第二句，第一句还记着是改好的", e.sum());
+        await e.press("adr044-book-undo-" + ks[0]);
+        ok(e.sum() === TWICE, "再退第一句：回到原样");
+
+        // 一条里先后改了两处不同的，倒着退、顺着退都准
+        for (const order of [["1_a", "2_b"], ["2_b", "1_a"]]) {
+            e = tw(SUM, [C1(), C2()]);
+            e.setScript(() => "第1处 | 2月28日，学校开了一整天的春季运动会，三班拿了第二。"); await e.press("adr044-book-fix-2_b");
+            e.setScript(() => "第1处 | 而满阳之妹星星已嫁入陆家（星河）后子嗣姓陆；"); await e.press("adr044-book-fix-1_a");
+            for (const k of order) await e.press("adr044-book-undo-" + k);
+            ok(e.sum() === SUM, "先后改两处，按 " + order.join("、") + " 的顺序退：一字不差", e.sum());
+        }
+
+        // 1.64.0 / 1.64.1 改的，没记位置
+        const old = t => Object.assign(W1("1:a", "fixed"), { w: BOOK, u: "1", o: "满星将嫁入陆家。", z: "满星已嫁入陆家。" });
+        e = tw(TWIN.replace("将嫁入", "已嫁入"), [old()]);
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === TWIN.replace("将嫁入", "已嫁入") && /一模一样/.test(e.note()), "旧版本改的、又有两句一样的：不猜", e.note());
+        e = tw("冬天。满星已嫁入陆家。摆酒。", [old()]);
+        await e.press("adr044-book-undo-1_a");
+        ok(e.sum() === "冬天。满星将嫁入陆家。摆酒。", "旧版本改的、只有一句：照样能退");
+
+        // 总结插件把错的盖了回来，前面那句一样的还在
+        e = tw(TWIN, [W1()]);
+        await e.press("adr044-book-fix-1_a"); await e.look();
+        ok(e.book().clash[0].s === "fixed", "再看一眼：改好的还记着");
+        e.world.set(BOOK, 1, TWIN); await e.look();
+        ok(e.book().clash[0].s === "open", "错的又被盖回来：不会因为前面有句一样的就漏掉", JSON.stringify(e.book().clash));
+
         // 整句怎么凑
         const cut = (raw, q2) => { const p = e.T.find(raw, q2), z = p && e.T.sentence(raw, p[0], p[1]); return z && raw.slice(z[0], z[1]); };
         ok(cut("甲。他说：「二月二十八，音乐会。」乙。", "二月二十八音乐会") === "他说：「二月二十八，音乐会。」", "标点对不上也找得到；收尾的引号带上", cut("甲。他说：「二月二十八，音乐会。」乙。", "二月二十八音乐会"));
