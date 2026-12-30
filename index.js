@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.65.1｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.66.0｜ripple & GPT & Claude
+ * v1.66.0 口癖看三层：说法、比喻、结构。字面换了、喻体还是一类也认；她先把每一楼拆成几步比着看，走法是一个模子就提醒；哪几层有毛病就都说到。程序多数句式、喻体、差一两段的排法。她挑的毛病自己数下来不到一半的楼、点的名只出现过一两回，都不递。不多调模型，没有新按钮（提议 江「行文叙事结构一致、比喻一致，都提醒一下」；施工 Claude）
  * v1.65.1 账本跟着楼走：提醒记着依据写在哪一楼，那句原话被重写、改掉、删掉了，主模型动笔之前就撤，冷却也不算数，滑回来又回来；记过的楼每楼留一份指纹，改了哪批退哪批、下一眼重读，不多调模型。修：两步的旧账续写时吞掉第二步、刚了结的事当场被拿来提醒、模型改判的「感情」退楼不撤、「暂无明确的招数」被当成招、删掉一笔时两下之间面板刷新会白点（复查、报告与用例 GPT，江转来；施工 Claude）
  * v1.65.0 账本认得出「老招」：每笔外事多记一格靠哪一招破的局，难处不同、招相同也归到一起，用过几回由程序从账上现数；第三回起难处一冒头就能提醒，但得从新楼里抄得出原话；给主模型的话只剩一两句，不念旧走法；撤下的那一招 300 楼不提。修：续账盖没起因和转机、删楼后账上留着被删的剧情、同一招换个编号就绕过冷却（提议 江、GPT；施工 Claude）
  * v1.64.2 修「改回去」：同一条总结里有两句一模一样的，会退错一句还说成功。现在记住她改的是哪一处，证明不了是那句就不动、如实说；同一句错写两回的，改完一句接着告诉你另一句（漏洞由江转来的 GPT bot 用虚构条目复现；施工 Claude）
@@ -150,7 +151,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.65.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.66.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -10504,15 +10505,17 @@
     // 口癖是统筹页里一格独立可选板块（v1.62.0 起账本在它上面）（江：「情感导演搭配心结，统筹才应该搭配口癖」）：
     // 每十楼（可调）看一眼，只看字是怎么写的——不看剧情，不评人物，不管感情线。
     //
-    // 看两层（江：「结构不换也要求换换，比如结尾也是多样化的」）：
+    // 看三层（江：「结构不换也要求换换，比如结尾也是多样化的」；v1.66.0「行文叙事结构一致、比喻一致，都提醒一下」）：
     //   · 说法：同一个说法、同一副句式翻来覆去地用；
-    //   · 结构：每一楼同一种开头、同一种收尾、同一副段落排法。一个重复的说法都没有，结构不换也算有毛病。
+    //   · 比喻：总拿同一样、同一类东西作比，每楼都挂好几个，总收在比喻上；
+    //   · 结构：每一楼同一种开头、同一种收尾、同一副段落排法、同一条叙事走法。一个重复的说法都没有，结构不换也算有毛病。
+    // 哪几层有毛病，哪几层都要说到，不因为一层毛病大就把别的漏了。
     //
     // 两步：
-    //   1. 本地数、本地量：把最近这些楼里、在好几楼反复出现的说法数出来；把每一楼的骨架量出来
+    //   1. 本地数、本地量：把最近这些楼里、在好几楼反复出现的说法、句式、喻体数出来；把每一楼的骨架量出来
     //      （多少字、几段、每段是叙述起头还是台词起头、收在什么上）。程序干的，不花钱，不会数错。
     //   2. 请编辑看：把这些楼的原文和数出来、量出来的交给她，她判「没毛病 / 有毛病」，
-    //      有毛病就写几句给主笔（说法一栏、结构一栏），再点名几个「接下来别再用」的原话。
+    //      有毛病就写几句给主笔（说法、比喻、结构各一栏），再点名几个「接下来别再用」的原话。
     //
     // 规矩（与心结同构，各跑各的）：
     //   1. 自己的贴耳格（ADR_TIC_EP_KEY）、自己的聊天级记录（ADR_TIC_META_KEY），不碰导演稿、不碰心结。
@@ -10525,7 +10528,7 @@
     var ADR_TIC_META_KEY = "arrebol_d_tic";
     var ADR_TIC_LS_KEY = "arrebol_d_tic_v1";
     var ADR_TIC_NOTE_MAX = 8;          // 记录留最近几次
-    var ADR_TIC_TEXT_MAX = 500;        // 贴给主模型的那几句的硬上限（提示词里要的是 200 字以内，这里只防失控）
+    var ADR_TIC_TEXT_MAX = 600;        // 贴给主模型的那几句的硬上限（提示词里要的是三栏加起来 300 字上下，这里只防失控）
     var ADR_TIC_BAN_MAX = 8;           // 她一次最多点名几个说法
     var ADR_TIC_BAN_LEN = 20;          // 一个说法最长几个字
     var ADR_TIC_MINE_MAX = 30;         // 读者自己列的最多几个
@@ -10538,7 +10541,10 @@
     var ADR_TIC_GRAM_MAX = 12;
     var ADR_TIC_TALLY_TOP = 12;
     var ADR_TIC_CAND_MAX = 1500;       // 往下筛的候选片段上限
-    var ADR_TIC_TALLY_MAX = 4000;
+    var ADR_TIC_TALLY_MAX = 6000;
+    var ADR_TIC_FIG_WINDOW = 20;       // 比喻稀，往前多数几楼才看得出总拿同一样东西作比（只在本地数）
+    var ADR_TIC_FIG_LIST = 1500;       // 「打过的比方」最多摆多少字
+    var ADR_TIC_WAY_MAX = 1200;
     var ADR_TIC_IDLE_MS = 150000;
     var ADR_TIC_BORROW_LABEL = { emotion: "情感导演", plot: "统筹", lamp: "掌灯聊天位" };
     var ADR_TIC_VERDICT_LABEL = { ok: "没毛病", fix: "有毛病" };
@@ -10546,44 +10552,58 @@
     var ADR_TIC_PRESET = [
         "你是这部小说的文字编辑，只管一件事：主笔的文笔。不看剧情，不评人物，不管感情线走得对不对——那些有别人管。你只看字是怎么写的。",
         "",
-        "你手里有主笔最近连着写的几楼原文，还有程序数出来、量出来的东西：哪些说法在好几楼里反复出现；每一楼多少字、几段、每段是叙述起头还是台词起头、收在什么上；每一楼的第一句和最后一句。单看一楼，每一句可能都没毛病；连着看，毛病才出来。你要找的就是这种连着看才看得见的东西。分两层，两层都要看。",
+        "你手里有主笔最近连着写的几楼原文，还有程序数出来、量出来的东西：哪些说法、哪几副句式在好几楼里反复出现；打过哪些比方、拿什么作比；每一楼多少字、几段、每段是叙述起头还是台词起头、收在什么上；每一楼的第一句和最后一句。单看一楼，每一句可能都没毛病；连着看，毛病才出来。你要找的就是这种连着看才看得见的东西。分三层，三层都要看。",
         "",
         "第一层 · 说法",
-        "· 口癖：同一个说法、同一个比喻、同一个小动作翻来覆去地用。「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」「指节泛白」「喉结滚了滚」这一类，一楼一次不算病，十楼八次就是。",
+        "· 口癖：同一个说法、同一个小动作翻来覆去地用。「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」「指节泛白」「喉结滚了滚」这一类，一楼一次不算病，十楼八次就是。",
         "· 句式：总是同一副句子骨架。「他没有……，只是……」「不是……，而是……」，三个短句排比收尾，破折号后面补半句。",
         "· 说破：把读者已经看懂的再解释一遍；写完一个动作马上补一句它意味着什么；感情用形容词直接点名，而不是让人看见。",
         "· 套话：放进哪篇小说都成立的现成说法，里面没有任何只属于这个人、这个场合的东西。",
         "",
-        "第二层 · 结构",
+        "第二层 · 比喻",
+        "字面不一样，也可能是同一个比喻。这一层看的是拿什么作比、用在哪儿：",
+        "· 喻体：总拿同一样、同一类东西作比。像刀、像刃、像没出鞘的剑，是一类；潮水、浪、漫上来，也是一类。",
+        "· 用法：写谁的神态都要跟一个「像……」；一段、一楼总收在一个比喻上；两三个比喻叠着说同一件事。",
+        "· 空转：把比喻拿掉，那句话什么都没少。",
+        "",
+        "第三层 · 结构",
         "一个重复的说法都没有，也可能每一楼都是一个模子刻出来的。结构不换，同样算有毛病，这一层要单独判：",
+        "· 走法：把每一楼拆成几步连着看。换了事、换了地方，走的还是「先写景，再写一个动作，一问一答，一段心里话，收在一个眼神上」，就是一个模子。总在同一个位置插回忆、总由外头写到心里、总在最后点题，也算。",
         "· 收尾：每一楼是不是都收在同一种东西上——一个意味深长的眼神、一句反问、一句等对方接的话、一句总结此刻心情的话、一个省略号。",
         "· 开头：是不是都用同一种方式起——先写环境、先写一个动作、先接上一句话、先叫出名字。",
-        "· 骨架：每一楼是不是同一副排法——动作、台词、心理、动作、台词；段数和每段的长短都差不多。",
+        "· 骨架：段数和每段的长短是不是都差不多，是不是一句一段地碎着。",
         "· 节奏：句子是不是一样长；该快的地方拖，该慢的地方赶。",
         "",
         "怎么判：",
         "· 拿证据说话。你点名的每一个说法，都得是原文里真出现过的原话。程序数的次数、量的字数和段数可以直接信；但清单里也会混进不算毛病的东西（人名、地名、这场戏绕不开的物件），你来挑。",
-        "· 程序标出来的结构重复（开头、收尾、骨架那几行），你对着原文看过确实是一个模子，就在【结构】里说；只是碰巧，就放过。程序量不出来的那些（都停在一个眼神上、都先写环境），靠你自己对着每一楼的第一句和最后一句看。",
+        "· 程序标出来的重复（句式、喻体、开头、收尾、骨架那几行），你对着原文看过确实是一个模子，就在对应的那一栏里说；只是碰巧，就放过。程序量不出来的那些（意思上是一类的比喻、都停在一个眼神上、走法一样），靠你自己看。",
+        "· 一种写法得在一半以上的楼里都有，才算一个模子；两三楼撞上了，放过。种类要分细了比：「交代一件事」「有个动作」「问一句答一句」「停在一句台词上」是哪篇小说都有的，撞上了不算；也别把两种并成一种来凑数，「交代或者写景」「停在动作或物件上」都不是一种。有意的呼应、反复写的信物和场景，放过。",
+        "· 每一楼写多长是读者定的。字数都差不多不算毛病，也别叫主笔写长、写短。",
+        "· 平常话不算口癖：「看了看」「想了想」「应了一声」「灯灭了」，谁写都要用。",
         "· 角色自己的口头禅不算。台词里某个人反复说的话，如果像是人物设定，那是人设，放过。你抓的是叙述的毛病，和所有人说话都一个腔调的毛病。",
-        "· 只挑最要紧的：说法上两三样，结构上一两样。一次说十样等于没说。",
-        "· 两层都干净才判「没毛病」。写得好就判「没毛病」，别硬找。",
-        "· 你此前说过什么、主笔耳边现在挂着什么，都在记录里。上次点过的毛病改了没有，要看：改了就别再提；还在犯，就说还在犯；躲掉了原话却换成近义词（「勾起一抹弧度」换成「扬起一丝笑意」），算没改；从一种固定的收法换成了另一种固定的收法，也算没改。",
+        "· 哪几层有毛病，哪几层都要说到，别因为一层毛病大就把别的漏了；每一层只挑最要紧的一两样，同一个毛病只在一栏里说。没毛病的那一层不写，别凑。",
+        "· 三层都干净才判「没毛病」。写得好就判「没毛病」，别硬找。程序一条都没标、各楼的走法又各走各的，多半就是没毛病。挑错了比漏掉更坏：主笔会为了躲一个不存在的毛病，把好好的字写别扭。",
+        "· 你此前说过什么、主笔耳边现在挂着什么，都在记录里。上次点过的毛病改了没有，要看：改了就别再提；还在犯，就说还在犯；躲掉了原话却换成近义词（「勾起一抹弧度」换成「扬起一丝笑意」），算没改；换了个喻体照样每楼一堆比喻，从一种固定的收法换成了另一种固定的收法，也算没改。",
         "· 判「有毛病」时，你这次写的会整个换掉耳边原来挂着的。原来说过、点过，现在还该挂着的，要再写一遍。",
         "",
         "给主笔的话这样写：",
-        "· 直接对主笔说。【笔病】说说法和句式，两到三句，不超过 150 字；【结构】说开头、收尾和骨架，一到三句，不超过 120 字。哪一层没毛病，那一栏就不写。",
+        "· 直接对主笔说。【笔病】说说法和句式，不超过 120 字；【比喻】一两句，不超过 80 字；【结构】说走法、开头、收尾和骨架，不超过 120 字。哪一层没毛病，那一栏就不写。",
         "· 说具体的：哪种写法用烂了，接下来往哪个方向换。不许喊口号。「注意文笔」「避免重复」「结尾要多样」都不合格。",
+        "· 【比喻】的出路先是少打比方：那件东西、那个动作直接写出来就够。真要打，就取这场戏里眼前有的东西。别叫主笔去找更新奇的比喻。",
         "· 【结构】要给出路，而且要的是换着来，不是从一个模子换到另一个模子。别只说「别总这样收」，要给两三种换法让主笔轮着用。合格的样子：「连着七楼都收在他的一句反问上。接下来每一楼换一种收法：停在一件东西上，停在一个没做完的动作上，停在一句只说了一半的话上，或者什么都不总结、写到哪儿就断在哪儿。别连着两楼用同一种。」",
         "· 只说怎么写，不说写什么。不碰剧情，不替任何角色决定做什么、想什么。"
     ].join("\n");
 
-    // 输出格式由代码接管：解析器靠这五个小标题认，不放进可编辑的提示词里
+    // 输出格式由代码接管：解析器靠这几个小标题认，不放进可编辑的提示词里
     var ADR_TIC_RULES = [
-        "固定输出格式（只输出这五栏，不要别的话）：",
+        "固定输出格式（只输出这八栏，按这个顺序，不要别的话）：",
+        "【走法】先写这一栏，再判。每一楼一行：楼号，后面两到五步，用箭头连着，写这一楼是怎么一步步写下来的，每一步不超过 8 个字。例：#12 雨景 → 他的小动作 → 一问一答 → 她的心里话 → 收在眼神上。只写写法，不写剧情。",
+        "【比一比】一行。照着上面的走法，开头、收尾、走法各写最常见的那一种，后面写它一共有几楼，用阿拉伯数字。两种别并成一种数。例：开头 先写景 4 楼；收尾 停在眼神上 7 楼；走法 动作→问答→心里话→眼神 6 楼。",
         "【判断】没毛病 / 有毛病（二选一）",
         "【笔病】说法、句式上的毛病：给主笔的那几句话。这一层没毛病，或者判了「没毛病」，就不写这一栏。",
-        "【结构】开头、收尾、段落骨架上的毛病，和接下来怎么换着来：给主笔的那几句话。这一层没毛病，或者判了「没毛病」，就不写这一栏。",
-        "【别再用】用烂了、接下来不该再出现的原话。一行一个，最多 " + ADR_TIC_BAN_MAX + " 个，每个不超过 12 个字，必须是原文里一字不差出现过的。没有就不写这一栏。",
+        "【比喻】总拿同一类东西作比、打比方太勤、总收在比喻上：给主笔的那一两句话。这一层没毛病，或者判了「没毛病」，就不写这一栏。",
+        "【结构】走法、开头、收尾、段落骨架上的毛病，和接下来怎么换着来：给主笔的那几句话。【比一比】里没有哪一种到一半的楼，或者判了「没毛病」，就不写这一栏。",
+        "【别再用】用烂了、接下来不该再出现的原话。一行一个，最多 " + ADR_TIC_BAN_MAX + " 个，每个不超过 12 个字，必须是原文里一字不差、在 3 楼以上出现过的；只出现过一两回的不点。没有就不写这一栏。",
         "【评语】一句话：这几楼的文笔整体怎么样。只给读者和你自己下次看，不给主笔。"
     ].join("\n");
 
@@ -10640,8 +10660,13 @@
         return "口癖用的 API：" + src + " · " + cfg.model;
     }
 
+    // 以前几版的出厂提示词（v1.57.0 起）。点过「填入出厂来改」却一个字没动的，框里存着的就是它：当没改过，跟着新的走
+    var ADR_TIC_PRESET_WAS = ["1kro64a", "466i4p"];
     function adrTicPresetCustom() {
-        try { var p = String(settings().ticPreset || ""); return p.trim() ? p : ""; } catch (e) { return ""; }
+        try {
+            var p = String(settings().ticPreset || "");
+            return p.trim() && ADR_TIC_PRESET_WAS.indexOf(adrBookHash(p.replace(/\r/g, "").trim())) < 0 ? p : "";
+        } catch (e) { return ""; }
     }
     function adrTicPresetText() { return adrTicPresetCustom() || ADR_TIC_PRESET; }
 
@@ -10702,6 +10727,7 @@
             earFloor: Number.isFinite(ef) && ef >= 0 ? Math.floor(ef) : -1,
             earBy: o.earBy === "her" ? "her" : (o.earBy === "hand" ? "hand" : ""),
             tally: typeof o.tally === "string" ? o.tally.slice(0, ADR_TIC_TALLY_MAX) : "",   // 最近一次本地数出来的清单，面板上看
+            way: typeof o.way === "string" ? o.way.slice(0, ADR_TIC_WAY_MAX) : "",           // v1.66.0 最近一次她拆出来的每一楼走法，面板上看
             notes: notes
         };
     }
@@ -10855,7 +10881,7 @@
     function adrTicCount(floors) {
         var n = floors.length;
         var need = Math.max(3, Math.ceil(n * 0.3));
-        var res = { n: n, need: need, from: n ? floors[0].i : -1, to: n ? floors[n - 1].i : -1, list: [], openers: [], shapes: [], struct: [] };
+        var res = { n: n, need: need, from: n ? floors[0].i : -1, to: n ? floors[n - 1].i : -1, list: [], openers: [], shapes: [], struct: [], forms: [] };
         res.shapes = floors.map(function (f) { var sh = adrTicShape(f.text); sh.i = f.i; return sh; });
         if (n < 3) return res;
         var MIN = ADR_TIC_GRAM_MIN, MAX = ADR_TIC_GRAM_MAX;
@@ -10958,14 +10984,153 @@
         if (saidAt.length >= headNeed && saidAt.length > most) res.struct.push({ k: "end", text: "收尾：" + n + " 楼里有 " + saidAt.length + " 楼收在一句台词上" + (most ? "（问话、半句也算）" : ""), at: saidAt });
         var seqs = {};
         res.shapes.forEach(function (sh) { if (sh.paras >= 3) (seqs[sh.seq] = seqs[sh.seq] || []).push(sh.i); });
+        var sameSeq = false;
         Object.keys(seqs).forEach(function (q) {
-            if (seqs[q].length >= headNeed) res.struct.push({ k: "seq", text: "骨架：" + n + " 楼里有 " + seqs[q].length + " 楼的段落排法一模一样：" + adrTicSeqShort(q), at: seqs[q] });
+            if (seqs[q].length >= headNeed) { sameSeq = true; res.struct.push({ k: "seq", text: "骨架：" + n + " 楼里有 " + seqs[q].length + " 楼的段落排法一模一样：" + adrTicSeqShort(q), at: seqs[q] }); }
         });
+        // v1.66.0 长楼的排法很少一字不差，差一两段也还是一个模子
+        if (!sameSeq) {
+            var best = null;
+            res.shapes.forEach(function (sh) {
+                if (sh.paras < 5) return;
+                var at = floorsWhere(function (x) { return x.paras >= 5 && adrTicSeqLike(sh.seq, x.seq) >= 0.88; });
+                if (!best || at.length > best.at.length) best = { at: at, sh: sh };
+            });
+            if (best && best.at.length >= headNeed) res.struct.push({ k: "seq", text: "骨架：" + n + " 楼里有 " + best.at.length + " 楼的段落排法几乎一样（都像 #" + best.sh.i + "：" + adrTicSeqShort(best.sh.seq) + "）", at: best.at });
+        }
+        var sceneAt = floors.filter(function (f) { return ADR_TIC_SCENE_RE.test(adrTicEdges(f.text).first); }).map(function (f) { return f.i; });
+        if (sceneAt.length >= headNeed) res.struct.push({ k: "head", text: "开头：" + n + " 楼里有 " + sceneAt.length + " 楼第一句就写天气、光线或时辰", at: sceneAt });
+        var loneAt = floorsWhere(function (sh) { return sh.lone; });
+        if (loneAt.length >= headNeed) res.struct.push({ k: "end", text: "收尾：" + n + " 楼里有 " + loneAt.length + " 楼最后是单独成段的一句短叙述", at: loneAt });
+        var bitsAt = floorsWhere(function (sh) { return sh.paras >= 6 && sh.bits * 2 >= sh.paras; });
+        if (bitsAt.length >= headNeed) res.struct.push({ k: "bits", text: "碎段：" + n + " 楼里有 " + bitsAt.length + " 楼一半以上的段只有一句短叙述", at: bitsAt });
+        res.forms = adrTicForms(floors, headNeed);
         return res;
+    }
+
+    // ---- v1.66.0 比喻 ----
+
+    // 台词不算：角色爱打比方是他自己的说话习惯。带引号的先挖掉
+    function adrTicNarration(text) {
+        return String(text || "").slice(0, ADR_TIC_COUNT_CHARS).replace(/[「『“‘][^」』”’\n]*[」』”’]|"[^"\n]*"/g, "。");
+    }
+
+    // 画像、偶像、神像前、像样、像话；像他、像往常：不是打比方
+    var ADR_TIC_FIG_RE = /(^|[^画影图录肖偶佛雕铜塑镜想摄群不])(?:就像|好像|活像|像极了|像是|像|仿佛|彷佛|如同|宛如|宛若|犹如|恍如|恍若|好似|好比)(?!素|话|样)([^，。！？!?；;：:…—─\n「」『』“”"]{1,24})/g;
+    var ADR_TIC_FIG_TAIL_RE = /([\u4e00-\u9fff]{1,6})(?:般|似)(?:的|地)/g;
+    var ADR_TIC_FIG_NOT_RE = /^(?:是|在|个|一个)*(?:[前里上中后旁下的]|他|她|它|你|我|咱|谁|自己|别人|往常|平时|平常|以前|从前|之前|往日|平日|昨|今|刚才|刚刚|方才|上次|每次|这|那|没事|没听|没看|什么|有什么|有点|有些|要|想|能|会|不|没有|忽然|突然|终于|随时|下一秒|知道|打算|准备|怕)/;
+
+    function adrTicFigures(text) {
+        var out = [], src = adrTicNarration(text), m;
+        ADR_TIC_FIG_RE.lastIndex = 0;
+        while ((m = ADR_TIC_FIG_RE.exec(src)) !== null) {
+            var body = m[2].replace(/(?:一样|似的|一般|那样|这样|的样子|(?:般|似)(?:的|地)?(?=$|[\u4e00-\u9fff])).*$/, "").trim();
+            var raw = m[0].slice(m[1].length).trim();
+            if (body && /[\u4e00-\u9fff]/.test(body) && !ADR_TIC_FIG_NOT_RE.test(body)) out.push({ raw: raw, body: body, at: m.index });
+        }
+        var rest = src.replace(ADR_TIC_FIG_RE, function (all) { return "。".repeat(all.length); });   // 「像潮水般的」上面数过了
+        ADR_TIC_FIG_TAIL_RE.lastIndex = 0;
+        while ((m = ADR_TIC_FIG_TAIL_RE.exec(rest)) !== null) {
+            if (/(?:一|这|那|百|万|千|多|诸|何|如此|神|相|类|近|貌|形|酷)$/.test(m[1])) continue;   // 一般的、那般的、相似的
+            out.push({ raw: m[0], body: m[1].slice(-4), at: m.index });
+        }
+        return out.sort(function (a, b) { return a.at - b.at; });
+    }
+
+    // 拿什么作比：「像一把没出鞘的刀」认出「刀」，「像潮水漫上来」「潮水般的」都认出「潮水」
+    var ADR_TIC_FIG_STOP_RE = /[的了着地得在是一不没有个只把条片块根张阵团场头座颗这那他她你我它们被从到上下里外中又也都就很太过与和或什么般样似像两三几点些来去出进起时候后前人给将要会能可以所为因而且但随让叫还再才刚已曾正]/;
+    function adrTicFigKeys(body) {
+        var out = {}, runs = body.split(/[^\u4e00-\u9fff]+/);
+        runs.forEach(function (x) { for (var p = 0; p + 2 <= x.length; p++) { var g = x.substr(p, 2); if (!ADR_TIC_FIG_STOP_RE.test(g)) out[g] = 1; } });
+        var head = body.replace(/^.*的/, "").replace(/^[一两三几半]?[个把只条片块根张阵团丝缕滴场头匹座尾株朵颗粒层道声句杯盏口面扇堆截段件柄支枚]/, "");
+        if (/^[\u4e00-\u9fff]$/.test(head) && !ADR_TIC_FIG_STOP_RE.test(head)) out[head] = 1;
+        return Object.keys(out);
+    }
+
+    function adrTicFigCount(floors) {
+        var names = adrTicNames(floors);
+        var res = { n: floors.length, from: floors.length ? floors[0].i : -1, total: 0, chars: 0, list: [], same: [], thick: [], tail: [] };
+        var stat = {}, id = 0;
+        floors.forEach(function (f) {
+            var figs = adrTicFigures(f.text).filter(function (x) { return !/^的?$/.test(adrTicWithoutNames(x.body, names)); }), len = String(f.text || "").replace(/\s+/g, "").length;
+            res.total += figs.length; res.chars += len;
+            if (figs.length >= 3 && figs.length * 1000 >= len * 3) res.thick.push(f.i);
+            if (figs.length) res.list.push({ i: f.i, raws: figs.map(function (x) { return x.raw; }) });
+            if (adrTicFigures(adrTicEdges(f.text).last).length) res.tail.push(f.i);
+            figs.forEach(function (x) {
+                id++;
+                adrTicFigKeys(x.body).forEach(function (k) {
+                    var s = stat[k] = stat[k] || { g: k, at: [], ids: [] };
+                    if (s.at[s.at.length - 1] !== f.i) s.at.push(f.i);
+                    s.ids.push(id);
+                });
+            });
+        });
+        var kept = [];
+        Object.keys(stat).map(function (k) { return stat[k]; }).filter(function (s) { return s.at.length >= 3; })
+            .sort(function (a, b) { return b.at.length - a.at.length || b.ids.length - a.ids.length || b.g.length - a.g.length; })
+            .forEach(function (s) {
+                // 同一批比喻里切出来的另外两个字（「石子落进湖面」的石子和湖面），只列一条
+                if (!kept.some(function (a) { return s.ids.every(function (x) { return a.ids.indexOf(x) >= 0; }); })) kept.push(s);
+            });
+        res.same = kept.slice(0, 6);
+        return res;
+    }
+
+    function adrTicFigText(fig) {
+        var left = ADR_TIC_FIG_LIST, out = [];
+        for (var k = fig.list.length - 1; k >= 0 && left > 0; k--) {   // 摆不下就先不摆更早的
+            var line = "#" + fig.list[k].i + " " + fig.list[k].raws.join("｜");
+            left -= line.length;
+            if (left > 0 || !out.length) out.unshift(line.slice(0, ADR_TIC_FIG_LIST));
+        }
+        return out.join("\n");
+    }
+
+    // ---- v1.66.0 句式：字面换来换去，骨架是同一副的 ----
+    var ADR_TIC_FORMS = [
+        { t: "「不是……，（而）是……」", re: /(?:^|[^是])不是[^。！？!?\n]{1,30}?[，,。—─]+\s*(?:而是|只?是(?!谁|不是|否))/gm },
+        { t: "「没有……，只是……」", re: /(?:^|[^有])没有?[^，。！？!?\n]{1,20}[，,。]\s*(?:只是|而是|只(?!有|要|能))/gm },
+        { t: "「与其说……，不如说……」", re: /与其说[^。！？!?\n]{1,40}不如/g },
+        { t: "三个短句用同一个字起头连着排", re: /(?:^|[，、。；！？\s])([\u4e00-\u9fff]{1,3})[^，、。；！？\n]{1,14}[，、。；]\s*\1[^，、。；！？\n]{1,14}[，、。；]\s*\1/gm },
+        { t: "「那一刻」「这一瞬」", re: /[这那]一(?:刻|瞬|刹那|秒)/g },
+        { t: "「一丝」「一抹」「几分」", re: /(?:一丝(?!不)|一抹|一缕|几分(?!钟)|些许)[\u4e00-\u9fff]/g },
+        { t: "「几不可察」「若有似无」「说不清」这类含糊话", re: /[几微]不可[察闻见]|不易察觉|难以察觉|若有[似若]无|说不清|道不明|难以言喻|不可名状/g },
+        { t: "破折号", re: /—+|─+/g, many: 3 }
+    ];
+    function adrTicForms(floors, need) {
+        return ADR_TIC_FORMS.map(function (x) {
+            var at = [], tf = 0;
+            floors.forEach(function (f) {
+                var c = (String(f.text || "").slice(0, ADR_TIC_COUNT_CHARS).match(x.re) || []).length;
+                tf += c;
+                if (c >= (x.many || 1)) at.push(f.i);
+            });
+            return { t: x.t + (x.many ? "（每楼 " + x.many + " 处以上）" : ""), at: at, tf: tf };
+        }).filter(function (x) { return x.at.length >= need; }).sort(function (a, b) { return b.at.length - a.at.length || b.tf - a.tf; });
+    }
+
+    // 两副段落排法有多像：0 完全不像，1 一模一样
+    function adrTicSeqLike(a, b) {
+        a = a.slice(0, 60); b = b.slice(0, 60);
+        var row = [], i, j;
+        for (j = 0; j <= b.length; j++) row[j] = j;
+        for (i = 1; i <= a.length; i++) {
+            var diag = row[0];
+            row[0] = i;
+            for (j = 1; j <= b.length; j++) {
+                var up = row[j];
+                row[j] = Math.min(up + 1, row[j - 1] + 1, diag + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+                diag = up;
+            }
+        }
+        return 1 - row[b.length] / Math.max(a.length, b.length, 1);
     }
 
     // 一楼的骨架：多少字、几段、每段是叙述起头还是台词起头、收在什么上。程序量得出来的只有这些，别的交给编辑。
     // 台词靠引号认（「」『』“”""），「沈砚：「……」」这种带名字的也算；台词不带引号的写法分不出来，一律算叙述。
+    // 只认说得死的词：人名里带雨、雪、阳、霜的不少，「今天很累」的天也不是天气
+    var ADR_TIC_SCENE_RE = /雨[声丝水幕点势夜天停]|雨(?:还在|越)?下|[下大小细暴雷阵夜冷秋春]雨|雪[花片夜地停]|[下大落风积]雪|雾气|起了?雾|[大晨薄浓]雾|夜[色幕空风深里]|晚[风霞]|晨[光风雾]|月[光色亮影]|阳光|日[光头]|[夕朝斜太]阳|灯[光影火]|烛[光火]|天[色光空边亮黑]|(?:^|[^今明昨后前每整这那几两三半聊])天(?:刚|已经|还没|快)|暮色|霞光|清晨|凌晨|傍晚|黄昏|深夜|午后|正午|拂晓|入夜|窗外|起了?风|风[声停]|空气[里中]/;
     var ADR_TIC_END_LABEL = { ask: "一句问话", talk: "一句台词", trail: "没说完的半句", tell: "叙述" };
     function adrTicShape(text) {
         var lines = adrTicLines(text);
@@ -10977,7 +11142,12 @@
         if (/[？?][！!？?]*$/.test(core)) end = "ask";
         else if (/(?:…|—|─|\.{3,})$/.test(core)) end = "trail";
         else if (said) end = "talk";
-        return { chars: String(text || "").replace(/\s+/g, "").length, paras: lines.length, seq: seq, end: end, said: said };
+        // 只有一句、二十来个字以内的叙述段
+        function bit(para, k) { return seq.charAt(k) === "叙" && para.replace(/[^\u4e00-\u9fff]/g, "").length <= 20 && !/[。！？!?…].*[\u4e00-\u9fff]/.test(para); }
+        return {
+            chars: String(text || "").replace(/\s+/g, "").length, paras: lines.length, seq: seq, end: end, said: said,
+            bits: lines.filter(bit).length, lone: lines.length >= 3 && !said && bit(lines[lines.length - 1], lines.length - 1)
+        };
     }
 
     function adrTicSeqShort(seq) { return seq.length > 20 ? seq.slice(0, 20) + "…" : seq; }
@@ -10986,11 +11156,17 @@
     function adrTicRecheck(floors, list, afterIdx) {
         var out = [];
         (list || []).forEach(function (g) {
-            if (!g || /…|\.{3,}/.test(g)) return;   // 带省略号的是句式，不是原话，数不了
+            if (!g) return;
+            var re = null;
+            if (/…|\.{3,}/.test(g)) {   // 带省略号的是句式：几截要按顺序出现在同一句里才算一次
+                var pieces = g.split(/(?:…|\.{3,})+/).map(function (x) { return x.replace(/^[，,、。\s]+|[，,、。\s]+$/g, ""); }).filter(Boolean);
+                if (pieces.length < 2) return;
+                re = new RegExp(pieces.map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("[^。！？!?\\n]{0,30}?"), "g");
+            }
             var tf = 0, at = [];
             floors.forEach(function (f) {
                 if (f.i <= afterIdx) return;
-                var c = f.text.split(g).length - 1;
+                var c = re ? (f.text.match(re) || []).length : f.text.split(g).length - 1;
                 if (c > 0) { tf += c; at.push(f.i); }
             });
             out.push({ g: g, tf: tf, at: at });
@@ -11012,6 +11188,15 @@
         else {
             lines.push("在至少 " + count.need + " 楼里反复出现的说法（几楼出现过 / 一共几次）：");
             count.list.forEach(function (s) { lines.push("· 「" + s.g + (s.cut ? "…" : "") + "」 " + s.df + " 楼 / " + s.tf + " 次（" + adrTicFloorList(s.at) + "）"); });
+        }
+        (count.forms || []).forEach(function (x) { lines.push("句式：" + x.t + "，" + x.at.length + " 楼 / " + x.tf + " 次（" + adrTicFloorList(x.at) + "）。"); });
+        var fig = count.fig;
+        if (fig && fig.n >= 3 && fig.total) {
+            lines.push("比喻（台词里的不算）：从 #" + fig.from + " 起 " + fig.n + " 楼一共 " + fig.total + " 处，每千字 " + (fig.total * 1000 / Math.max(1, fig.chars)).toFixed(1) + " 处。");
+            if (fig.same.length) lines.push("总拿同一样东西作比：" + fig.same.map(function (x) { return "「" + x.g + "」" + x.at.length + " 楼 / " + x.ids.length + " 次（" + adrTicFloorList(x.at) + "）"; }).join("；") + "。");
+            var half = Math.max(3, Math.ceil(fig.n * 0.5));
+            if (fig.thick.length >= half) lines.push("比喻太密：" + fig.n + " 楼里有 " + fig.thick.length + " 楼每千字 3 处以上（" + adrTicFloorList(fig.thick) + "）。");
+            if (fig.tail.length >= half) lines.push("收尾：" + fig.n + " 楼里有 " + fig.tail.length + " 楼收在一个比喻上（" + adrTicFloorList(fig.tail) + "）。");
         }
         count.openers.forEach(function (o) { lines.push("开头：" + count.n + " 楼里有 " + o.at.length + " 楼用「" + o.g + "」起头（" + adrTicFloorList(o.at) + "）。"); });
         (count.struct || []).forEach(function (x) { lines.push(x.text + "（" + adrTicFloorList(x.at) + "）。"); });
@@ -11073,6 +11258,7 @@
         var chat = adrLampChat();
         var floors = adrTicFloors(chat, idx, adrTicWindow());
         var count = adrTicCount(floors);
+        count.fig = adrTicFigCount(floors.length < ADR_TIC_FIG_WINDOW ? adrTicFloors(chat, idx, ADR_TIC_FIG_WINDOW) : floors);
         // 她点过名的：只数挂上提醒之后写的楼（之前的楼里有是当然的）。窗口里没有那之后的楼就不查。
         var after = state.earFloor >= 0 ? state.earFloor : -1;
         var hasAfter = after >= 0 && floors.some(function (f) { return f.i > after; });
@@ -11091,6 +11277,8 @@
         if (tone) parts.push("【这局的基调 · 读者亲口定的。里面对文风有要求的，以它为准】\n" + tone);
         parts.push("【程序数出来、量出来的 · 数字是准的，算不算毛病你来判】\n" + g.tally);
         var edges = g.floors.map(function (f) { var e = adrTicEdges(f.text); return { i: f.i, first: e.first, last: e.last }; });
+        var figs = g.count.fig ? adrTicFigText(g.count.fig) : "";
+        if (figs) parts.push("【打过的比方 · 只摘叙述里的，从旧到新】\n" + figs);
         parts.push("【每一楼怎么开头】\n" + edges.map(function (e) { return "#" + e.i + " " + e.first; }).join("\n"));
         parts.push("【每一楼怎么收尾】\n" + edges.map(function (e) { return "#" + e.i + " " + e.last; }).join("\n"));
         parts.push("【最近 " + g.floors.length + " 楼原文 · 只有主笔写的楼，从旧到新】\n" + g.floors.map(function (f) { return "[#" + f.i + " · " + f.name + "]\n" + f.text; }).join("\n\n"));
@@ -11099,7 +11287,7 @@
             + "\n\n【此刻挂在主笔耳边的】\n" + (String(state.ear || "").trim() || "（没有）")
             + (state.ban.length ? "\n点名别再用的：" + adrTicQuote(state.ban) : "")
             + (mine.length ? "\n\n【读者自己点名不想看到的说法 · 一直挂着，不用你再写】\n" + adrTicQuote(mine) : "")
-            + "\n\n【任务】连着读完这 " + g.floors.length + " 楼（最新一楼是 #" + idx + "）。只看文笔：说法一层、结构一层，两层都看。判没毛病还是有毛病，按固定格式输出。";
+            + "\n\n【任务】连着读完这 " + g.floors.length + " 楼（最新一楼是 #" + idx + "）。只看文笔：说法、比喻、结构三层都看，哪几层有毛病就都说到。先拆走法，再判没毛病还是有毛病，按固定格式输出。";
         return {
             got: g,
             messages: [
@@ -11117,16 +11305,35 @@
         return m ? String(m[1] || "").trim() : "";
     }
 
+    // 写了不止一栏：前面的别把后面的挤没。挂到耳边时一栏一段连着
+    function adrTicJoin(words, figure, struct) {
+        var cols = [words, figure, struct].filter(Boolean);
+        return cols.map(function (x) { return cols.length > 1 ? x.slice(0, cols.length > 2 ? 200 : 300).trim() : x; }).join("\n").slice(0, ADR_TIC_TEXT_MAX).trim();
+    }
+
+    // 她说结构是一个模子，得有一半以上的楼为证：程序自己量出来过，或者她在【比一比】里数得出来。没写数的不拦
+    function adrTicStructHolds(res, count) {
+        if (count.struct.length || count.openers.length) return true;
+        var said = false, held = false;
+        String(res.same || "").replace(/\d+\s*楼[里中]/g, "").split(/[；;，,。\n]/).forEach(function (x) {
+            var m = /(\d+)\s*(?:\/\s*\d+\s*)?楼/.exec(x);   // 「10 楼里 7 楼」「7/10 楼」都只认 7
+            if (!m) return;
+            said = true;
+            if (!/或/.test(x) && Number(m[1]) * 2 >= count.n) held = true;   // 「先交代或写景 7 楼」是两种并在一起凑的，不作数
+        });
+        return held || !said;
+    }
+
     function adrTicParse(raw) {
         var t = String(raw == null ? "" : raw).replace(/^\s*```\w*\s*/, "").replace(/\s*```\s*$/, "").trim();
         if (!t) throw new Error("回来是空的");
         // 「无」「没毛病」这种占位的回答当没写
-        function real(x) { return /^(?:无|没有|没有?毛病|没问题|（无）|\(无\)|暂无|不写|略)[。.！!]?$/.test(x) ? "" : x; }
+        function real(x) { return /^[（(]?(?:这一层|这层)?(?:无|没有|没有?毛病|没问题|暂无|不写|略)[)）]?[。.！!]?$/.test(x) ? "" : x; }
         var judge = adrTicField(t, "判断");
         var words = real(adrTicField(t, "笔病"));      // 说法这一层
+        var figure = real(adrTicField(t, "比喻"));     // 比喻这一层
         var struct = real(adrTicField(t, "结构"));     // 结构这一层
-        if (words && struct) words = words.slice(0, 300).trim();                 // 两栏都写了：说法那栏别把结构那栏挤没
-        var note = words && struct ? words + "\n" + struct : (words || struct);   // 挂到耳边时是连着的两段
+        var note = adrTicJoin(words, figure, struct);
         var banRaw = adrTicField(t, "别再用");
         var say = adrTicField(t, "评语").split(/\r?\n/)[0] || "";
         var ban = /^(?:无|没有|（无）|\(无\)|暂无)[。.]?$/.test(banRaw) ? [] : adrTicCleanList(banRaw, ADR_TIC_BAN_MAX, ADR_TIC_BAN_LEN);
@@ -11138,7 +11345,7 @@
         else if (jOk) verdict = "ok";
         else if (jFix) verdict = "fix";
         if (!verdict) {
-            // 没按格式来：整段像一句「没毛病」就当没毛病；有【笔病】【结构】或【别再用】就收下；什么标题都没有就把整段当成给主笔的话
+            // 没按格式来：整段像一句「没毛病」就当没毛病；有【笔病】【比喻】【结构】或【别再用】就收下；什么标题都没有就把整段当成给主笔的话
             if (!judge && !note && !ban.length && /^(?:没有?毛病|没问题)/.test(t)) verdict = "ok";
             else if (note || ban.length) verdict = "fix";
             else if (!judge && t.indexOf("【") < 0) { note = t; verdict = "fix"; }
@@ -11147,11 +11354,25 @@
         if (verdict === "ok") { note = ""; ban = []; }
         note = note.slice(0, ADR_TIC_TEXT_MAX).trim();
         if (verdict === "fix" && !note && !ban.length) throw new Error("判了「有毛病」，但没写给主笔的话，也没点名");
-        return { verdict: verdict, note: note, ban: ban, say: say.slice(0, 160).trim(), words: verdict === "fix" ? words : "", struct: verdict === "fix" ? struct : "" };
+        return { verdict: verdict, note: note, ban: ban, say: say.slice(0, 160).trim(), words: verdict === "fix" ? words : "", figure: verdict === "fix" ? figure : "", struct: verdict === "fix" ? struct : "", way: real(adrTicField(t, "走法")).slice(0, ADR_TIC_WAY_MAX).trim(), same: real(adrTicField(t, "比一比")).split(/\r?\n/).join("；").slice(0, 200) };
     }
 
     // 她点名的说法逐个去原文里核：一字不差出现过的才留。带省略号的句式，每一截都出现过也算。
-    function adrTicVerifyBan(ban, floors) {
+    // v1.66.0 光出现过还不够：至少 3 楼里有（楼少就 2 楼），或者一共 4 次以上，才叫用烂了；上次点过、又冒出来的，一次也算（had）
+    function adrTicVerifyBan(ban, floors, had) {
+        var res = adrTicFindBan(ban, floors), need = floors.length < 6 ? 2 : 3;
+        res.rare = [];
+        res.kept = res.kept.filter(function (g) {
+            if ((had || []).indexOf(g) >= 0) return true;
+            var x = adrTicRecheck(floors, [g], -1)[0];
+            if (!x || x.at.length >= need || x.tf >= 4) return true;
+            res.rare.push(g);
+            return false;
+        });
+        return res;
+    }
+
+    function adrTicFindBan(ban, floors) {
         var all = floors.map(function (f) { return f.text; }).join("\n");
         var kept = [], dropped = [];
         (ban || []).forEach(function (g) {
@@ -11172,7 +11393,7 @@
 
     // ---- 状态行 ----
 
-    var ADR_TIC_STATUS_HINT = "没开也能点「现在看一眼」试试；「只数一数」不调模型、不花钱（数重复的说法，量每楼的骨架）。看完的那几句会存着，但总开关或口癖关着时不进主模型耳朵。";
+    var ADR_TIC_STATUS_HINT = "没开也能点「现在看一眼」试试；「只数一数」不调模型、不花钱（数重复的说法、句式和比喻，量每楼的骨架）。看完的那几句会存着，但总开关或口癖关着时不进主模型耳朵。";
 
     function adrTicStatus(text, color) {
         adrTicRun.status = { text: String(text || ""), color: color || "" };
@@ -11289,18 +11510,26 @@
             var chat2 = adrLampChat();
             if (!chat2[idx] || adrLampFloorSig(chat2, idx) !== sig) { adrTicStatus("#" + idx + " 在看的时候变了（重 roll / 编辑 / 删楼），这一眼作废，下一层再看", "#d6b177"); return false; }
 
-            var dropped = [];
+            var dropped = [], rare = [], loose = false;
             if (res.verdict === "fix") {
-                var checked = adrTicVerifyBan(res.ban, got.floors);
+                var checked = adrTicVerifyBan(res.ban, got.floors, state.ban);
                 res.ban = checked.kept;
                 dropped = checked.dropped;
-                if (!res.note && !res.ban.length) throw new Error("她点名的说法原文里一个都找不到（" + adrTicQuote(dropped) + "），这一眼不收");
+                rare = checked.rare;
+                if (res.struct && !adrTicStructHolds(res, got.count)) {
+                    loose = true;
+                    res.struct = "";
+                    res.note = adrTicJoin(res.words, res.figure, "");
+                }
+                if (!res.note && !res.ban.length && (loose || rare.length)) res.verdict = "ok";   // 挑出来的都不够数：当没毛病
+                else if (!res.note && !res.ban.length) throw new Error("她点名的说法原文里一个都找不到（" + adrTicQuote(dropped) + "），这一眼不收");
             }
 
             var fresh = adrTicState();
             fresh.lastIdx = idx;
             fresh.lastSig = sig;
             fresh.tally = got.tally;
+            fresh.way = (res.way + (res.same ? "\n\n比一比：" + res.same : "")).trim();
             fresh.notes.push({ f: idx, v: res.verdict, t: res.note, ban: res.ban, say: res.say, n: got.floors.length, at: Date.now() });
             if (res.verdict === "fix") {
                 fresh.ear = res.note;
@@ -11311,11 +11540,14 @@
             adrTicSaveState(fresh);
             adrTicSync("tic-look");
             if (res.verdict === "ok") {
-                adrTicStatus("🖋️ #" + idx + "：没毛病，耳边原来挂着的不动" + (res.say ? " · 评语：" + res.say : ""), "#8ed99d");
+                adrTicStatus("🖋️ #" + idx + "：没毛病" + (loose || rare.length ? "（她挑出来的几处不够数，不算）" : "") + "，耳边原来挂着的不动" + (res.say ? " · 评语：" + res.say : ""), "#8ed99d");
             } else {
-                var layer = res.words && res.struct ? "（说法、结构都有）" : (res.struct ? "（结构）" : (res.words ? "（说法）" : ""));
+                var layers = [res.words && "说法", res.figure && "比喻", res.struct && "结构"].filter(Boolean);
+                var layer = layers.length ? "（" + layers.join("、") + (layers.length > 1 ? "都有" : "") + "）" : "";
                 adrTicStatus("🖋️ #" + idx + "：有毛病" + layer + " ✓ 那几句已经挂上" + (res.ban.length ? "，点名 " + res.ban.length + " 个说法" : "")
                     + (dropped.length ? "（另有 " + dropped.length + " 个原文里找不到，没挂）" : "")
+                    + (rare.length ? "（另有 " + rare.length + " 个只出现过一两回，没挂）" : "")
+                    + (loose ? "（她说结构也像，数下来不到一半的楼，没递）" : "")
                     + (adrTicEnabled() ? "，下一层起主模型听得到" : "（口癖或总开关关着，暂时不进主模型耳朵）")
                     + (res.say ? " · 评语：" + res.say : ""), "#8ed99d");
             }
@@ -11346,6 +11578,8 @@
             adrTicRefreshFields();
             try { Array.prototype.slice.call(rootDoc().querySelectorAll("#adr044-tic-tally-fold")).forEach(function (el) { el.open = true; }); } catch (eO) {}
             adrTicStatus("🧮 数完了（没调模型，没花钱）：读了 " + got.count.n + " 楼，" + (got.count.list.length ? "数出 " + got.count.list.length + " 个反复出现的说法" : "没数出反复出现的说法")
+                + (got.count.forms.length ? "、" + got.count.forms.length + " 副用得勤的句式" : "")
+                + "；比喻 " + got.count.fig.total + " 处" + (got.count.fig.same.length ? "，总拿「" + got.count.fig.same.slice(0, 3).map(function (x) { return x.g; }).join("」「") + "」作比" : "")
                 + "；结构上" + (got.count.struct.length + got.count.openers.length ? "标出 " + (got.count.struct.length + got.count.openers.length) + " 处一个模子的地方" : "没量出一个模子的地方")
                 + "。都在下面「程序数出来、量出来的」里", "#8ed99d");
             return true;
@@ -11412,6 +11646,7 @@
         }).join("\n\n");
     }
 
+    var ADR_TIC_WAY_EMPTY = "（她看过一眼才有。每一楼一行，走的是不是同一条路，摆在一起就看得出。）";
     function adrTicTallyHTML(state) {
         return state.tally || "（还没数过。到点会自己数，也可以点「只数一数」。）";
     }
@@ -11424,7 +11659,7 @@
         var borrow = adrTicBorrow();
         var status0 = adrTicStatusForRender();
         return adrxDrawerStart("tic-main", "🖋️ 口癖 · 十楼一看的文笔体检（可选）", false, true)
-            + '<div class="' + noteClass + '">主模型写长了会复读：「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」，每一楼单看都没毛病，连起来看是同一个人在原地打转，而它自己写的时候感觉不到。开了口癖，每隔十楼（可调）有人替你把最近这些楼连着读一遍，<b>只看文笔，不看剧情</b>，看两层。<b>说法</b>：程序先数出哪些说法在好几楼里反复出现，编辑再看句式、说破、套话。<b>结构</b>：程序量出每一楼的骨架（几段、怎么起头、收在什么上），编辑再看是不是每一楼都同一种开头、同一种收尾、同一副排法——一个重复的说法都没有，结构不换也算毛病。有毛病就给主模型几句话（说法怎么改、结构怎么换着来），再点名几个「接下来别再用」的原话；写得好就什么都不换。它和心结、两位导演各跑各的。</div>'
+            + '<div class="' + noteClass + '">主模型写长了会复读：「嘴角勾起一抹弧度」「眼神暗了暗」「声音低哑」，每一楼单看都没毛病，连起来看是同一个人在原地打转，而它自己写的时候感觉不到。开了口癖，每隔十楼（可调）有人替你把最近这些楼连着读一遍，<b>只看文笔，不看剧情</b>，看三层。<b>说法</b>：程序先数出哪些说法、哪副句式在好几楼里反复出现，编辑再看说破、套话。<b>比喻</b>：程序数出总拿什么作比、每楼打多少比方，编辑再看字面不同、其实是一类的（像刀、像刃、像没出鞘的剑）。<b>结构</b>：程序量出每一楼的骨架，编辑把每一楼拆成几步比着看，开头、收尾、排法、叙事走法是不是一个模子。哪几层有毛病，哪几层都会给主模型说到，再点名几个「接下来别再用」的原话；写得好就什么都不换。它和心结、两位导演各跑各的。</div>'
             + '<label class="' + checkClass + '"><input type="checkbox" id="adr044-tic-enabled"' + (st.ticEnabled === true ? " checked" : "") + '> 启用口癖（每到点调一次模型，花钱；「小红霞正在运行」关着就不看也不贴）</label>'
             + '<label>每几楼看一眼（助手楼；默认 ' + ADR_TIC_EVERY_DEFAULT + '。一次连着读这么多楼，最少 ' + ADR_TIC_WINDOW_MIN + '、最多 ' + ADR_TIC_WINDOW_MAX + '）</label><input type="number" id="adr044-tic-every" min="2" max="50" value="' + esc(String(adrTicEvery())) + '">'
             + '<label>用谁的 API</label><select id="adr044-tic-borrow">' + opt(borrow, "plot", "借统筹的") + opt(borrow, "emotion", "借情感导演的") + opt(borrow, "lamp", "和掌灯聊天位一样") + '</select>'
@@ -11432,7 +11667,7 @@
             + '<div class="' + actionsClass + '"><button type="button" id="adr044-tic-now"' + (adrTicRun.busy ? " disabled" : "") + '>🖋️ 现在看一眼</button><button type="button" id="adr044-tic-stop"' + (adrTicRun.busy ? "" : " disabled") + '>打断</button><button type="button" id="adr044-tic-tally">🧮 只数一数（不花钱）</button></div>'
             + '<div class="adr044-template-status" id="adr044-tic-topline">' + esc(adrTicTopLine()) + '</div>'
             + '<div class="adr044-template-status" id="adr044-tic-status"' + (status0.color ? ' style="color:' + esc(status0.color) + '"' : '') + '>' + esc(status0.text) + '</div>'
-            + '<label>此刻挂在主模型耳边的那几句（说法怎么改、结构怎么换；可以自己改，改完点别处就生效）</label>'
+            + '<label>此刻挂在主模型耳边的那几句（说法、比喻、结构，有毛病的才写；可以自己改，改完点别处就生效）</label>'
             + '<textarea id="adr044-tic-ear" rows="4" placeholder="她还没说过话。到点会自己看，也可以点「现在看一眼」，或者你自己写几句。">' + esc(state.ear || "") + '</textarea>'
             + '<label>她点名「别再用」的说法（一行一个，可以自己删改；她下次判有毛病时会换成新的）</label>'
             + '<textarea id="adr044-tic-ban" rows="4" placeholder="还没有点名。">' + esc(state.ban.join("\n")) + '</textarea>'
@@ -11440,9 +11675,10 @@
             + '<label>我自己不想再看到的说法（一行一个，最多 ' + ADR_TIC_MINE_MAX + ' 个；所有聊天都带着，她看完也不动。开着口癖就一直挂着，不调模型）</label>'
             + '<textarea id="adr044-tic-mine" rows="3" placeholder="比如：\n嘴角勾起一抹弧度\n眼神暗了暗">' + esc(st.ticMine || "") + '</textarea>'
             + '<details class="adr-lamp-fold" id="adr044-tic-tally-fold"><summary>程序数出来、量出来的（最近一次）</summary><div class="adr-lamp-mat" id="adr044-tic-tally-text">' + esc(adrTicTallyHTML(state)) + '</div></details>'
+            + '<details class="adr-lamp-fold"><summary>每一楼是怎么写下来的（最近一次她拆的）</summary><div class="adr-lamp-mat" id="adr044-tic-way">' + esc(state.way || ADR_TIC_WAY_EMPTY) + '</div></details>'
             + '<details class="adr-lamp-fold"><summary>最近几次她怎么看的（最新在上）</summary><div class="adr-lamp-mat" id="adr044-tic-log">' + esc(adrTicLogHTML(state)) + '</div></details>'
             + '<details class="adr-lamp-fold"><summary>口癖的提示词（留空＝出厂）</summary>'
-            + '<textarea id="adr044-tic-preset" rows="8" placeholder="留空＝出厂提示词">' + esc(st.ticPreset || "") + '</textarea>'
+            + '<textarea id="adr044-tic-preset" rows="8" placeholder="留空＝出厂提示词">' + esc(adrTicPresetCustom()) + '</textarea>'
             + '<div class="' + actionsClass + '"><button type="button" id="adr044-tic-preset-fill">填入出厂来改</button><button type="button" id="adr044-tic-preset-reset">恢复出厂</button></div>'
             + '<div class="adr044-template-status" id="adr044-tic-preset-note">' + esc(adrTicPresetCustom() ? "现在用的是你改过的提示词" : "现在用的是出厂提示词") + '</div>'
             + '</details>'
@@ -11461,10 +11697,11 @@
             adrCdSetValueSafe("adr044-tic-ear", state.ear || "");
             adrCdSetValueSafe("adr044-tic-ban", state.ban.join("\n"));
             adrCdSetValueSafe("adr044-tic-mine", st.ticMine || "");
-            adrCdSetValueSafe("adr044-tic-preset", st.ticPreset || "");
+            adrCdSetValueSafe("adr044-tic-preset", adrTicPresetCustom());
             adrCdSetTextAll("adr044-tic-api-note", adrTicApiNote());
             adrCdSetTextAll("adr044-tic-topline", adrTicTopLine());
             adrCdSetTextAll("adr044-tic-tally-text", adrTicTallyHTML(state));
+            adrCdSetTextAll("adr044-tic-way", state.way || ADR_TIC_WAY_EMPTY);
             adrCdSetTextAll("adr044-tic-log", adrTicLogHTML(state));
             adrCdSetTextAll("adr044-tic-preset-note", adrTicPresetCustom() ? "现在用的是你改过的提示词" : "现在用的是出厂提示词");
             adrTicSetButtons();
@@ -11569,7 +11806,7 @@
         rootWin().__adrTicTest = {
             now: adrTicNow, onMessage: adrTicOnMessage, parse: adrTicParse, state: adrTicState, saveState: adrTicSaveState, normState: adrTicNormState,
             earText: adrTicEarText, restore: adrTicRestoreFloat, floorsSince: adrTicFloorsSince, floors: adrTicFloors, prose: adrTicProse,
-            count: adrTicCount, recheck: adrTicRecheck, tallyText: adrTicTallyText, tallyNow: adrTicTallyNow, edges: adrTicEdges, shape: adrTicShape, gather: adrTicGather,
+            count: adrTicCount, recheck: adrTicRecheck, tallyText: adrTicTallyText, tallyNow: adrTicTallyNow, edges: adrTicEdges, shape: adrTicShape, figures: adrTicFigures, sync: function () { adrTicSync("test"); }, structHolds: adrTicStructHolds, figCount: adrTicFigCount, forms: adrTicForms, seqLike: adrTicSeqLike, gather: adrTicGather,
             messages: adrTicMessages, verifyBan: adrTicVerifyBan, cleanList: adrTicCleanList, mineList: adrTicMineList,
             enabled: adrTicEnabled, every: adrTicEvery, window: adrTicWindow, apiCfg: adrTicApiCfg, apiNote: adrTicApiNote, topLine: adrTicTopLine,
             clearEar: adrTicClearEar, setEar: adrTicSetEarByHand, reset: adrTicResetChat, abort: adrTicAbort, run: adrTicRun,
