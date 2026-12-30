@@ -216,13 +216,13 @@ function sigOf(e, i) {
         seed(e, [sport, ask]);
         for (let i = 0; i < 6; i++) e.round("第" + (e.chat.length + 1) + "段。体育委员说下周要开运动会。");
         const at = e.chat.length - 1;
-        e.setScript(() => "【记账】无\n【老路】账1 | 苗头 | 别再开运动会了，让她去赴那趟一直没去成的约。");
+        e.setScript(() => "【记账】无\n【老路】账1 | 同一件事 | 苗头 | 依据：体育委员说下周要开运动会 | 别再开运动会了，让她去赴那趟一直没去成的约。");
         await e.T.now("t");
         ok(e.calls[0].user.indexOf("账1 | #9–11 | 2020年9月28日") >= 0, "两百楼以前的那一笔就在账上，她看得见");
         const ear = e.ear();
-        ok(ear.indexOf("2020年9月28日，第 9–11 楼已经写过：校运动会，许念替人跑接力拿了第一（被嘲笑 → 临时顶上 → 全班改观）") >= 0, "哪年哪天、第几楼、写过什么，程序照账抄给主模型", ear);
+        ok(ear.indexOf("2020年9月28日，第 9–11 楼写过：校运动会，许念替人跑接力拿了第一。") >= 0 && ear.indexOf("临时顶上") < 0, "哪年哪天、第几楼、写过什么，程序照账抄给主模型；上次怎么走的不念给它听", ear);
         ok(ear.indexOf("让她去赴那趟一直没去成的约") >= 0 && ear.indexOf(e.T.frame) >= 0, "后面是换成什么，和固定的那一句");
-        ok(ear.length < 260 && ear.indexOf("陪她去见妈妈") < 0, "就这么几句，账上别的事一个字不带", ear.length);
+        ok(ear.length < 150 && ear.indexOf("陪她去见妈妈") < 0, "就这么几句，账上别的事一个字不带", ear.length);
         ok(e.eps[EP].pos === 1 && e.eps[EP].role === 0, "贴在聊天里、系统口吻");
         ok(e.toasts.some(t => /走过了/.test(t)), "递话的时候顺手告诉用户一声");
         // 挂 5 楼自动撤
@@ -233,11 +233,11 @@ function sigOf(e, i) {
         ok(e.ear() === "", "满 5 楼自己撤下，又不占地方了");
         ok(e.book().ear && e.book().ear.f === at, "记录还在");
         // 同一件事不反复念
-        e.setScript(() => "【记账】无\n【老路】账1 | 苗头 | 又说一遍。");
+        e.setScript(() => "【记账】无\n【老路】账1 | 同一件事 | 苗头 | 依据：灯影晃了一下 | 又说一遍。");
         for (let i = 0; i < 2; i++) e.round(e.body(e.chat.length + 1));
         await e.T.now("t", true);
         ok(e.ear() === "" && e.calls[e.calls.length - 1].user.indexOf("让她去赴那趟一直没去成的约") >= 0, "刚提醒过的同一件事不念第二遍；她也看得见自己说过什么");
-        e.setScript(() => "【记账】无\n【老路】账1 | 已经开了 | 这次让她当裁判，输的是三班。");
+        e.setScript(() => "【记账】无\n【老路】账1 | 同一件事 | 已经开了 | 依据：灯影晃了一下 | 这次让她当裁判，输的是三班。");
         e.round(e.body(e.chat.length + 1));
         await e.T.now("t", true);
         ok(e.ear().indexOf("这次让她当裁判") >= 0, "从苗头变成真开了，再说一次");
@@ -267,7 +267,7 @@ function sigOf(e, i) {
         e.round(e.body(e.chat.length + 1));
         await e.T.now("t", true);
         ok(e.ear() === "" && /太近/.test(e.T.run.status.text), "刚过去几楼的事，不算老路", e.T.run.status.text);
-        e.setScript(() => "【记账】无\n【老路】账1 | 读者要的 | 这回写观众席。");
+        e.setScript(() => "【记账】无\n【老路】账1 | 同一件事 | 读者要的 | 依据：我要再开一次运动会 | 这回写观众席。");
         e.round(e.body(e.chat.length + 1), "我要再开一次运动会");
         await e.T.now("t", true);
         ok(e.ear().indexOf("这回写观众席") >= 0 && e.book().ear.k === "asked", "用户自己点的：不拦，只提醒别照抄");
@@ -660,6 +660,195 @@ function sigOf(e, i) {
         ok(e.world.text(BOOK, 0) === SUM, "面板里也能改回去");
     }
 
+    section("招数：用过几回，程序从账上数（v1.65.0）");
+    {
+        const M = "手里攥着铁证 → 最后关头亮出翻盘", M2 = "押上自己的东西 → 换来喘息的时间";
+        const mv = (n, a, b, t, h, m, o) => Object.assign(row(n, a, b, "", t, h, o), m ? { m } : {});
+        const Q = "灯影晃了一下";
+        const next = (e, k) => { for (let i = 0; i < (k || 5); i++) e.round(e.body(e.chat.length + 1)); };
+        const see = async (e, log, road, more) => { e.setScript(() => "【记账】" + (log ? "\n" + log : "无") + "\n【老路】" + (road || "无") + (more ? "\n" + more : "")); await e.T.now("t", true); return e.ear(); };
+        const uses = (e, m) => e.T.uses(e.book(), e.T.moveKey(m || M)).length;
+        const by = (e, n) => e.book().rows.find(r => r.n === n) || {};
+        const said = e => e.T.run.status.text;
+
+        // 认招：三桩难处不同的事，同一招
+        let e = quick({ rounds: 30 });
+        seed(e, [mv(1, 3, 5, "满阳被诬陷泄密", "被诬陷 → 放出监控 → 洗清", M)]);
+        next(e);
+        await see(e, "#61-#63 | 没写 | 公司被恶意收购 | 股权告急 → 掏出早签好的合同 → 收购作废 | 招数：同账1 | 完了 | 外事");
+        ok(by(e, 2).m === M && by(e, 2).h === "股权告急 → 掏出早签好的合同 → 收购作废" && uses(e) === 2, "难处不一样、招是一招：写「同账1」就归到一起，用过 2 回", JSON.stringify(by(e, 2)));
+        ok(e.calls[0].user.indexOf("放出监控 → 洗清 | 招数：" + M + " | 完了") > 0, "账上带着招数给她看");
+        next(e); await see(e, "");
+        next(e);
+        await see(e, "#81-#83 | 没写 | 沈家争遗产 | 被赶出门 → 亮出另一份遗嘱 → 拿回老宅 | 招数：「手里攥着铁证->最后关头亮出翻盘」 | 完了 | 外事");
+        ok(uses(e) === 3 && e.T.moves(e.book()).length === 1, "箭头、引号写法不同，还是同一招");
+        next(e);
+        await see(e, "");
+        ok(e.calls[e.calls.length - 1].user.indexOf("「" + M + "」3 回：账1、账2、账3，最近一回 #81") > 0, "次数由程序数好了给她看");
+        next(e);
+        await see(e, ["#101-#102 | 没写 | 两家谈判 | 僵持 → 谈成 | 招数：谈判成功 | 完了 | 外事", "#103-#104 | 没写 | 许念救人 | 落水 → 救起 | 招数：反击 | 完了 | 外事", "#105-#106 | 没写 | 满阳换了新办公室 | 搬过去 | 招数：同账99 | 完了 | 外事",
+            "#107-#108 | 没写 | 两人和解 | 冷着 → 说开 | 招数：先吃醋闹翻 → 再主动和好 | 完了 | 外事"].join("\n"));
+        ok([4, 5, 6, 7].every(n => by(e, n).t && !by(e, n).m) && e.T.moves(e.book()).length === 1, "太粗的（反击、谈判成功）、指错编号的、碰了感情的，都不收，空着", JSON.stringify(e.book().rows.map(r => r.m)));
+
+        // 感情的账没有这一格
+        e = quick({ rounds: 60 });
+        seed(e, [Object.assign(mv(1, 3, 5, "他又去见了那个人", "瞒着 → 被撞见", M), { e: 1 }), mv(2, 21, 23, "两人分手", "吵架 → 分手", M), mv(3, 41, 43, "公司被收购", "告急 → 掏合同", M)]);
+        ok(uses(e) === 1 && e.T.ledger(e.book().rows).split(M).length === 2, "感情的账就算硬塞了招数也不数、不给她看");
+        e.T.button("adr044-book-row-love-3");
+        ok(uses(e) === 0, "你把一笔改判成感情，次数跟着少");
+        e.T.button("adr044-book-row-love-3");
+        ok(uses(e) === 1, "改回来，次数也回来");
+
+        // 同一场事只数一回
+        e = quick({ rounds: 40 });
+        seed(e, [mv(1, 3, 5, "满阳被诬陷", "被诬陷 → 放监控", M), mv(2, 71, 73, "公司被收购", "股权告急 → 四处找证据", "", 1)]);
+        for (let i = 0; i < 4; i++) { next(e); const at = e.chat.length - 6; await see(e, "续账2 | #" + (at - 2) + "-#" + at + " | 没写 | 公司被收购 | 股权告急 → 掏出早签好的合同 → 对方退了" + i + "步 | 招数：同账1 | 没完 | 外事"); }
+        ok(e.book().rows.length === 2 && uses(e) === 2, "一场事续了四次账，只数一回", uses(e));
+        e.T.saveState(Object.assign(e.book(), { rows: e.book().rows.concat([mv(9, by(e, 2).b + 4, by(e, 2).b + 6, "收购案开庭", "对质 → 亮合同", M)]) }));
+        ok(uses(e) === 2, "她手滑另开了一笔，挨着的也只数一回");
+
+        // 猜的不算用过
+        e = quick({ rounds: 60 });
+        seed(e, [mv(1, 3, 5, "满阳被诬陷", "被诬陷 → 放监控", M), mv(2, 41, 43, "公司被收购", "告急 → 掏合同", M)]);
+        next(e);
+        let ear = await see(e, "#121-#127 | 没写 | 公示会上又被质疑造假 | 当众被质疑 | 招数：同账1 | 没完 | 外事", "账1 | 同一招 | 苗头 | 依据：" + Q + " | 名单已公示，看看谁握有转让权。");
+        ok(ear.indexOf("「" + M + "」这一手前面用过 2 回，最近是第 41 楼。\n名单已公示，看看谁握有转让权。") >= 0, "用过两回的招，难处一冒头就能提醒", ear);
+        ok(!by(e, 3).m && uses(e) === 2, "她一边说只是苗头、一边把这招记上：那是猜的，拿掉，还是 2 回", JSON.stringify(by(e, 3)));
+        ok(ear.length < 110 && ear.indexOf("放监控") < 0 && ear.indexOf("诬陷") < 0, "主模型看见的就这么几句，上次怎么走的一个字没有", ear.length);
+        next(e);
+        await see(e, "续账3 | #131-#137 | 没写 | 公示会上被质疑造假，满阳让出名额换来联合评审 | 当众被质疑 → 满阳让出一半名额 → 评审重来 | 招数：" + M2 + " | 完了 | 外事");
+        ok(uses(e) === 2 && uses(e, M2) === 1, "提醒以后主模型换了走法：老招还是 2 回，新招记 1 回");
+        ok(e.calls[e.calls.length - 1].user.indexOf("只是提醒过，不等于发生过") > 0, "给她看递过的话时也写明了");
+        e.T.saveState(Object.assign(e.book(), { rows: e.book().rows.concat([mv(8, 139, 141, "码头扣货", "被扣 → 等证据", M, 1)]) }));
+        next(e);
+        await see(e, "续账8 | #143-#147 | 没写 | 码头扣货 | 被扣 → 交罚款放行 | 招数：没用成 | 完了 | 外事");
+        ok(!by(e, 8).m && uses(e) === 2, "记早了的，后来没用成，也减回来", JSON.stringify(by(e, 8)));
+
+        // 次数只降低门槛
+        const pair = async (rows, road) => { e = quick({ rounds: 60 }); seed(e, rows); next(e); return see(e, "", road); };
+        const A = mv(1, 3, 5, "满阳被诬陷", "被诬陷 → 放监控", M), B = mv(2, 41, 43, "公司被收购", "告急 → 掏合同", M);
+        ok(await pair([A], "账1 | 同一招 | 苗头 | 依据：" + Q + " | 换一步。") === "" && /才用过一回/.test(said(e)), "只用过一回：苗头先不说", said(e));
+        ok((await pair([A], "账1 | 同一招 | 已经开了 | 依据：" + Q + " | 换一步。")).indexOf("「" + M + "」这一手第 3 楼用过。") >= 0, "只用过一回，但那一手真露头了：说", e.ear());
+        ok(await pair([A, B], "账1 | 同一招 | 苗头 | 换一步。") === "" && /抄不出/.test(said(e)), "用过再多回，没有原话作证也不说", said(e));
+        ok(await pair([A, B], "账1 | 同一招 | 苗头 | 依据：满阳当众掏出了遗嘱 | 换一步。") === "" && /抄不出/.test(said(e)), "原话是编的，不说", said(e));
+        ok(await pair([A, B], "账1 | 同一招 | 苗头 | 依据：「灯影晃了一下……没有说话」 | 换一步。") !== "", "标点、省略号有出入照样认");
+        ok(await pair([A, mv(2, 107, 111, "公示会被质疑", "被质疑", M, 1)], "账1 | 同一招 | 苗头 | 依据：" + Q + " | 换一步。") === "" && /才用过一回/.test(said(e)), "正在演的这场不算进「前面用过几回」", said(e));
+        ok((await pair([A, B], "账1 | 同一招 | 已经开了 | 依据：" + Q + " | 让她原谅他。")).indexOf(e.T.plainSay.move) > 0, "她的话碰了感情，换成只说破局的固定说法");
+
+        // 冷却按招认，不按编号认
+        e = quick({ rounds: 60 });
+        seed(e, [A, B, mv(3, 61, 63, "音乐厅断了资金", "断粮 → 押股权", M2), mv(4, 81, 83, "剧团撤场", "撤场 → 押房子", M2)]);
+        next(e);
+        await see(e, "", "账1 | 同一招 | 苗头 | 依据：" + Q + " | 看看谁握有转让权。");
+        await see(e, "", "账2 | 同一招 | 苗头 | 依据：" + Q + " | 又说一遍。");
+        ok(e.book().told.length === 1 && /刚提醒过/.test(said(e)), "同一招换一笔旧账来说，也算念过了", said(e));
+        await see(e, "", "账3 | 同一招 | 苗头 | 依据：" + Q + " | 换个人出面。");
+        ok(e.book().told.length === 1 && /还挂着/.test(said(e)), "上一句还挂着，不插第二句", said(e));
+        ok((await see(e, "", "账2 | 同一招 | 已经开了 | 依据：" + Q + " | 证据先落到别人手里。")).indexOf("证据先落到别人手里") > 0, "从苗头变成真开了，可以再说一次");
+
+        // 撤下：这一招 300 楼
+        const at = e.chat.length - 1;
+        e.T.button("adr044-book-hush");
+        ok(e.ear() === "" && said(e).indexOf("这一招到 #" + (at + 300) + " 之前不再提，别的照常看着") > 0, "撤下的时候说清楚管多久", said(e));
+        ok((await see(e, "", "账3 | 同一招 | 苗头 | 依据：" + Q + " | 换个人出面。")).indexOf("换个人出面") > 0, "别的招马上就能提，不受影响", said(e));
+        ok(e.calls[e.calls.length - 1].user.indexOf("【读者撤下过的 · 这几样先别报】\n· 「" + M + "」") > 0, "也告诉她哪一招先别报，免得占了名额");
+        next(e, 70); await see(e, "");
+        await see(e, "", "账1 | 同一招 | 已经开了 | 依据：" + Q + " | 换一步。");
+        ok(e.ear() === "" && /你撤下过，#/.test(said(e)), "过了 140 楼，换个编号、真开了，都不提", said(e));
+        next(e, 85); await see(e, "");
+        ok((await see(e, "", "账1 | 同一招 | 已经开了 | 依据：" + Q + " | 换一步。")).indexOf("换一步") > 0, "满 300 楼又会提：不当成你永远爱看", said(e));
+        const keep = JSON.parse(JSON.stringify(e.meta())); e.T.button("adr044-book-hush");
+        e.switchChat("other", {}, []); ok(e.book().mute.length === 0, "换一把聊天，互不相干");
+
+        // 续账不把起因和转机盖没了
+        const J = e.T.howJoin, W = "资格遭质疑 → 请公证处开封标书 → 质疑者离席";
+        ok(J(W, "质疑者离席") === W, "只抄了旧句的最后一步：不动");
+        ok(J(W, "双方签字") === W + " → 双方签字", "只写了后来的事：接在后面", J(W, "双方签字"));
+        ok(J(W, "质疑者离席 → 双方签字") === W + " → 双方签字", "从最后一步往下写：对上了再接，不重复", J(W, "质疑者离席 → 双方签字"));
+        ok(J(W, "投标资格被质疑 → 公证处当场开封标书 → 双方签约") === "投标资格被质疑 → 公证处当场开封标书 → 双方签约", "整句重写过的：照新的");
+        ok(J(W, "资格遭质疑 → 双方签字") === W + " → 双方签字", "重写时漏了转机：补回来", J(W, "资格遭质疑 → 双方签字"));
+        ok(J(W + " → 双方签约", "双方签字盖章").indexOf("双方签字盖章") > 0, "相近不等于一样：新进展不丢");
+        ok(J("", "甲 → 乙") === "甲 → 乙" && J(W, "") === W, "旧账没写走法、这次没写走法，都不出错");
+        let long = W; for (const x of ["工地停水三天闹到街道办", "老周摔断了腿进了医院", "仓库夜里起火烧掉一半货", "银行抽贷逼着卖了车", "记者堵门拍到了账本", "监理临时换成外地人", "暴雨冲垮了东侧围挡", "供货商集体上门讨债", "图纸在快递里弄丢", "消防验收拖到月底", "邻居联名写信反对", "最后总算挂牌开张"]) long = J(long, x);
+        ok(long.length <= 160 && long.indexOf("资格遭质疑 → 请公证处开封标书") === 0 && /最后总算挂牌开张/.test(long), "接得再长，起因和转机都在", long);
+        e = quick({ rounds: 40 });
+        seed(e, [Object.assign(mv(1, 3, 5, "公示会", W, M, 1), { by: "hand" })]);
+        next(e); await see(e, "续账1 | #81-#83 | 没写 | 她改写的 | 她改写的 | 完了 | 外事");
+        ok(by(e, 1).t === "公示会" && by(e, 1).h === W && by(e, 1).o === 0 && by(e, 1).m === M, "你改过的那笔，字还是你的，只关掉「没完」");
+
+        // 删楼：账上不留被删掉的剧情
+        e = quick({ rounds: 40 });
+        seed(e, [mv(1, 71, 75, "公示会上被质疑", "资格遭质疑", "", 1), A]);
+        e.T.saveState(Object.assign(e.book(), { rows: [mv(1, 71, 75, "公示会上被质疑", "资格遭质疑", "", 1), mv(2, 3, 5, "满阳被诬陷", "被诬陷 → 放监控", M)] }));
+        const before = JSON.stringify(by(e, 1)), len0 = e.chat.length;
+        next(e); await see(e, "续账1 | #81-#83 | 3月2日 | 公示会签约 | 资格遭质疑 → 亮出公证书 → 签约 | 招数：同账2 | 没完 | 外事");
+        next(e); await see(e, "了账1");
+        ok(by(e, 1).o === 0 && by(e, 1).t === "公示会签约" && uses(e) === 2, "（往下写了两眼）");
+        e.chat.splice(len0 + 10); await see(e, "");
+        ok(by(e, 1).o === 1 && by(e, 1).t === "公示会签约" && uses(e) === 2, "删掉了结的那几楼：又变回没完", JSON.stringify(by(e, 1)));
+        e.chat.splice(len0); e.round("重写的一楼，灯影晃了一下。"); await see(e, "");
+        const back = by(e, 1);
+        ok(back.t === "公示会上被质疑" && back.h === "资格遭质疑" && back.o === 1 && !back.m && back.b === 75 && !back.d && uses(e) === 1, "再往前删：标题、走法、日期、招数、次数都退回那时候", before + JSON.stringify(back));
+        // 你改过的字，删楼不动
+        next(e); await see(e, "续账1 | #83-#85 | 没写 | 公示会签约 | 资格遭质疑 → 亮出公证书 | 招数：同账2 | 完了 | 外事");
+        e.T.saveState(Object.assign(e.book(), { rows: e.book().rows.map(r => r.n === 1 ? Object.assign(r, { t: "我改的", by: "hand", m: "我定的那一招", q: 2 }) : r) }));
+        e.chat.splice(len0); e.round("又重写，灯影晃了一下。"); await see(e, "");
+        ok(by(e, 1).t === "我改的" && by(e, 1).m === "我定的那一招" && by(e, 1).o === 1, "删楼时你改过的字留着，「完了」照样退", JSON.stringify(by(e, 1)));
+        // 旧版不越攒越多
+        e = quick({ rounds: 20 }); seed(e, [mv(1, 3, 5, "长线", "起头 → 转了", "", 1)]);
+        for (let i = 0; i < 14; i++) { next(e); const k = e.chat.length - 6; await see(e, "续账1 | #" + (k - 1) + "-#" + k + " | 没写 | 长线 | 起头 → 转了 → 到了" + i + " | 没完 | 外事"); }
+        ok(by(e, 1).p.length <= 10, "留着退楼用的旧样子最多十份", by(e, 1).p.length);
+        for (let i = 0; i < 12; i++) { next(e); await see(e, ""); }
+        ok(!by(e, 1).p, "用不上了就清掉，不占聊天文件");
+
+        // 旧账补认：不多花调用
+        e = quick({ rounds: 100 });
+        const olds = []; for (let i = 0; i < 40; i++) olds.push(mv(i + 1, 1 + i * 4, 2 + i * 4, "第" + i + "件旧事", "难处" + i + " → 转机 → 后果"));
+        olds[5].t = "两人分手"; olds[6].h = "";
+        seed(e, olds); next(e);
+        await see(e, "", "", "【补招】\n账1 | 同账2\n账2 | " + M + "\n账3 | 空着\n账30 | " + M + "\n账4 | 说不准");
+        const u0 = e.calls[0].user;
+        ok(e.calls.length === 1 && u0.indexOf("【还没认招的旧账】\n账1、账2、账3、账4、账5、账8") > 0 && u0.indexOf("、账17") > 0 && u0.indexOf("、账18") < 0, "一次顺手认 15 笔，同一次调用；感情的、没写走法的不问");
+        ok(by(e, 1).m === M && by(e, 2).m === M && !by(e, 3).m && !by(e, 30).m && /认了 2 个招，还剩 34 笔/.test(said(e)), "认得出的写上，互相指着的也对得上；没问的不收", said(e));
+        next(e); await see(e, "", "", "【补招】\n账18 | 空着");
+        ok(e.calls[1].user.indexOf("【还没认招的旧账】\n账18、") > 0 && !by(e, 3).m, "接着往后认；说不准的空着，不再追着问");
+        next(e); await see(e, ""); next(e); await see(e, "");
+        const ask = i => /【还没认招的旧账】\n([^\n]*)/.exec(e.calls[i].user)[1];
+        ok(ask(2).indexOf("账33、") === 0 && ask(3) === ask(2) && ask(2).indexOf("账5、") > 0 && !/账3、|账18、/.test(ask(2)), "整段忘了答，下回再问；只漏了几笔的排到后面再问一回；答过「空着」的不问", ask(2));
+        for (let i = 0; i < 4; i++) { next(e); await see(e, "", "", "【补招】无"); }
+        ok(!e.T.nameTodo(e.book()).length && (next(e), await see(e, ""), e.calls[e.calls.length - 1].user.indexOf("还没认招") < 0 && e.calls[e.calls.length - 1].sys.indexOf("【补招】") < 0), "全认完了，这一段自己消失");
+
+        // 从头补账也带招数
+        e = quick({ rounds: 40, settings: { bookEvery: 5 } });
+        await see(e, "");
+        e.T.saveState(Object.assign(e.book(), { rows: [mv(1, 0, 0, "开场被诬陷", "被诬陷 → 放监控", M)] }));
+        e.setScript((n, sys, user) => /补旧账/.test(user) && user.indexOf("[#21 ") > 0 ? "【记账】\n#21-#23 | 没写 | 公司被收购 | 告急 → 掏合同 | 招数：同账1 | 完了 | 外事" : NONE);
+        await e.T.fill();
+        ok(uses(e) === 2 && e.calls.some(c => /补旧账/.test(c.user) && c.user.indexOf("【账上已经有的招 · 又是同一招就写「同账几」】\n账1「" + M + "」") > 0), "补账时也认招，和已有的对得上", JSON.stringify(e.book().rows.map(r => r.m)));
+
+        // 你自己定招
+        e = build({ rounds: 60 }); await boot(e);
+        seed(e, [Object.assign(A, {}), B]); e.T.button("adr044-book-row-back-1");
+        const P = () => e.doc.querySelector('#adr048-popup-body .adr-book-row[data-n="1"]');
+        ok(P().textContent.indexOf("招数：「" + M + "」，一共用过 2 回（#3、#41）") > 0, "点开一笔，看得见靠哪一招、用过几回", P().textContent);
+        e.T.button("adr044-book-row-edit-1");
+        const f = P().querySelector('[data-f="m"]'); f.value = "";
+        e.T.button("adr044-book-row-save-1", P().querySelector("#adr044-book-row-save-1"));
+        ok(!by(e, 1).m && by(e, 1).q === 2 && uses(e) === 1, "归错了，清空就行", JSON.stringify(by(e, 1)));
+        next(e); await see(e, "续账1 | #121 | 没写 | 满阳被诬陷 | 被诬陷 → 放监控 | 招数：同账2 | 完了 | 外事", "", "【补招】账1 | 同账2");
+        ok(!by(e, 1).m && uses(e) === 1, "你定过的，她不会再填回去");
+
+        // 老存档
+        e = quick({ rounds: 60 });
+        const oldMeta = { v: 1, rows: [{ n: 1, a: 3, b: 5, d: "3月", t: "运动会", h: "被嘲笑 → 顶上", o: 0, e: 0, by: "her" }], told: [{ n: 1, k: "soon", f: 9, t: "旧的一句" }], ear: null, lastIdx: 5, next: 2 };
+        const n0 = e.T.normState(oldMeta);
+        ok(n0.rows.length === 1 && n0.rows[0].h === "被嘲笑 → 顶上" && !("m" in n0.rows[0]) && !("p" in n0.rows[0]) && n0.mute.length === 0 && n0.told.length === 1, "1.64 的账原样读得出，没多塞东西", JSON.stringify(n0.rows));
+        ok(e.T.ledger([row(1, 3, 5, "3月", "运动会", "被嘲笑 → 顶上")]) === "账1 | #3–5 | 3月 | 运动会 | 被嘲笑 → 顶上 | 完了", "没认招的账，给她看的那一行和以前一字不差");
+        ok(e.T.ledger(n0.rows, true) === e.T.ledger(n0.rows) && e.T.ledger([A], true).indexOf("招数") < 0, "拿去对总结的那份不带招数");
+        e.st().bookPreset = "我自己写的提示词"; seed(e, [A, B]); next(e); await see(e, "");
+        ok(/招数：同账3/.test(e.calls[0].sys) && /同一件事 或 同一招/.test(e.calls[0].sys) && e.calls[0].sys.indexOf("我自己写的提示词") === 0, "你自己改过提示词的，新格式也跟得上");
+    }
+
     section("面板");
     {
         const rows = []; for (let i = 0; i < 45; i++) rows.push(row(i + 1, 2 * i + 1, 2 * i + 1, i % 2 ? "" : i + "日", "第" + i + "件事", "起 → 落" + i, i === 44));
@@ -910,15 +1099,16 @@ function sigOf(e, i) {
         ok(await go("账1 | 苗头 | 别再分手复合了，换个新的矛盾") === "" && /感情的事，不管/.test(e.T.run.status.text), "第八百次分手复合：她想管，程序不让", e.T.run.status.text);
         ok(await go("账1 | 已经开了 | 换个场合") === "", "已经开了也不管");
         ok(await go("账2 | 苗头 | 别再让他出去见人了") === "", "她标了「感情」的那笔，字面上看不出来也不递");
-        const s1 = await go("账3 | 苗头 | 换成去海边露营，来个陌生人搅局");
+        const s1 = await go("账3 | 苗头 | 依据：灯影晃了一下 | 换成去海边露营，来个陌生人搅局");
         ok(/海边露营/.test(s1) && /班级运动会/.test(s1), "外面的事照样提醒", s1);
-        ok(!/吃醋/.test(s1) && /被嘲笑 → 全班改观/.test(s1), "上次走法里关于感情的那一步不念给主模型听", s1);
+        ok(!/吃醋/.test(s1) && !/全班改观/.test(s1), "上次怎么走的一步都不念给主模型听，感情那步更不念", s1);
+        ok(await go("账3 | 苗头 | 依据：许念没有说话 | 换个场合") !== "" && await go("账3 | 苗头 | 依据：陆星河吃醋了 | 换个场合") === "", "拿感情戏当依据的，不递", e.T.run.status.text);
         for (const bad of ["让他们别再冷战", "这次让她原谅他", "写两个人亲热一下", "安排他出轨被发现"]) {
-            const t = await go("账3 | 苗头 | " + bad);
+            const t = await go("账3 | 苗头 | 依据：灯影晃了一下 | " + bad);
             ok(t.indexOf(bad) < 0 && t.indexOf(e.T.plainSay.soon) >= 0, "她的话碰了感情，整句换掉：" + bad, t);
         }
-        ok(/海|山/.test(await go("账4 | 苗头 | 这次去山里换成救人")), "「和好几个同学」不是「和好」");
-        ok(/两个人的感情怎么走也不归这里管/.test(e.T.frame), "挂上时固定带的那句也写明了");
+        ok(/海|山/.test(await go("账4 | 苗头 | 依据：灯影晃了一下 | 这次去山里换成救人")), "「和好几个同学」不是「和好」");
+        ok(/人物照自己的性子来/.test(e.T.frame) && !/感情/.test(e.T.frame), "挂上时固定带的那句：人物照自己的性子来；「感情」两个字提都不提，免得主模型往那儿想");
         ok(/感情不归你管/.test(e.T.preset) && /出轨多少次/.test(e.T.preset), "出厂提示词写明了");
         e.st().bookPreset = "我自己写的提示词"; await go("无");
         const sys = e.calls[e.calls.length - 1].sys;
