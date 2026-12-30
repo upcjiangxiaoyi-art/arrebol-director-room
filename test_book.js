@@ -1,5 +1,6 @@
 // v1.62.0 / v1.63.0 测试：账本。统筹改成记账的——每隔几楼看一遍，记大事；平时主模型耳边一个字都没有；
 // 又要走老路了（10 楼开过运动会，200 楼又要开）才递一两句话；顺手对世界书里的总结，明摆着写错了才弹窗。
+// v1.65.1 加：提醒跟着依据走、记过的楼改了字就退账（其中 14 项是 GPT 复查时写的用例）。
 // 跑法同其余：npm install jsdom && node test_book.js
 const fs = require("fs");
 const { JSDOM } = require("jsdom");
@@ -13,7 +14,8 @@ function ok(c, name, extra) {
     if (c) { PASS++; console.log("  ✓ " + name); }
     else { FAIL++; failures.push(name); console.log("  ✗ " + name + (extra !== undefined ? "  → " + String(extra).slice(0, 400) : "")); }
 }
-function section(t) { console.log("\n── " + t + " ──"); }
+const wins = [];   // 每一节只留自己开的窗口：前面几节的关掉，它们的定时器才不会越攒越多
+function section(t) { wins.splice(0).forEach(w => { try { w.close(); } catch (x) {} }); console.log("\n── " + t + " ──"); }
 const tick = ms => new Promise(r => setTimeout(r, ms));
 // 等到条件成立为止，不按固定毫秒数等
 async function until(f, ms) { const t = Date.now(); while (Date.now() - t < (ms || 15000)) { try { if (f()) return true; } catch (x) {} await tick(15); } return false; }
@@ -77,7 +79,7 @@ function build(opts) {
         extensionPrompts: eps, extensionPromptTypes: { IN_CHAT: 1 }, extensionPromptRoles: { SYSTEM: 0 },
         substituteParams: s => s, reloadCurrentChat() {},
         eventSource: { on(t, f) { (handlers[t] = handlers[t] || []).push(f); }, emit() {} },
-        event_types: { APP_READY: "app_ready", MESSAGE_RECEIVED: "message_received", MESSAGE_SENT: "message_sent", CHAT_CHANGED: "chat_changed", MESSAGE_UPDATED: "message_updated" }
+        event_types: { APP_READY: "app_ready", MESSAGE_RECEIVED: "message_received", MESSAGE_SENT: "message_sent", CHAT_CHANGED: "chat_changed", MESSAGE_UPDATED: "message_updated", MESSAGE_EDITED: "message_edited", MESSAGE_SWIPED: "message_swiped", MESSAGE_DELETED: "message_deleted", GENERATION_STARTED: "generation_started", GENERATION_ENDED: "generation_ended" }
     };
     if (!opts.noWorldApi) context.loadWorldInfo = async name => books[name] ? { entries: books[name] } : null;
     // 能写的世界书：跟酒馆一样，读出来的是复印件，存的时候先换内存再存盘，存没存进去它不吭声
@@ -93,6 +95,7 @@ function build(opts) {
         world.set = (n, u, text) => { cache[n].entries[u].content = text; disk[n] = copy(cache[n]); };
     }
     win.eval(SRC);
+    wins.push(win);
     return {
         win, doc: win.document, chat, calls, toasts, context, handlers, eps, epLog, books, disk, saves, world,
         st: () => extensionSettings[SET_KEY], meta: () => chatMetadata,
@@ -102,6 +105,7 @@ function build(opts) {
         hangNext() { hang = {}; lastHang = hang; return hang; }, unhang() { hang = null; },
         release() { hang = null; if (lastHang && lastHang.resolve) lastHang.resolve(); },
         T: win.__adrBookTest,
+        emit(t, ...args) { (handlers[t] || []).forEach(f => { try { f(...args); } catch (x) {} }); },
         fire() { (handlers["message_received"] || []).forEach(f => { try { f(); } catch (x) {} }); },
         switchChat(id, meta, newChat) { chatId = id; chatMetadata = meta || {}; if (newChat) { chat.length = 0; newChat.forEach(m => chat.push(m)); } (handlers["chat_changed"] || []).forEach(f => { try { f(); } catch (x) {} }); },
         round: pushRound, body,
@@ -120,6 +124,8 @@ const boot = async e => {
 };
 // 开个头：不点浮标，只装模块
 const quick = opts => { const e = build(opts); try { e.win.__adrDGenTest.setQuietMs(0); } catch (x) {} return e; };
+// 事件是装好模块一秒多以后才挂上的；要靠事件的，等它挂好再动手
+const ready = e => until(() => (e.handlers["chat_changed"] || []).length);
 const row = (n, a, b, d, t, h, o) => ({ n, a, b, d, t, h, o: o ? 1 : 0, by: "her" });
 // 已经记到倒数第二层正文楼、账上有这些笔
 function seed(e, rows, extra) {
@@ -671,6 +677,245 @@ function sigOf(e, i) {
         const by = (e, n) => e.book().rows.find(r => r.n === n) || {};
         const said = e => e.T.run.status.text;
 
+        // 小红霞 v1.65.0 补充回归。放在 test_book.js 的「招数」块内，紧跟 said 定义。
+        {
+            const old1 = () => mv(1, 3, 5, "剧院违约", "停演 → 亮出补充合同 → 恢复档期", M);
+            const old2 = () => mv(2, 31, 37, "投票作废", "股东质疑 → 亮出授权书 → 恢复表决", M);
+            const start = () => {
+                const x = quick({ rounds: 52 });
+                seed(x, [old1(), old2()]); next(x);
+                return x;
+            };
+            const proof = "满阳让人把密封的原件送到会场";
+            const change = "蓝雨观合上琴谱，走到窗前给首席回了一个电话。";
+            const road = "账1 | 同一招 | 苗头 | 依据：" + proof + " | 档期已经被撤，看看谁还有权改动排期。";
+            {
+                const x = start();
+                x.chat.at(-1).mes = proof;
+                await see(x, "", road);
+                ok(/档期/.test(x.ear()), "对照：新楼有证据，确实递过话");
+                x.chat.at(-1).mes = change;
+                x.T.restore("reroll");
+                await x.T.now("message-received", false);
+                ok(!x.ear(), "重写后证据消失，不到下一次统筹也应立即撤下");
+                await see(x, "");
+                ok(!x.ear(), "再手动看一次，主模型仍收不到作废的提醒");
+                next(x, 6);
+                x.chat.at(-1).mes = proof;
+                await see(x, "", road);
+                ok(/档期/.test(x.ear()), "新分支真的出现证据，作废的提醒不占冷却");
+                x.win.close();
+            }
+            for (const mode of ["改末楼后半段", "改同批中间楼", "仅有一个检查点"]) {
+                const first = mode === "仅有一个检查点";
+                const x = first ? quick({rounds: 6}) : start();
+                const at = x.chat.length - (mode === "改同批中间楼" ? 5 : 3);
+                const prefix = mode === "改末楼后半段" ? "这一段开场保持一致。".repeat(10) : "";
+                x.chat[at].mes = prefix + "满阳当众公布录音。";
+                await see(x, "#" + at + " | 没写 | 满阳当众公布录音 | 当场质疑 → 掏出录音 → 洗清 | 招数：" + M + " | 完了 | 外事");
+                ok(uses(x) === (first ? 1 : 3), "对照：" + mode + "以前，录音已计数");
+                x.chat[at].mes = prefix + "录音留在了抽屉里，满阳离开了。";
+                await see(x, "");
+                ok(!x.book().rows.some(r => r.t === "满阳当众公布录音") && uses(x) === (first ? 0 : 2), mode + "后，旧录音与次数一起退回");
+                x.win.close();
+            }
+            {
+                const x = start();
+                const h = x.T.howJoin("华南排片遭冻结 → 核对发函时序", "华南排片遭冻结 → 对手失去协调权");
+                ok(/冻结.*核对发函时序.*失去协调权/.test(h), "两步旧账续写起因和结果，不能吞掉中间转机", h);
+                x.win.close();
+            }
+            {
+                const x = quick({rounds: 52});
+                seed(x, [{...old1(), o: 1}]); next(x);
+                x.chat.at(-3).mes = "剧院这边定下了日子，合同签完就送到会场。";
+                await see(x, "了账1", "账1 | 同一件事 | 已经开了 | 依据：合同签完就送到会场 | 把剧院的档期改天。");
+                ok(!x.ear() && !by(x, 1).o, "刚了结的旧事不能当场又被拿来提醒自己");
+                x.win.close();
+            }
+            {
+                const x = quick({rounds: 52});
+                seed(x, [{...old1(), o: 1}]); next(x);
+                await see(x, "续账1 | #105-#107 | 没写 | 蓝雨观对满阳说了心里话 | 戏散了 | 招数：空着 | 完了 | 感情");
+                x.chat.splice(104); x.round("回到上一版。"); await see(x, "");
+                ok(!x.T.isLove(by(x, 1)) && uses(x) === 1, "删掉分支，模型追加的感情分类也一起撤回");
+                x.win.close();
+            }
+            {
+                const x = start();
+                await see(x, "#105 | 没写 | 满阳开会 | 讨论排期 | 招数：暂无明确的招数 | 没完 | 外事");
+                ok(!by(x, 3).m, "自然语言表示无法归类时不应该产生新招");
+                x.win.close();
+            }
+        }
+
+        // v1.65.1：上面那段是 GPT 复查时写的，下面接着它补
+        {
+            const old1 = () => mv(1, 3, 5, "剧院违约", "停演 → 亮出补充合同 → 恢复档期", M), old2 = () => mv(2, 31, 37, "投票作废", "股东质疑 → 亮出授权书 → 恢复表决", M);
+            const proof = "满阳让人把密封的原件送到会场", say = q => "账1 | 同一招 | 苗头 | 依据：" + (q || proof) + " | 档期已经被撤，看看谁还有权改动排期。";
+            const start = (rows, opts) => { const x = quick(Object.assign({ rounds: 52 }, opts || {})); seed(x, rows || [old1(), old2()]); next(x); return x; };
+            const theater = '\n\n<details class="arrebol-d-theater"><summary>剧场</summary>另一出戏。</details>', pic = "\n\n<draw>1girl, rain, stage light</draw>", oldPic = "\n\nimage###1girl, rain###";
+
+            // 提醒跟着依据走
+            let x = start(); x.chat.at(-1).mes = proof + "。";
+            await ready(x);
+            await see(x, "#105-#107 | 没写 | 满阳公布录音 | 被质疑 → 掏出录音 → 洗清 | 招数：同账1 | 完了 | 外事", say());
+            const calls0 = x.calls.length, told0 = JSON.stringify(x.book().told), hung = () => /档期/.test(x.ear());
+            ok(hung() && (x.book().ear.p || {}).i === x.chat.length - 1, "递话时记下依据写在哪一楼");
+            const plain = x.chat.map(m => m.mes);
+            x.chat.forEach((m, i) => { if (!m.is_user) m.mes += i % 4 === 1 ? theater : (i % 3 ? pic : oldPic); });
+            x.emit("message_updated", 107); x.emit("message_updated", x.chat.length - 1);
+            await until(() => x.T.run.touch === null); await see(x, "");
+            ok(hung() && uses(x) === 3 && x.book().lastIdx === x.chat.length - 3 && JSON.stringify(x.book().told) === told0, "楼尾只是添了图、添了剧场：账不退，话不撤", JSON.stringify([x.book().lastIdx, uses(x), x.ear()]));
+            x.chat[107].mes = plain[107].slice(0, 5) + "\n[[我自己的模板|雨夜]]\n" + plain[107].slice(5); x.chat[107].extra = { ipe_inject_tag: "[[我自己的模板|雨夜]]" };
+            x.chat[105].mes = plain[105].slice(0, 5) + "\n<draw>rain</draw>\n" + plain[105].slice(5);
+            x.emit("message_updated", 107); await until(() => x.T.run.touch === null);
+            ok(hung() && uses(x) === 3, "图插在正文中间、用自己写的模板，也不算改");
+            x.chat.forEach((m, i) => { m.mes = plain[i]; });
+            x.chat[x.chat.length - 5].mes = "另一楼改了几个字，跟那句话没关系。"; x.emit("message_edited", x.chat.length - 5);
+            ok(hung(), "改的是别的楼，提醒照旧挂着");
+            // 重写：组提示词之前就撤，试跑不算数；滑回原来那一版又回来
+            x.emit("generation_started", "swipe", {}, true);
+            ok(hung(), "酒馆只是试跑（算字数），不动");
+            x.emit("generation_started", "normal", {}, false);
+            ok(hung(), "照常往下写：依据还在，话照递");
+            x.emit("generation_started", "swipe", {}, false);
+            ok(x.ear() === "", "重写最新一楼：主模型动笔之前就撤掉，旧楼还摆着也一样");
+            const was = x.chat.at(-1).mes; x.chat.at(-1).mes = "蓝雨观合上琴谱。"; x.emit("generation_ended"); x.emit("message_swiped", x.chat.length - 1);
+            ok(x.ear() === "" && x.T.earLeft(x.book(), x.chat) === 0, "换成新写的这一版：依据没了，面板上也不再说挂着");
+            await see(x, "", say());
+            ok(x.ear() === "" && /抄不出/.test(said(x)), "她再拿那句话来，对不上原文，不递");
+            x.chat.at(-1).mes = was; x.emit("message_swiped", x.chat.length - 1);
+            ok(hung(), "滑回原来那一版：依据又在了，话也回来");
+            x.chat.pop(); x.chat.pop(); x.emit("message_deleted", x.chat.length);
+            ok(x.ear() === "", "那一楼删了，话当场撤");
+            ok(x.calls.length === calls0 + 2, "这一路没多调一次模型", x.calls.length);
+
+            // 依据写在你说的话里、写在这一趟中段：重写最新一楼不碰它，改了那一楼才撤
+            for (const back of [2, 6]) {
+                x = start(); await ready(x);
+                const at = x.chat.length - back; x.chat[at].mes = proof;
+                await see(x, "", say());
+                x.emit("generation_started", "regenerate", {}, false);
+                const kept = hung(); x.emit("generation_ended");
+                x.chat[at].mes = "改成了别的。"; x.emit("message_edited", at);
+                ok(kept && x.ear() === "", "依据在" + (back === 2 ? "用户楼" : "这一趟中段的用户楼") + "：重写最新一楼时留着，改掉那一楼才撤");
+            }
+            // 两截原话分在两楼
+            x = start(); await ready(x); x.chat[x.chat.length - 5].mes = "满阳把原件锁进了柜子。"; x.chat.at(-1).mes = "天亮前有人撬开了那把锁。";
+            await see(x, "", say("满阳把原件锁进了柜子……天亮前有人撬开了那把锁")); const two = hung();
+            x.chat.splice(20, 2); x.emit("message_deleted", 20); const moved = hung();
+            x.chat.at(-1).mes = "天亮了，什么事都没有。"; x.emit("message_swiped", x.chat.length - 1);
+            ok(two && moved && x.ear() === "", "原话分在两楼：少一截就撤；只是前面删掉别的楼、楼号挪了，不撤", JSON.stringify([two, moved, x.ear()]));
+
+            // 撤下过的不动；别的招的冷却不动
+            x = start([old1(), old2(), mv(3, 41, 43, "当掉手表", "没钱 → 当掉手表 → 喘口气", M2), mv(4, 61, 63, "押上房子", "没钱 → 押上房子 → 喘口气", M2)]); await ready(x);
+            x.chat.at(-1).mes = proof; await see(x, "", say()); x.T.button("adr044-book-hush");
+            const muted = JSON.stringify(x.book().mute);
+            x.chat[x.chat.length - 4].mes = "他把祖传的琴押了出去"; await see(x, "", "账3 | 同一招 | 苗头 | 依据：他把祖传的琴押了出去 | 看看还有谁肯借。");
+            const other = /肯借/.test(x.ear());
+            x.chat.at(-1).mes = "重写成别的。"; x.emit("message_swiped", x.chat.length - 1); await see(x, "");
+            ok(other && JSON.stringify(x.book().mute) === muted && /肯借/.test(x.ear()), "重写以后：你撤下过的照旧不提，另一招的提醒照旧挂着", muted + JSON.stringify(x.book().mute));
+            x.chat.at(-1).mes = proof; await see(x, "", say());
+            ok(!hung() && /撤下过/.test(said(x)), "重写不会把「撤下」冲掉");
+
+            // 1.65.0 递出去的没记依据：照旧按楼数撤
+            x = start(); x.T.saveState(Object.assign(x.book(), { ear: { t: "旧版递的那句", n: 1, k: "soon", f: x.chat.length - 1, m: M } })); x.T.restore("t");
+            const legacy = x.ear(); x.chat.at(-1).mes = "重写了。"; x.T.restore("t");
+            ok(/旧版递的/.test(legacy) && /旧版递的/.test(x.ear()), "1.65.0 递的那句没记依据，照旧挂够楼数再撤");
+
+            // 改了记过的楼：账退回，等原来的日子重读，不多调一次
+            x = start(); await ready(x);
+            await see(x, "#105-#107 | 没写 | 满阳公布录音 | 被质疑 → 掏出录音 → 洗清 | 招数：同账1 | 完了 | 外事\n#109-#111 | 没写 | 沈家来人 | 上门 → 递帖子 | 没完 | 外事\n续账2 | #109-#111 | 没写 | 投票重开 | 重开 → 又过了一回 | 完了 | 外事");
+            next(x, 2); const n1 = x.calls.length, end = x.book().lastIdx;
+            const hand = x.book().rows.find(r => r.t === "沈家来人").n;
+            x.T.saveState(Object.assign(x.book(), { rows: x.book().rows.map(r => r.n === hand ? Object.assign(r, { t: "我改的标题", by: "hand", m: "我定的那一招", q: 2 }) : r) }));
+            x.T.button("adr044-book-row-love-" + hand); x.T.button("adr044-book-row-flip-" + hand);
+            const from = x.book().marks.at(-1).a;
+            x.chat[107].mes = "录音留在了抽屉里。"; x.emit("message_edited", 107); x.emit("message_updated", 107);
+            await until(() => x.book().lastIdx < end);
+            ok(x.book().lastIdx === 103 && from === 104 && !x.book().rows.some(r => /录音/.test(r.t)) && by(x, 2).t === "投票作废" && /#104 往后有楼改过/.test(said(x)), "同一批中间改了一楼：不等下一眼，这一批记的当场退回", said(x) + JSON.stringify([x.book().lastIdx, from]));
+            const mine = by(x, hand);
+            ok(mine.t === "我改的标题" && mine.m === "我定的那一招" && mine.e === 1 && mine.o === 0 && mine.a === 109, "那一批里你改过的那笔还在：字、招数、算不算感情、完没完，都是你定的", JSON.stringify(mine));
+            await x.T.now("message-received", false);
+            ok(x.calls.length === n1 && x.T.counter().left === 3, "不为这个提前调用，还是原来的日子", JSON.stringify(x.T.counter()));
+            next(x, 3); x.setScript(() => "【记账】\n#107 | 没写 | 录音留在抽屉里 | 没拿出来 | 没完 | 外事\n【老路】无"); await x.T.now("message-received", false);
+            ok(x.calls.length === n1 + 1 && /录音留在了抽屉里/.test(x.calls.at(-1).user) && /我改的标题/.test(x.calls.at(-1).user) && x.book().rows.some(r => r.t === "录音留在抽屉里") && x.book().lastIdx === x.chat.length - 3, "到了日子连同后面的新楼一起重读，一次就补齐", JSON.stringify([x.calls.length - n1, x.book().lastIdx, x.chat.length]));
+
+            // 删楼的时候，你改过的那笔看它那一楼还在不在
+            x = start(); await see(x, "#105 | 没写 | 头一桩 | 起 → 落 | 完了 | 外事\n#109 | 没写 | 后一桩 | 起 → 落 | 完了 | 外事");
+            x.T.saveState(Object.assign(x.book(), { rows: x.book().rows.map(y => y.n > 2 ? Object.assign(y, { t: "我改的" + y.t, by: "hand" }) : y) }));
+            x.chat.length = 108; await see(x, ""); const cutOnly = x.book().rows.map(y => y.t).join("|");
+            x.chat.length = 104; for (let i = 0; i < 4; i++) { x.round("另起一条线，第" + i + "段。"); await x.T.now("message-received", false); } await see(x, "");
+            ok(cutOnly === "剧院违约|投票作废|我改的头一桩" && x.book().rows.map(y => y.t).join("|") === "剧院违约|投票作废", "删楼：你改过的那笔，那一楼还在就留着；从前面另写了一条线，才跟着旧线走", cutOnly + " / " + x.book().rows.map(y => y.t).join("|"));
+
+            // 模型记的分类、你定的分类，退楼各归各的
+            x = start([Object.assign(old1(), { o: 1 }), Object.assign(old2(), { o: 1 })]);
+            await see(x, "续账1 | #105-#107 | 没写 | 说了心里话 | 戏散了 | 招数：空着 | 完了 | 感情\n续账2 | #105-#107 | 没写 | 也说了心里话 | 戏散了 | 招数：空着 | 完了 | 感情");
+            x.T.button("adr044-book-row-love-2"); const mid = by(x, 2).e; x.T.button("adr044-book-row-love-2");
+            x.chat[107].mes = "这一楼没有说心里话。"; await see(x, "");
+            ok(mid === 2 && by(x, 1).e === 0 && by(x, 2).e === 1 && by(x, 1).t === "剧院违约", "她记的「感情」跟着退；你点过的那笔还是你定的", JSON.stringify([by(x, 1), by(x, 2)]));
+
+            // 改的是老早以前的一批：只撤那一批，后面的不连累
+            x = quick({ rounds: 3 }); await ready(x);
+            for (let k = 0; k < 8; k++) { next(x); const at = x.chat.length - 6; await see(x, "#" + (at - 1) + "-#" + at + " | 没写 | 第" + k + "件大事 | 起头 → 落定 | 完了 | 外事" + (k === 4 ? "\n续账2 | #" + at + " | 没写 | 第1件大事的后续 | 又起 → 又落 | 完了 | 外事" : "")); }
+            const m2 = x.book().marks[1], n2 = x.calls.length, last2 = x.book().lastIdx;
+            x.chat[m2.a + 1].mes = "这一楼整个改了。"; x.emit("message_edited", m2.a + 1); await until(() => x.book().holes.length);
+            const st2 = x.book();
+            ok(st2.lastIdx === last2 && st2.rows.length === 8 && st2.rows.some(r => r.t === "第1件大事的后续") && st2.marks.length === 7 && JSON.stringify(st2.holes) === JSON.stringify([[m2.a, m2.i]]) && x.calls.length === n2, "很早的一批改了：后面又续过的那笔留着等重读，标出哪一段要补，不自动调用", JSON.stringify([st2.holes, st2.marks.length, st2.rows.map(r => r.t)]));
+            ok(/从头补账/.test(said(x)) && said(x).indexOf("#" + m2.a + "–" + m2.i) >= 0, "状态行说清楚是哪几楼", said(x));
+            const m3 = x.book().marks[1]; x.chat[m3.a + 1].mes = "这一楼也整个改了。"; await see(x, "");
+            ok(x.book().rows.length === 7 && !x.book().rows.some(r => r.t === "第2件大事") && x.book().holes.length === 2 && x.book().rows.some(r => r.t === "第7件大事"), "只在那一批记过的那笔撤掉，别的一笔不少", JSON.stringify(x.book().rows.map(r => r.t)));
+            x.setScript(() => "【记账】无\n【老路】无"); const n3 = x.calls.length; await x.T.fill();
+            ok(!x.book().holes.length && x.calls.length > n3 && /这一楼整个改了/.test(x.calls.slice(n3).map(c => c.user).join("")), "点了补账，就照改过的字重读那两段");
+
+            // 回包落地：读的时候同一批中间那楼改了，这一趟不要
+            x = start(); x.setScript(() => "【记账】\n#107 | 没写 | 照旧字记的 | 起 → 落 | 完了 | 外事\n【老路】无"); x.hangNext();
+            let p = x.T.now("t", true); await until(() => x.calls.length === 1);
+            x.chat[107].mes = "读到一半改掉了。"; x.release(); await p;
+            ok(x.book().rows.length === 2 && x.book().lastIdx === 103 && /作废/.test(said(x)), "看一眼：读到一半，中间那楼被改了，整趟作废", said(x));
+            x = start(); x.setScript(() => "【记账】\n#107 | 没写 | 照旧字记的 | 起 → 落 | 完了 | 外事\n【老路】无"); x.hangNext();
+            p = x.T.now("t", true); await until(() => x.calls.length === 1);
+            x.chat[107].mes += pic; x.release(); await p;
+            ok(x.book().rows.length === 3, "读到一半只是贴了张图：照收");
+            x = quick({ rounds: 60 }); seed(x, []); x.T.saveState(Object.assign(x.book(), { holes: [[1, 9]] }));
+            let once = true;
+            x.setScript(() => { if (once) { once = false; x.chat[5].mes = "补到一半改掉了。"; return "【记账】\n#5 | 没写 | 照旧字补的 | 起 → 落 | 完了 | 外事"; } return "【记账】\n#5 | 没写 | 照新字补的 | 起 → 落 | 完了 | 外事"; });
+            await x.T.fill();
+            ok(x.book().rows.map(r => r.t).join() === "照新字补的" && !x.book().holes.length, "从头补账也一样：补到一半改了，照新的重来", JSON.stringify(x.book().rows.map(r => r.t)));
+
+            // 旧存档：1.65.0 留的那几眼没有整楼的指纹
+            x = start(); const lastOld = x.book().lastIdx;
+            await see(x, ""); const mk = x.book().marks;
+            ok(mk.length === 2 && !mk[0].w && mk[1].w.length === mk[1].i - mk[1].a + 1 && x.book().lastIdx > lastOld, "旧存档照用，从下一眼起留整楼的");
+            // 标签设置换了，洗出来的字不一样，不能当成楼被改了
+            x = quick({ rounds: 52, body: i => "第" + i + "段正文，灯影晃了一下。\n<memo>备忘" + i + "</memo>" }); seed(x, [old1()]); next(x); await see(x, "#107 | 没写 | 记了一笔 | 起 → 落 | 完了 | 外事");
+            const lens = x.book().marks.at(-1).w[0]; x.st().lampSummaryTags = "memo"; await see(x, "");
+            ok(x.book().rows.length === 2 && x.book().marks.length === 2 && x.book().marks.at(-1).w[0] !== lens, "你换了标签设置：账不退", lens + JSON.stringify(x.book().marks));
+            x.chat[107].mes = "换过设置以后，这楼改了。"; await see(x, "");
+            ok(x.book().rows.length === 1, "换过设置以后再改字，照样认得出", JSON.stringify(x.book().rows.map(y => y.t)));
+
+            // 总结插件把老楼藏起来（is_system），字没动
+            x = start(); await see(x, "#107 | 没写 | 记了一笔 | 起 → 落 | 完了 | 外事"); x.chat.forEach((m, i) => { if (i < x.chat.length - 4) m.is_system = true; }); await see(x, "");
+            ok(x.book().rows.length === 3 && x.book().lastIdx === x.chat.length - 3 && !x.book().holes.length, "老楼被藏起来，不当成改了");
+
+            // 续账的走法
+            const J = x.T.howJoin;
+            ok(J("资金断了 → 押上房子", "资金断了 → 改用旧录音逼对方松口") === "资金断了 → 改用旧录音逼对方松口" && J("资金断了 → 押上房子", "资金断了 → 放弃押房") === "资金断了 → 放弃押房", "明说换了招、作罢了：照新的写，不硬拼");
+            ok(J("资金断了 → 押上房子", "资金断了 → 谈下贷款", true) === "资金断了 → 谈下贷款", "招数那一格写了没用成、换了招，也一样");
+            ok(J("资金断了 → 押上房子", "资金断了 → 押上房子 → 谈下贷款") === "资金断了 → 押上房子 → 谈下贷款" && J("资金断了 → 押上房子", "资金断了 → 押上房子换来喘息") === "资金断了 → 押上房子换来喘息", "新句里已经带着的，不重复拼", J("资金断了 → 押上房子", "资金断了 → 押上房子换来喘息"));
+
+            // 空话不是招；正经的招别误杀
+            const blank = ["暂无明确的招数", "目前还没有明确的破局方式", "看不出用了什么招", "说不准是哪一招", "尚未真正破局", "无法归类到具体的招数", "难以判断是哪种招", "暂时空着", "空着，等写出来再补", "没有用到什么招数", "这招最后没用成", "满阳四处求人 → 尚未破局", "本来就没有难处，空着", "N/A"];
+            const real = [M, M2, "趁对方没有防备 → 先下手为强", "没有退路 → 背水一战", "没有外援 → 自己硬扛到天亮", "说不清来历 → 拿出旧账反证", "没法证明清白 → 反手逼对方自证", "不动声色套出实话", "假装没有证据 → 诱对方先开口", "暂避锋芒 → 等对手自己出错", "明确划清界限 → 逼中间人表态", "没收对方货船 → 逼他上谈判桌", "无中生有放出假消息", "待对方松懈 → 一举夺回"];
+            const missed = blank.filter(s => !x.T.moveBlank(s)), hurt = real.filter(s => x.T.moveBlank(s));
+            ok(!missed.length && !hurt.length, "「说不上来」的各种说法都不成招，带「没有」「不」的正经招照收", JSON.stringify([missed, hurt]));
+            ok(x.T.normState({ rows: [mv(1, 1, 3, "旧账", "起 → 落", "暂无明确的招数"), Object.assign(mv(2, 5, 7, "旧账二", "起 → 落", "暂无"), { q: 2 })] }).rows.map(r => r.m || "").join("|") === "|暂无", "1.65.0 已经收进来的空话招读出来就清掉；你自己填的不动");
+            x = start(); await ready(x);
+            x.T.saveState(Object.assign(x.book(), { rows: [Object.assign(old1(), { m: "暂无", q: 2, by: "hand" }), old2()] }));
+            ok(by(x, 1).m === "暂无" && x.T.moves(x.book()).length === 2, "你手填的字，写什么都算你的");
+        }
+
         // 认招：三桩难处不同的事，同一招
         let e = quick({ rounds: 30 });
         seed(e, [mv(1, 3, 5, "满阳被诬陷泄密", "被诬陷 → 放出监控 → 洗清", M)]);
@@ -880,8 +1125,9 @@ function sigOf(e, i) {
         ok(e.book().rows[44].o === 0, "标成完了");
         await tick(520); click(W, P("#adr044-book-row-del-45")); await tick(60);
         ok(e.book().rows.length === 45, "删掉要点两次");
-        await tick(520); click(W, P("#adr044-book-row-del-45")); await until(() => e.book().rows.length === 44);
-        ok(e.book().rows.length === 44, "第二次才真删");
+        await tick(520); e.T.refresh();   // 两下之间面板刚好刷新
+        click(W, P("#adr044-book-row-del-45")); await until(() => e.book().rows.length === 44);
+        ok(e.book().rows.length === 44, "第二次才真删；中间面板刷新过，第一下也不白点");
         // 拉杆
         const sl = P("#adr044-book-every"); sl.value = "12"; sl.dispatchEvent(new W.Event("input", { bubbles: true })); change(W, sl);
         ok(e.st().bookEvery === 12 && e.text("adr044-book-every-val") === "12", "拉杆一拉就变");
@@ -1052,7 +1298,7 @@ function sigOf(e, i) {
         f.ask = "【开场】2020年9月1日\n【人】\n满阳 | 32 | 没写 | 满阳，年龄：32\n【现在】2021年9月9日 | 1年 | 2021年9月9日";
         await f.T.now("t");
         ok(/满阳33岁/.test(f.yep()) && f.asked().length === 2, "下次看的时候重新认", f.yep());
-        f.switchChat("other", {});
+        await ready(f); f.switchChat("other", {});
         ok(await until(() => f.yep() === ""), "换到别的聊天，这句不跟过去");
         const x = years({ rounds: 6, ask: "我不知道" });
         x.setScript((n, sys) => sys.indexOf("理清年月") >= 0 ? "我不知道" : "【记账】\n#1 | 1日 | 记上了 | 甲 | 完了\n【老路】无\n【年月】没变");

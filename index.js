@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.65.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.65.1｜ripple & GPT & Claude
+ * v1.65.1 账本跟着楼走：提醒记着依据写在哪一楼，那句原话被重写、改掉、删掉了，主模型动笔之前就撤，冷却也不算数，滑回来又回来；记过的楼每楼留一份指纹，改了哪批退哪批、下一眼重读，不多调模型。修：两步的旧账续写时吞掉第二步、刚了结的事当场被拿来提醒、模型改判的「感情」退楼不撤、「暂无明确的招数」被当成招、删掉一笔时两下之间面板刷新会白点（复查、报告与用例 GPT，江转来；施工 Claude）
  * v1.65.0 账本认得出「老招」：每笔外事多记一格靠哪一招破的局，难处不同、招相同也归到一起，用过几回由程序从账上现数；第三回起难处一冒头就能提醒，但得从新楼里抄得出原话；给主模型的话只剩一两句，不念旧走法；撤下的那一招 300 楼不提。修：续账盖没起因和转机、删楼后账上留着被删的剧情、同一招换个编号就绕过冷却（提议 江、GPT；施工 Claude）
  * v1.64.2 修「改回去」：同一条总结里有两句一模一样的，会退错一句还说成功。现在记住她改的是哪一处，证明不了是那句就不动、如实说；同一句错写两回的，改完一句接着告诉你另一句（漏洞由江转来的 GPT bot 用虚构条目复现；施工 Claude）
  * v1.64.1 年纪那一句只当事实核对：主模型拿到以后老在正文里念「二十四岁……如今三十二岁」，补一句别刻意提、别强调（提议 江「仅仅是事实校对，不要在正文里刻意强调年龄之类的」；施工 Claude）
@@ -149,7 +150,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.65.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.65.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -11762,7 +11763,7 @@
         "【现在】日期 | 离开场多久（写成「10年2个月」这样） | 作证的那句原话（一字不差地抄，40 字以内）"
     ].join("\n");
 
-    var adrBookRun = { busy: false, timer: null, abort: null, cancel: false, status: null, home: "", armedAt: 0, armTimer: null, plan: null, shown: ADR_BOOK_PAGE, open: 0, edit: 0, sumNote: "", chat: "", yrEdit: false,
+    var adrBookRun = { busy: false, timer: null, touch: null, abort: null, cancel: false, status: null, home: "", armedAt: 0, armTimer: null, plan: null, shown: ADR_BOOK_PAGE, open: 0, edit: 0, sumNote: "", chat: "", yrEdit: false,
         fix: { keys: [], show: "", note: "" } };   // fix：正在让她改的几处、弹窗里正摆着的那处、没改成的原因
 
     // ---- 设置 ----
@@ -11852,9 +11853,10 @@
         if (x.q === 1 || x.q === 2 || x.q === 3) r.q = x.q;
         if (adrBookInt(x.v, -1) >= 0) r.v = adrBookInt(x.v, -1);
         var p = (Array.isArray(x.p) ? x.p : []).filter(function (w) { return w && adrBookInt(w.a, -1) >= 0; }).map(function (w) {
-            return { v: adrBookInt(w.v, -1), a: adrBookInt(w.a, 0), b: adrBookInt(w.b, 0), d: adrBookLine(w.d, 40), t: adrBookLine(w.t, 120), h: adrBookLine(w.h, 160), o: w.o ? 1 : 0, m: adrBookLine(w.m, 40), q: w.q === 1 ? 1 : 0 };
+            return { v: adrBookInt(w.v, -1), a: adrBookInt(w.a, 0), b: adrBookInt(w.b, 0), d: adrBookLine(w.d, 40), t: adrBookLine(w.t, 120), h: adrBookLine(w.h, 160), o: w.o ? 1 : 0, m: adrBookMoveBlank(w.m) ? "" : adrBookLine(w.m, 40), q: w.q === 1 ? 1 : 0, e: w.e === 0 || w.e === 1 || w.e === 2 ? w.e : null };   // e 是 null：1.65.0 留的旧版没记分类
         });
         if (p.length) r.p = p.slice(-ADR_BOOK_MARK_MAX);
+        if (r.m && r.q !== 2 && adrBookMoveBlank(r.m)) { delete r.m; r.q = 1; }   // 1.65.0 把「暂无明确的招数」当成招收进来过
         return r;
     }
     function adrBookRowV(r) { return r.v == null ? -1 : r.v; }   // 1.64.2 以前记的没有 v
@@ -11862,20 +11864,22 @@
     // 要往这一笔上续之前，把现在的样子留一份
     function adrBookRowKeep(r, to) {
         if (to <= adrBookRowV(r)) return;
-        (r.p = r.p || []).push({ v: adrBookRowV(r), a: r.a, b: r.b, d: r.d, t: r.t, h: r.h, o: r.o, m: r.m || "", q: r.q === 1 ? 1 : 0 });
+        (r.p = r.p || []).push({ v: adrBookRowV(r), a: r.a, b: r.b, d: r.d, t: r.t, h: r.h, o: r.o, m: r.m || "", q: r.q === 1 ? 1 : 0, e: r.e });
         r.v = to;
     }
 
-    // 楼退到了 good：这一笔也退回写到那时的样子，删掉的剧情不留在账上。用户自己改过的字不动
-    function adrBookRowBack(r, good) {
+    // 楼退到了 good：这一笔也退回写到那时的样子，删掉的剧情不留在账上。用户自己改过的字不动；
+    // 他点的「算感情」「标成完了」在点的时候就写进了每一版旧样子，退到哪一版都还是他定的
+    function adrBookRowBack(r, good, top) {
         while (adrBookRowV(r) > good && r.p && r.p.length) {
             var w = r.p.pop();
             r.v = w.v; r.a = w.a; r.b = w.b; r.o = w.o;
             if (r.by !== "hand") { r.d = w.d; r.t = w.t; r.h = w.h; }
             if (r.q !== 2) { r.m = w.m; r.q = w.q; }
+            if (w.e != null) r.e = w.e;
         }
         if (adrBookRowV(r) > good) { r.v = good; if (r.q !== 2) { r.m = ""; r.q = 1; } }   // 没有更早的一版了：证明不了那一招真用过，不算数
-        if (r.b > good) r.b = good;
+        if (r.b > good) r.b = r.a > good ? Math.max(r.a, Math.min(r.b, top)) : good;   // 起头就在 good 后面还留着的，只有用户自己写的
     }
 
     // 这一笔是不是两个人感情的事。是就只记着，永远不拿去提醒
@@ -11888,13 +11892,17 @@
         var next = rows.reduce(function (m, r) { return Math.max(m, r.n); }, 0) + 1;
         var ear = null;
         if (o.ear && typeof o.ear === "object" && String(o.ear.t || "").trim()) {
-            ear = { t: String(o.ear.t).slice(0, 600), n: adrBookInt(o.ear.n, 0), k: ADR_BOOK_KIND_LABEL[o.ear.k] ? o.ear.k : "soon", f: adrBookInt(o.ear.f, -1), m: adrBookLine(o.ear.m, 40) };
+            ear = { t: String(o.ear.t).slice(0, 600), n: adrBookInt(o.ear.n, 0), k: ADR_BOOK_KIND_LABEL[o.ear.k] ? o.ear.k : "soon", f: adrBookInt(o.ear.f, -1), m: adrBookLine(o.ear.m, 40), p: adrBookNormProof(o.ear.p) };
         }
         var marks = (Array.isArray(o.marks) ? o.marks : []).filter(function (m) { return m && Number.isFinite(Number(m.i)) && typeof m.s === "string"; })
-            .map(function (m) { return { i: Math.floor(Number(m.i)), s: m.s }; }).slice(-ADR_BOOK_MARK_MAX);
-        // 退楼最多退到最早那一眼，再往前的旧版用不上了
+            .map(function (m) {
+                var i = Math.floor(Number(m.i)), a = adrBookInt(m.a, -1), out = { i: i, s: m.s };
+                if (a >= 0 && Array.isArray(m.w) && m.w.length === i - a + 1) { out.a = a; out.k = String(m.k || ""); out.w = m.w.map(String); }
+                return out;
+            }).slice(-ADR_BOOK_MARK_MAX);
+        // 退楼最多退到最早那一批的前面，再往前的旧版用不上了
         if (marks.length) rows.forEach(function (r) {
-            while (r.p && r.p.length && (r.p.length > 1 ? r.p[1].v : adrBookRowV(r)) <= marks[0].i) r.p.shift();
+            while (r.p && r.p.length && (r.p.length > 1 ? r.p[1].v : adrBookRowV(r)) <= (marks[0].w ? marks[0].a - 1 : marks[0].i)) r.p.shift();
             if (r.p && !r.p.length) delete r.p;
         });
         var sum = o.sum && typeof o.sum === "object" ? o.sum : {};
@@ -11904,13 +11912,14 @@
             v: 1,
             lastIdx: adrBookInt(o.lastIdx, -1),   // 记到第几楼
             next: Math.max(next, adrBookInt(o.next, 1)),
-            marks: marks,   // 最近几眼停在哪一楼、那一楼当时的指纹：删楼、重写、换分支靠它认
+            marks: marks,   // 最近几批记的是哪几楼（a 到 i）、每一楼当时的字（w，指纹）：删楼、重写、改字、换分支靠它认。1.65.0 只记了末楼开头那几十个字（s）
+            hold: adrBookInt(o.hold, -1),   // 记过的楼被改了，账退回去等重读：原来记到第几楼。下一眼还照原来的日子来，不提前
             holes: (Array.isArray(o.holes) ? o.holes : []).filter(function (h) { return Array.isArray(h) && Number(h[0]) >= 0 && Number(h[1]) >= Number(h[0]); })
                 .map(function (h) { return [Math.floor(Number(h[0])), Math.floor(Number(h[1]))]; }),               // 还没记过的楼：从头补账补的就是这些
             rows: rows,
             ear: ear,
             told: (Array.isArray(o.told) ? o.told : []).filter(function (t) { return t && t.n; })
-                .map(function (t) { return { n: adrBookInt(t.n, 0), k: ADR_BOOK_KIND_LABEL[t.k] ? t.k : "soon", f: adrBookInt(t.f, -1), t: String(t.t || "").slice(0, 300), m: adrBookLine(t.m, 40) }; }).slice(-ADR_BOOK_TOLD_MAX),
+                .map(function (t) { return { n: adrBookInt(t.n, 0), k: ADR_BOOK_KIND_LABEL[t.k] ? t.k : "soon", f: adrBookInt(t.f, -1), t: String(t.t || "").slice(0, 300), m: adrBookLine(t.m, 40), p: adrBookNormProof(t.p) }; }).slice(-ADR_BOOK_TOLD_MAX),
             mute: (Array.isArray(o.mute) ? o.mute : []).filter(function (t) { return t && t.n && adrBookInt(t.f, -1) >= 0; })
                 .map(function (t) { return { n: adrBookInt(t.n, 0), m: adrBookLine(t.m, 40), f: adrBookInt(t.f, 0) }; }).slice(-ADR_BOOK_TOLD_MAX),   // 用户撤下过的招，从哪一楼起
             clash: (Array.isArray(o.clash) ? o.clash : []).filter(function (c) { return c && c.k; })
@@ -11981,6 +11990,95 @@
     }
     function adrBookSame(m, sig) { return !!m && adrBookSig(m, parseInt(sig, 10) || 80) === sig; }
 
+    // v1.65.1 上面那个只认开头，改后半段、改同一批中间的楼都看不出来。记进账的每一楼另留一份整楼的指纹。
+    // 只看故事的字：标签、状态栏、楼尾摘要、画图、剧场、标点都不算；往楼尾添东西也不算改。
+    var adrBookInks = typeof WeakMap === "function" ? new WeakMap() : null;   // 洗过的先放着：同一楼没动就不再洗
+
+    // 正文标签、摘要标签、状态栏标签是用户能改的，改了以后洗出来的字不一样，不能当成楼被改了
+    function adrBookLens() {
+        try { return adrBookHash([adrDContentTagRegex().source, adrLampSummaryRegex().source, adrLampStatusTagNames().join(",")].join("\n")); } catch (e) { return ""; }
+    }
+
+    function adrBookInk(m, lens) {
+        if (!m || adrBookIsNote(m)) return "";
+        var raw = String(m.mes || ""), had = adrBookInks && adrBookInks.get(m);
+        if (had && had.raw === raw && had.lens === lens) return had.t;
+        var src = raw, tag = "";
+        try { tag = String(m.extra && m.extra.ipe_inject_tag || ""); } catch (e1) {}   // 小海螺贴的生图段，模板可以自己写，照它记的那段剥
+        if (tag) src = src.split(tag).join("");
+        src = src.replace(/<(draw|pic|image|think|thinking)\b[^>]*>[\s\S]*?<\/\1>/gi, "").replace(/!\[[^\]]*\]\([^)]*\)/g, "");
+        var t = adrBookNorm(adrLampIsUser(m) ? cleanMessage(src) : adrTicProse(src));
+        if (adrBookInks) adrBookInks.set(m, { raw: raw, lens: lens, t: t });
+        return t;
+    }
+
+    function adrBookPrints(chat, a, b, lens) {
+        var out = [];
+        for (var i = a; i <= b; i++) { var t = adrBookInk(chat[i], lens); out.push(t.length + "." + adrBookHash(t)); }
+        return out;
+    }
+
+    function adrBookPrintSame(m, print, lens) {
+        var t = adrBookInk(m, lens), n = parseInt(print, 10) || 0;
+        return !!m && t.length >= n && n + "." + adrBookHash(t.slice(0, n)) === print;
+    }
+
+    function adrBookMark(chat, a, b) {
+        var lens = adrBookLens();
+        return { i: b, s: adrBookSig(chat[b]), a: a, k: lens, w: adrBookPrints(chat, a, b, lens) };
+    }
+
+    // 这一批记的还是不是那些楼、那些字
+    function adrBookMarkOk(chat, m) {
+        if (!m.w) return adrBookSame(chat[m.i], m.s);
+        var lens = adrBookLens();
+        if (m.k !== lens) { m.k = lens; m.w = adrBookPrints(chat, m.a, m.i, lens); return true; }   // 标签设置换过，旧指纹没法比：重新留一份
+        return m.w.every(function (print, j) { return adrBookPrintSame(chat[m.a + j], print, lens); });
+    }
+
+    // 是在原地改了几个字，还是删回去另写了：从某一楼起往后全不一样、而且不止一楼，算另写。1.65.0 留的分不出来，也算另写
+    function adrBookMarkAnew(chat, m) {
+        if (!m.w) return true;
+        var n = 0;
+        for (var i = m.i; i >= m.a; i--) {
+            if (!adrBookIsPen(chat[i])) continue;
+            if (adrBookPrintSame(chat[i], m.w[i - m.a], m.k)) break;
+            n++;
+        }
+        return n > 1;
+    }
+
+    // ---- 依据：她抄的那句原话在哪一楼 ----
+    // 递出去的话和它占的冷却都跟着这句走：楼被重写、改掉、删掉，原话没了，话当场收回，冷却也不算数；
+    // 滑回原来那一版，原话又在了，它们也跟着回来。所以不删，每次现看。
+
+    function adrBookNormProof(p) {
+        if (!p || typeof p !== "object" || !String(p.q || "").trim()) return null;   // 1.65.0 递的没记依据，照旧按楼数撤
+        return { i: adrBookInt(p.i, -1), a: adrBookInt(p.a, 0), b: adrBookInt(p.b, 0), q: String(p.q).slice(0, 200) };
+    }
+
+    function adrBookSays(chat, a, b, quote) {
+        var parts = [];
+        for (var i = Math.max(0, a); i <= b && i < chat.length; i++) if (chat[i] && (adrLampIsUser(chat[i]) || adrBookIsPen(chat[i]))) parts.push(adrBookFloorText(i, chat[i], false));
+        return adrBookQuoted(quote, adrBookNorm(parts.join("\n")));
+    }
+
+    // a 到 b 是她这一趟读的楼。先找写着这句的那一楼（越新越好）；几截分在几楼里的，记成 -1
+    function adrBookProof(chat, a, b, quote) {
+        for (var i = b; i >= a; i--) if (adrBookSays(chat, i, i, quote)) return { i: i, a: a, b: b, q: quote };
+        return adrBookSays(chat, a, b, quote) ? { i: -1, a: a, b: b, q: quote } : null;
+    }
+
+    function adrBookProofOk(chat, x) {
+        var p = x && x.p;
+        if (!p) return true;
+        if (p.i >= 0 && adrBookSays(chat, p.i, p.i, p.q)) return true;
+        var low = Math.max(0, p.a - 10);   // 前面删过别的楼，这句会跟着往前挪
+        if (p.i < 0) return adrBookSays(chat, low, p.b, p.q);
+        for (var i = Math.min(p.b, chat.length - 1); i >= low; i--) if (i !== p.i && adrBookSays(chat, i, i, p.q)) return true;
+        return false;
+    }
+
     function adrBookFlat(html, max) {
         var t = String(html || "").replace(/<(style|script)[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
         return t.length > max ? t.slice(0, max) + "…" : t;
@@ -12002,37 +12100,87 @@
         return "[#" + i + " · " + name + "]\n" + body + (st ? "\n（状态栏：" + st + "）" : "") + (sum ? "\n（楼尾摘要：" + sum + "）" : "");
     }
 
-    // 删楼、重写、换分支：最近一眼停的那一楼不是原来那一楼了，就退到还对得上的那一眼，之后的账作废重记
+    // 一眼最多补读几楼。再多就只读最近的，前面留给「从头补账」
+    function adrBookReach() { return Math.max(adrBookEvery() * 3, 15); }
+
+    // 这一批从哪一楼记起。1.65.0 没记，按上一批的末楼推；推不出就只认末楼
+    function adrBookMarkFrom(marks, j) { return marks[j].w ? marks[j].a : (j ? marks[j - 1].i + 1 : marks[j].i); }
+
+    // 删楼、重写、改字、换分支：哪一批记的楼没了、或者写的不是那些字了，账就退到那一批前面，等下一眼重读。
+    // 改的是老早以前的一批，后面还记了很多：只撤那一批的账，留成一段空给「从头补账」，后面的不连累。
+    // 返回 false＝没变；否则说退到哪了（good）、是不是改了字（edited）、哪几段要等用户点了才重读（far）
     function adrBookRewind(state, chat, idx) {
         if (state.lastIdx < 0) return false;
-        var bad = false, good = -1;
-        while (state.marks.length) {
-            var m = state.marks[state.marks.length - 1];
-            if (m.i < idx && adrBookSame(chat[m.i], m.s)) { good = m.i; break; }
-            state.marks.pop();
-            bad = true;
+        var marks = state.marks, last = marks.length - 1, top = adrBookPrevPen(chat, idx), was = state.lastIdx, cut = -1, gone = false, edited = false, far = [], shut = [];
+        for (var j = marks.length - 1; j >= 0; j--) {
+            var m = marks[j], lost = m.i >= idx;
+            if (!lost && !m.w && j < marks.length - 1) continue;   // 1.65.0 留的，那时只核对最近一批
+            if (!lost && adrBookMarkOk(chat, m)) continue;
+            var a = adrBookMarkFrom(marks, j);
+            if (lost || j === marks.length - 1 || adrBookCount(chat, a, top) <= adrBookReach() - adrBookEvery()) {
+                marks.length = j;
+                cut = a;
+                shut.push(m);
+                if (lost || (j === last && adrBookMarkAnew(chat, m))) gone = true; else edited = true;
+            } else {
+                marks.splice(j, 1);
+                far.unshift([a, m.i]);
+            }
         }
-        if (!bad && good >= 0) return false;
-        // 记着的那几眼全对不上（一口气删了很多楼）：退到还在的楼。最新一楼是刚写的，不算。
-        if (good < 0) {
-            good = Math.min(state.lastIdx, adrBookPrevPen(chat, idx));
-            if (good >= 0) state.marks.push({ i: good, s: adrBookSig(chat[good]) });
+        var held = state.hold >= idx;
+        if (held) state.hold = -1;
+        if (cut < 0 && !far.length) return held ? { good: was, edited: false, far: far } : false;
+
+        far.forEach(function (h) {
+            state.rows = state.rows.filter(function (r) {
+                var v = adrBookRowV(r);
+                if (v !== h[1] && !(v < 0 && r.a >= h[0] && r.b <= h[1])) return true;   // 后来又续过的留着：重读的时候会接着改
+                if (v === h[1]) adrBookRowBack(r, h[0] - 1, h[1]);
+                return r.a < h[0] || r.by === "hand";
+            });
+            state.holes.push(h);
+        });
+        state.holes.sort(function (x, y) { return x[0] - y[0]; });
+
+        if (cut >= 0) {
+            var good = Math.min(top, cut - 1);
+            if (!marks.length && good >= 0) marks.push(adrBookMark(chat, good, good));   // 记着的那几批全对不上：退到还在的、没被改的楼
+            state.lastIdx = good;
+            state.hold = edited && !gone ? Math.max(state.hold, was) : -1;
+            state.rows.forEach(function (r) { adrBookRowBack(r, good, top); });
+            // 你自己写的那笔：只是改字，留着；删回去另写的，它那一楼还是原来那楼才留
+            var lens = adrBookLens(), stays = function (i) { return shut.some(function (m) { return m.w && i >= m.a && i <= m.i && adrBookPrintSame(chat[i], m.w[i - m.a], lens); }); };
+            state.rows = state.rows.filter(function (r) { return r.a <= good || (r.by === "hand" && r.a <= top && ((edited && !gone) || stays(r.a))); });
+            state.holes = state.holes.filter(function (h) { return h[0] <= good; }).map(function (h) { return [h[0], Math.min(h[1], good)]; });
+            adrBookYearsRewind(state.yr, good);
         }
-        state.lastIdx = good;
-        state.rows.forEach(function (r) { adrBookRowBack(r, good); });
-        state.rows = adrBookSort(state.rows.filter(function (r) { return r.a <= good; }));
-        state.holes = state.holes.filter(function (h) { return h[0] <= good; }).map(function (h) { return [h[0], Math.min(h[1], good)]; });
-        state.told = state.told.filter(function (t) { return t.f <= idx; });
+        adrBookSort(state.rows);
+        state.told = state.told.filter(function (t) { return t.f <= idx || (t.p && adrBookProofOk(chat, t)); });
+        state.told.forEach(function (t) { t.f = Math.min(t.f, idx); });
         state.mute.forEach(function (t) { if (t.f > idx) t.f = Math.max(0, idx); });
-        if (state.ear && state.ear.f > idx) state.ear = null;
-        adrBookYearsRewind(state.yr, good);
-        return true;
+        if (state.ear && (!adrBookRowByN(state, state.ear.n) || (state.ear.f > idx && !(state.ear.p && adrBookProofOk(chat, state.ear))))) state.ear = null;   // 拿来比的那笔旧账没了，这句也不成立
+        if (state.ear) state.ear.f = Math.min(state.ear.f, idx);
+        return { good: state.lastIdx, edited: edited, far: far };
+    }
+
+    // 核对一遍，变了就存
+    function adrBookSettle(state, chat, idx) {
+        var lens = adrBookLens(), relens = state.marks.some(function (m) { return m.w && m.k !== lens; });
+        var back = adrBookRewind(state, chat, idx);
+        if (back || relens) adrBookSaveState(state);   // relens：标签设置换过，新留的那份指纹也要存下，不然以后改了字看不出来
+        return back;
+    }
+
+    function adrBookBackNote(back) {
+        if (!back) return "";
+        if (back.far.length) return back.far.map(function (h) { return h[0] === h[1] ? "#" + h[0] : "#" + h[0] + "–" + h[1]; }).join("、") + " 改过，那一段的账先撤了，点「从头补账」重读";
+        return back.edited ? "#" + (back.good + 1) + " 往后有楼改过，那几笔先撤了，下次看的时候一起重读" : "";
     }
 
     // 上一眼之后写完了几楼。最新一楼不算：它还可能重写。
     function adrBookSince(chat, state) {
         var idx = findLastMessageIndex(chat);
-        return idx < 0 ? 0 : adrBookCount(chat, state.lastIdx + 1, idx - 1);
+        return idx < 0 ? 0 : adrBookCount(chat, Math.max(state.lastIdx, state.hold) + 1, idx - 1);
     }
 
     // 这一眼记哪几楼。落下太多（刚开、关了很久）就只记最近几楼，前面的留成一段空，交给「从头补账」。
@@ -12042,7 +12190,7 @@
         var out = { idx: idx, from: from, to: to, n: 0, hole: null, text: "" };
         if (to < from) { out.to = state.lastIdx; return out; }
         var n = adrBookCount(chat, from, to);
-        if (n > Math.max(every * 3, 15)) {
+        if (n > adrBookReach()) {
             var start = to, left = Math.max(every, 5);
             for (var i = to; i >= from; i--) { if (adrBookIsPen(chat[i])) { start = i; if (--left <= 0) break; } }
             out.hole = [from, start - 1];
@@ -12067,14 +12215,16 @@
 
     // ---- 贴耳：平时是空的 ----
 
+    // 还挂几楼。依据没了就是 0
     function adrBookEarLeft(state, chat) {
         if (!state.ear) return 0;
-        return Math.max(0, adrBookEarFloors() - adrBookCount(chat, state.ear.f + 1, chat.length - 1));
+        var left = Math.max(0, adrBookEarFloors() - adrBookCount(chat, state.ear.f + 1, chat.length - 1));
+        return left && adrBookProofOk(chat, state.ear) ? left : 0;
     }
 
-    function adrBookEarText(state) {
+    function adrBookEarText(state, chat) {
         if (!adrBookEnabled() || !state.ear) return "";
-        if (adrBookEarLeft(state, adrLampChat()) <= 0) return "";
+        if (adrBookEarLeft(state, chat || adrLampChat()) <= 0) return "";
         return state.ear.t + "\n" + ADR_BOOK_FRAME;
     }
 
@@ -12092,6 +12242,45 @@
     function adrBookRestoreFloat(reason) {
         try { adrBookApplyFloat(adrBookEarText(adrBookState())); } catch (e) {}
         adrBookYearsApply();
+    }
+
+    // v1.65.1 主模型要动笔了：组提示词之前，把递着的那句再核对一遍。
+    // 重 roll 最新一楼时，那一楼还摆在聊天里，可主模型看不到它，写在那一楼里的依据就不算数
+    function adrBookBeforeWrite(type) {
+        try {
+            var root = adrCdMetaRoot(), chat = adrLampChat(), last = chat[chat.length - 1];
+            if (root && !(root[ADR_BOOK_META_KEY] && root[ADR_BOOK_META_KEY].ear)) return;   // 平时就没递话，一步都不多走
+            if ((type === "swipe" || type === "regenerate") && last && !adrLampIsUser(last)) chat = chat.slice(0, -1);
+            adrBookApplyFloat(adrBookEarText(adrBookState(), chat));
+        } catch (e) {}
+    }
+
+    // 有楼被改了、滑了、删了。递着的那句当场核对；改了字的，账也跟着退（不调用模型）。
+    // 删楼和滑动只核对那句：重 roll 会先删一楼再写，中间那一下不能当真，账等新楼落地再退
+    function adrBookOnTouch(edited) {
+        try {
+            if (!adrBookEnabled()) return;
+            adrBookRestoreFloat("touch");
+            if (adrBookRun.touch) clearTimeout(adrBookRun.touch);
+            adrBookRun.touch = setTimeout(function () {
+                adrBookRun.touch = null;
+                try {
+                    if (edited && !adrBookRun.busy && !adrDGenerationLooksLive()) adrBookCheckBack();
+                    adrBookRefreshFields();
+                } catch (e2) {}
+            }, 700);
+        } catch (e) {}
+    }
+
+    // 记过的楼还在不在、改没改过。变了就把账退回去存好
+    function adrBookCheckBack() {
+        var state = adrBookState(), chat = adrLampChat(), idx = findLastMessageIndex(chat);
+        var back = idx >= 0 && adrBookSettle(state, chat, idx);
+        if (!back) return state;
+        adrBookSync("book-rewind");
+        var note = adrBookBackNote(back);
+        if (note) adrBookStatus("📒 " + note, "#d6b177");
+        return state;
     }
 
     function adrBookSync(reason) {
@@ -12122,13 +12311,29 @@
     }
     function adrBookMoveKey(m) { return adrBookNorm(m); }
 
+    // 「暂无明确的招数」「说不准是哪一招」「尚未破局」：话说长了也还是没有。
+    // 只认整句都在说没有的；「趁对方没有防备 → 先下手」「没有退路 → 背水一战」是正经的招
+    var ADR_BOOK_BLANK_RE = new RegExp("^(?:目前|现在|暂时?|尚且?|还|仍|依然|这笔|本笔|此处|这里|账上|原文|本来|原本|就|其实|似乎|好像|招数?|的|是|为|也|都|并|仍旧|暂且|先)*(?:"
+        + "(?:无|没有?|未见|未有|看不出|看不到|找不到|谈不上|不存在|不涉及|没写|没提|缺少?)(?:出|到|过|了|什么|怎么|如何|任何|明确|明显|清楚|清晰|具体|特别|固定|合适|对应|相应|可用|可归类|可以?归类|可辨认|用|使用|的|地|某|一|哪|种|个)*(?:招数?|手法|手段|套路|破局(?:之?法|方式|办法|手段|机制|招数?)?|转机|扭转|难处|归类)(?:可言|可记|可归|可写|可认|可用|信息|内容|记录)?"
+        + "|(?:无法|难以|不能|不好|不便|没法|未能|尚未|未|没|没有|不|看不|说不)(?:真正|完全|明确|彻底|直接|准确|能|被|再)*(?:归类|归到哪一?类|归入.{0,6}|判断|判定|确定|确认|辨认|认定|认出来?|识别|辨别|看出来?|破局|扭转过?来?|扭过来|用出来|使出来|适用|涉及|定论|明确|出来)(?:[是到]?(?:哪|什么|任何|具体)一?(?:种|个|招|手|类|的)?(?:招数?|手法|办法)?)?"
+        + "|(?:说不(?:准|清楚?|好|上来?)|看不(?:准|清楚?|出来?)|拿不准|不(?:清楚|知道|详|明))(?:是?(?:哪|什么)一?(?:种|个|招|手|类)?(?:招数?|手法|办法)?)?"
+        + "|(?:空着?|留空|空白|空缺|待定|待续|待补|待观察|未定|未知|省略|略过?|跳过|不适用|不算招数?|不是招数?)(?:不写|即可|吧|就好|了)?"
+        + "|无|没有?|.{0,8}没用[成上]|n\\/?a|none|null|unknown|nothing)$", "i");
+    function adrBookMoveBlank(raw) {
+        var s = String(raw == null ? "" : raw).trim();
+        if (!s) return false;
+        var steps = s.split(/\s*(?:→|->)\s*/).filter(function (x) { return x.trim(); });
+        function blank(x) { return ADR_BOOK_BLANK_RE.test(adrBookNorm(x.split(/[，,。；;：:（(]/).filter(function (y) { return y.trim(); })[0] || "")); }
+        return !steps.length || blank(steps[0]) || blank(steps[steps.length - 1]);   // 只写了一截：另一截说没有，也不成一招
+    }
+
     // 她写的那一招能不能收。「同账12」＝照抄那一笔的；太短（反击、谈判）、太长（把经过抄了一遍）、碰了感情的都不收
     function adrBookMoveTake(state, raw, self) {
         var s = adrBookLine(raw, 200).replace(/^招数?\s*[：:]\s*/, "").replace(/^[「『“"]+|[」』”"。]+$/g, "").trim();
         var ref = /^[同跟和]\s*账?\s*#?\s*(\d+)/.exec(s);
         if (ref) return Number(ref[1]) === self ? "" : adrBookMoveOf(adrBookRowByN(state, Number(ref[1])));
         s = s.replace(/\s*(?:→|[-—=]+[>＞]|⇒|➡)\s*/g, " → ");
-        if (adrBookNorm(s).length < 6 || s.length > 40 || ADR_BOOK_LOVE_RE.test(s) || ADR_BOOK_LOVE_SAY_RE.test(s)) return "";
+        if (adrBookNorm(s).length < 6 || s.length > 40 || ADR_BOOK_LOVE_RE.test(s) || ADR_BOOK_LOVE_SAY_RE.test(s) || adrBookMoveBlank(s)) return "";
         return s;
     }
 
@@ -12142,15 +12347,25 @@
         if (got && (row.m || "") !== was && got.named[row.n] == null) got.named[row.n] = was;
     }
 
+    // 续账时她明说了：原来那招没用成，或者其实是另一招扭过来的
+    function adrBookMoveSwap(state, row, raw) {
+        if (raw == null) return false;
+        if (/没用[成上]/.test(raw)) return true;
+        var m = row.m ? adrBookMoveTake(state, raw, row.n) : "";
+        return !!m && adrBookMoveKey(m) !== adrBookMoveKey(row.m);
+    }
+
+    // 又用了一回。和上一回挨着的是同一场事，并进去
+    function adrBookUseAdd(uses, r) {
+        var last = uses[uses.length - 1];
+        if (last && r.a - last.b <= ADR_BOOK_ONE_EVENT) { last.b = Math.max(last.b, r.b); last.ns.push(r.n); }
+        else uses.push({ a: r.a, b: r.b, ns: [r.n] });
+    }
+
     // 用过这一招的几回，从旧到新。skip：正在演的那几笔不算
     function adrBookUses(state, key, skip) {
         var out = [];
-        if (key) state.rows.forEach(function (r) {
-            if (adrBookMoveKey(adrBookMoveOf(r)) !== key || (skip && skip(r))) return;
-            var last = out[out.length - 1];
-            if (last && r.a - last.b <= ADR_BOOK_ONE_EVENT) { last.b = Math.max(last.b, r.b); last.ns.push(r.n); return; }
-            out.push({ a: r.a, b: r.b, ns: [r.n] });
-        });
+        if (key) state.rows.forEach(function (r) { if (adrBookMoveKey(adrBookMoveOf(r)) === key && !(skip && skip(r))) adrBookUseAdd(out, r); });
         return out;
     }
 
@@ -12159,9 +12374,9 @@
         var seen = {}, out = [];
         state.rows.forEach(function (r) {
             var m = adrBookMoveOf(r), key = adrBookMoveKey(m);
-            if (!key || seen["$" + key]) return;
-            seen["$" + key] = 1;
-            out.push({ key: key, m: m, uses: adrBookUses(state, key) });
+            if (!key) return;
+            if (!seen["$" + key]) out.push(seen["$" + key] = { key: key, m: m, uses: [] });
+            adrBookUseAdd(seen["$" + key].uses, r);
         });
         return out.sort(function (x, y) { return y.uses[y.uses.length - 1].a - x.uses[x.uses.length - 1].a; });
     }
@@ -12233,7 +12448,9 @@
         return hit / (a.length - 1) >= (need || 0.3);
     }
 
-    function adrBookHowJoin(was, now) {
+    // swap：她明说了原来那招没用成、或者换了一招，两步的旧句就照新的写，不硬拼
+    var ADR_BOOK_TURN_RE = /^(?:最后|最终|后来|终于|只好|干脆|索性|于是|临时)?(?:改(?=用|为|成|走|找|由|请|去|换)|换(?=成|用|了|个|条|一)|转而|放弃|作罢|取消|撤(?=回|销|掉|下)|没(?=用|能|有)|未(?=能|曾)|并未|并没)/;
+    function adrBookHowJoin(was, now, swap) {
         if (!was || !now) return now || was;
         var a = adrBookSteps(was), b = adrBookSteps(now), i;
         function fit(parts) {   // 太长先丢中间后来补的，起因和头一个转机留着
@@ -12243,7 +12460,8 @@
         function known(x) { return a.some(function (y) { return adrBookNorm(y).indexOf(adrBookNorm(x)) >= 0 || (adrBookCovers(x, y, 0.75) && adrBookCovers(y, x, 0.75)); }); }
         if (adrBookNorm(a.join("")).indexOf(adrBookNorm(b.join(""))) >= 0) return was;      // 只是旧句里的一截
         if (adrBookCovers(a[0], now)) {                                                       // 起因还认得出：她把整句重写了一遍
-            if (a.length < 3 || b.length >= a.length || adrBookCovers(a[1], now)) return now;
+            if (a.length < 2 || b.length >= Math.max(3, a.length) || adrBookCovers(a[1], now)) return now;
+            if (a.length === 2 && (swap || !b[1] || ADR_BOOK_TURN_RE.test(b[1]))) return now;
             return fit(a.concat(b.slice(1).filter(function (x) { return !known(x); })));      // 转机漏了，补回来
         }
         for (i = a.length - 1; i > 0; i--) if (adrBookNorm(a[i]).indexOf(adrBookNorm(b[0])) >= 0 || adrBookNorm(b[0]).indexOf(adrBookNorm(a[i])) >= 0) return fit(a.slice(0, i).concat(b));
@@ -12396,7 +12614,7 @@
         var tone = "";
         try { tone = adrDToneText(); } catch (eT) {}
         if (tone) parts.push("【这局的基调 · 读者亲口定的。里面点名要的写法不算老路】\n" + tone);
-        var told = state.told.slice(-5).map(function (t) { return "· #" + t.f + " 时递的（账" + t.n + "，" + ADR_BOOK_KIND_LABEL[t.k] + "）：" + t.t; });
+        var told = state.told.slice(-10).filter(function (t) { return adrBookProofOk(chat, t); }).slice(-5).map(function (t) { return "· #" + t.f + " 时递的（账" + t.n + "，" + ADR_BOOK_KIND_LABEL[t.k] + "）：" + t.t; });
         parts.push("【你递过的话 · 只是提醒过，不等于发生过】\n" + (told.length ? told.join("\n") : "（还没递过。）"));
         if (sumText) parts.push("【总结里新写或改过的几段 · 另一个模型写的】\n" + sumText);
         var years = adrBookLookYears(state, win);
@@ -12514,6 +12732,7 @@
                 if (!old || !old.o) return;
                 adrBookRowKeep(old, to);
                 old.o = 0; got.close++;
+                got.touched[old.n] = 1;   // 刚了结的，这一趟不能又拿来当老路
                 if (r.m != null) adrBookMoveSet(state, old, r.m, got);
                 else if (!old.m && old.q === 1) old.q = 0;   // 没演完时说不准，现在了结了，再认一回
                 return;
@@ -12524,7 +12743,7 @@
                 if (r.a < old.a) old.a = r.a;
                 if (old.by !== "hand") {
                     if (r.t) old.t = adrBookLine(r.t, 120);
-                    if (r.h) old.h = adrBookHowJoin(old.h, adrBookLine(r.h, 160));
+                    if (r.h) old.h = adrBookHowJoin(old.h, adrBookLine(r.h, 160), adrBookMoveSwap(state, old, r.m));
                     if (r.d && !old.d) old.d = adrBookLine(r.d, 40);
                 }
                 old.o = r.o;
@@ -12549,7 +12768,8 @@
     }
 
     // 她说又在走老路。账上得真有那一笔，而且隔得够远；同一招不反复念；新楼里得抄得出一句原话。返回空串＝递了，否则是没递的原因
-    function adrBookTell(state, chat, road, idx, touched, seen) {
+    // from 到 idx 是她这一趟读的楼
+    function adrBookTell(state, chat, road, idx, touched, from) {
         var row = adrBookRowByN(state, road.n);
         if (!row) return "她指的那一笔账上没有";
         if (adrBookIsLove(row)) return "那是两个人感情的事，不管";
@@ -12560,18 +12780,19 @@
         if (mute) return "这一" + (adrBookMoveOf(row) ? "招" : "件") + "你撤下过，#" + (mute.f + ADR_BOOK_MUTE_FLOORS) + " 之前不提";
         var rank = { soon: 1, asked: 1, now: 2 };
         // v1.65.0 按招认，不按编号认：同一招换一笔旧账来说，也算念过了
-        var again = state.told.some(function (t) { return adrBookSameMove(state, t, row) && rank[road.k] <= rank[t.k] && adrBookCount(chat, t.f + 1, idx) < ADR_BOOK_QUIET_FLOORS; });
+        var again = state.told.some(function (t) { return adrBookSameMove(state, t, row) && rank[road.k] <= rank[t.k] && adrBookCount(chat, t.f + 1, idx) < ADR_BOOK_QUIET_FLOORS && adrBookProofOk(chat, t); });
         if (again) return "这件事刚提醒过，不反复念";
         if (state.ear && rank[road.k] <= rank[state.ear.k] && adrBookEarLeft(state, chat) > 0) return "上一句还挂着，先看它怎么走";
         var past = adrBookUses(state, adrBookMoveKey(adrBookMoveOf(row)), function (r) { return touched[r.n] || near(r); });
         if (road.way === "move" && road.k === "soon" && past.length < ADR_BOOK_EARLY_USES) return "这一招前面才用过一回，等它真露头再说";
-        if (!adrBookQuoted(road.q, seen)) return "她抄不出新楼里的原话作证";
+        var proof = adrBookProof(chat, from, idx, road.q);
+        if (!proof) return "她抄不出新楼里的原话作证";
         if (ADR_BOOK_LOVE_RE.test(road.q)) return "她拿感情戏作证，不算";
         // 她写的那句碰了两个人的感情，就整句不要，换成只说外面的事的固定说法
         var words = ADR_BOOK_LOVE_RE.test(road.t) || ADR_BOOK_LOVE_SAY_RE.test(road.t) ? ADR_BOOK_PLAIN_SAY[road.way === "move" && road.k !== "asked" ? "move" : road.k] : road.t;
         var m = adrBookMoveOf(row);
-        state.ear = { t: adrBookEarCompose(row, words, road.way, past), n: row.n, k: road.k, f: idx, m: m };
-        state.told.push({ n: row.n, k: road.k, f: idx, t: words, m: m });
+        state.ear = { t: adrBookEarCompose(row, words, road.way, past), n: row.n, k: road.k, f: idx, m: m, p: proof };
+        state.told.push({ n: row.n, k: road.k, f: idx, t: words, m: m, p: proof });
         return "";
     }
 
@@ -12642,6 +12863,7 @@
         try {
             if (!adrBookEnabled()) return;
             adrBookRestoreFloat("message");   // 递话挂够楼数，在这里撤
+            if (adrBookRun.touch) { clearTimeout(adrBookRun.touch); adrBookRun.touch = null; }
             if (adrBookRun.timer) clearTimeout(adrBookRun.timer);
             adrBookRun.timer = setTimeout(function () {
                 adrBookRun.timer = null;
@@ -12654,10 +12876,9 @@
         if (!force) {
             if (!adrBookEnabled() || adrBookRun.busy) return false;
             // 没到点就不往下走：只数楼，不等、不问
-            var quick = adrBookState(), qChat = adrLampChat(), qIdx = findLastMessageIndex(qChat);
-            if (qIdx < 0) return false;
-            if (adrBookRewind(quick, qChat, qIdx)) { adrBookSaveState(quick); adrBookSync("book-rewind"); }
-            if (adrBookSince(qChat, quick) < adrBookEvery()) { adrBookRefreshFields(); return false; }
+            if (findLastMessageIndex(adrLampChat()) < 0) return false;
+            var quick = adrBookCheckBack();
+            if (adrBookSince(adrLampChat(), quick) < adrBookEvery()) { adrBookRefreshFields(); return false; }
         }
         return adrBookJob(force, async function () {
             // 楼还在出字就等它落定；等的这一段也能打断
@@ -12666,8 +12887,8 @@
             adrBookCheckHome();
             var chat = adrLampChat(), idx = findLastMessageIndex(chat);
             if (idx < 0) { if (force) adrBookStatus("这把聊天还没有正文", "#d4726a"); return false; }
-            var state = adrBookState();
-            if (adrBookRewind(state, chat, idx)) adrBookSaveState(state);
+            var state = adrBookState(), back = adrBookSettle(state, chat, idx);
+            if (back) adrBookRestoreFloat("book-rewind");
             var win = adrBookWindow(state, chat, idx);
             if (!force && win.n < adrBookEvery() && !win.hole && win.to === adrBookPrevPen(chat, idx)) return false;
             if (!win.n && !state.rows.length) { adrBookStatus("还没有写定的楼。最新一楼可能会重写，等下一楼来了再记", "#d6b177"); return false; }
@@ -12679,25 +12900,26 @@
                 // 前面有一大段没记过：老总结没有账可对，先放着，补完账再整份对
                 if (state.sum.init || !(win.hole || state.holes.length)) pick = adrBookSumPick(state, sum.entries, false);
             }
-            var sigTo = win.n ? adrBookSig(chat[win.to]) : "", sigNew = adrBookSig(chat[idx]);
+            var lens = adrBookLens(), mark = win.n ? adrBookMark(chat, win.from, win.to) : null, sigNew = adrBookPrints(chat, idx, idx, lens)[0];
             var tailText = adrBookTailText(chat, win), todo = adrBookNameTodo(state).slice(0, ADR_BOOK_NAME_BATCH);
             var out = await adrBookAsk(adrBookLookMessages(state, chat, win, pick.text, tailText, todo), "📒 在读 " + (win.n ? "#" + win.from + "–" + win.to : "最新一楼"));
             var res = adrBookParse(out, win.from, win.to, { log: true, road: true, sum: !!pick.text, years: adrBookLookYears(state, win), moves: todo.length > 0 });
 
             var chat2 = adrLampChat();
-            if (win.n && !adrBookSame(chat2[win.to], sigTo)) { adrBookStatus("读的时候那几楼变了，这一眼作废，下一楼再看", "#d6b177"); return false; }
             var fresh = adrBookState();
+            if ((mark && !adrBookMarkOk(chat2, mark)) || fresh.lastIdx !== state.lastIdx) { adrBookStatus("读的时候那几楼变了，这一眼作废，下一楼再看", "#d6b177"); return false; }
             var got = win.n ? adrBookApplyRows(fresh, res.rows, win.to) : { add: 0, more: 0, close: 0, touched: {}, named: {} };
             if (res.road) adrBookUnguess(fresh, res.road, got);
             var named = res.moves ? adrBookNameApply(fresh, todo, res.moves) : 0;
             if (win.n) {
                 if (win.hole) fresh.holes.push(win.hole);
                 fresh.lastIdx = win.to;
-                fresh.marks.push({ i: win.to, s: sigTo });
+                fresh.hold = -1;
+                fresh.marks.push(mark);
             }
             var yrBefore = adrBookYearsText(fresh.yr), yrNote = adrBookYearsTake(fresh.yr, res.now, adrBookNorm(win.text), win.to);
             var note = "";
-            if (res.road) note = adrBookSame(chat2[idx], sigNew) ? adrBookTell(fresh, chat2, res.road, idx, got.touched, adrBookNorm(win.text + "\n" + tailText)) : "最新一楼重写了";
+            if (res.road) note = adrBookPrintSame(chat2[idx], sigNew, lens) ? adrBookTell(fresh, chat2, res.road, idx, got.touched, win.n ? win.from : win.to + 1) : "最新一楼重写了";
             if (adrBookSumOn()) {
                 // 前面有一大段没记过、又是第一眼：老总结先记成「放着」，补完账会整份对；以后只对新写的
                 var shelve = !fresh.sum.init && fresh.holes.length > 0;
@@ -12712,7 +12934,8 @@
             var told = res.road && !note;
             var bits = [];
             if (win.n) bits.push("记到 #" + win.to + (got.add ? "，新记 " + got.add + " 笔" : "") + (got.more ? "，续了 " + got.more + " 笔" : "") + (!got.add && !got.more ? "，没有大事" : ""));
-            bits.push(told ? "又要走老路，已经给主模型递话" + (adrBookEnabled() ? "" : "（账本或总开关关着，暂时不进它耳朵）") : (res.road ? "她觉得像老路，没递：" + note : "没在走老路"));
+            bits.push(told ? "又要走老路，已经给主模型递话" + (adrBookEnabled() ? "" : "（账本或总开关关着，暂时不进它耳朵）") : (res.road ? "她觉得像老路，没递：" + note : (adrBookEarLeft(fresh, chat2) > 0 ? "没有新的老路，先前那句还挂着" : "没在走老路")));
+            if (back && back.far.length) bits.push(adrBookBackNote(back));
             var line = "📒 " + bits.join(" · ");
             if (told) { try { adrDToast("📒 统筹：这条路走过了，给主模型递了句话"); } catch (eTo) {} }
             if (named) { var rest = adrBookNameTodo(fresh).length; line += " · 给旧账认了 " + named + " 个招" + (rest ? "，还剩 " + rest + " 笔" : ""); }
@@ -13622,8 +13845,9 @@
                 var b = hole[0] <= last ? adrBookFillBatch(chat, hole[0], last) : null;
                 if (!b || !b.n) { state.holes.shift(); adrBookSaveState(state); continue; }
                 done++;
-                var before = state.rows.filter(function (r) { return r.a < b.from; }).slice(-6);
+                var before = state.rows.filter(function (r) { return r.a <= b.to; }).slice(-6);   // 这一段里已经有的（你自己写的、后来又续过的）也给她看，免得重记一笔
                 var known = adrBookMoves(state).slice(0, 80).map(function (x) { return "账" + x.uses[0].ns[0] + "「" + x.m + "」"; });
+                var asRead = adrBookMark(chat, b.from, b.to);
                 var msgs = [
                     { role: "system", content: adrBookPresetText() + "\n\n" + adrBookRules({ log: true }) },
                     { role: "user", content: "【账上紧挨着的前几笔 · 事情没演完可以接着续】\n" + adrBookLedgerText(before)
@@ -13639,7 +13863,7 @@
                     out = adrBookParse(await adrBookAsk(msgs, doing + "（再试一次）"), b.from, b.to, { log: true });   // 单次失败再试一次，还不行就停下，已经记的都在
                 }
                 var fresh = adrBookState();
-                if (!fresh.holes[0] || fresh.holes[0][0] !== b.from) continue;   // 中途账被清空、退回：照最新的样子重来
+                if (!fresh.holes[0] || fresh.holes[0][0] !== b.from || !adrBookMarkOk(adrLampChat(), asRead)) continue;   // 中途账被清空、退回，或者那几楼改过：照最新的样子重来
                 added += adrBookApplyRows(fresh, out.rows, b.to).add;
                 if (b.to >= fresh.holes[0][1]) fresh.holes.shift(); else fresh.holes[0][0] = b.to + 1;
                 if (!adrBookSaveState(fresh)) throw new Error("账存不进这把聊天");
@@ -13874,7 +14098,7 @@
             adrCdSetCheckedSafe("adr044-book-years-on", adrBookYearsOn());
             adrBookSetHTMLAll("adr044-book-years", adrBookYearsHTML(state), adrBookRun.yrEdit ? "textarea" : "");   // 正在改就不重画
             adrBookSetHTMLAll("adr044-book-clash", adrBookClashListHTML(state));
-            adrBookSetHTMLAll("adr044-book-list", adrBookListHTML(state), adrBookRun.edit ? '.adr-book-row[data-n="' + adrBookRun.edit + '"] .adr-book-f' : "");   // 正在改的那笔摆着就不重画：打好的字不能冲掉
+            adrBookSetHTMLAll("adr044-book-list", adrBookListHTML(state), (adrBookRun.edit ? '.adr-book-row[data-n="' + adrBookRun.edit + '"] .adr-book-f,' : "") + "[data-armed]");   // 正在改的那笔摆着就不重画：打好的字不能冲掉
             adrBookRefreshFill(state);
             adrBookSetButtons();
             adrDSetCounterText("plot", adrBookCounterInfo());
@@ -13919,17 +14143,24 @@
         if (what === "del") {
             if (btn && !btn.__adrBookArmed) {
                 btn.__adrBookArmed = true;
+                btn.setAttribute("data-armed", "1");   // 等第二下的时候面板刷新不重画这张单子：重画了，第一下就白点了
                 btn.textContent = "再点一次删掉";
-                setTimeout(function () { btn.__adrBookArmed = false; btn.textContent = "删掉"; }, 4000);
+                setTimeout(function () {
+                    btn.__adrBookArmed = false; btn.removeAttribute("data-armed"); btn.textContent = "删掉";
+                    if (btn.isConnected) adrBookRefreshFields();
+                }, 4000);
                 return;
             }
+            if (btn) btn.removeAttribute("data-armed");
             state.rows = state.rows.filter(function (r) { return r.n !== n; });
             if (state.ear && state.ear.n === n) state.ear = null;
             adrBookRun.open = adrBookRun.edit = 0;
         } else if (what === "flip") {
             row.o = row.o ? 0 : 1;
+            (row.p || []).forEach(function (w) { w.o = row.o; });
         } else if (what === "love") {
             row.e = adrBookIsLove(row) ? 2 : 1;
+            (row.p || []).forEach(function (w) { w.e = row.e; });
             if (row.e === 1 && state.ear && state.ear.n === n) state.ear = null;   // 正拿它提醒着，立刻撤下
         } else {
             var host = btn && btn.closest ? btn.closest(".adr-book-row") : null;
@@ -14139,7 +14370,7 @@
     try {
         rootWin().__adrBookTest = {
             now: adrBookNow, onMessage: adrBookOnMessage, parse: adrBookParse, parseRow: adrBookParseRow, parseJudge: adrBookParseJudge, state: adrBookState, saveState: adrBookSaveState, normState: adrBookNormState,
-            moves: adrBookMoves, uses: adrBookUses, moveKey: adrBookMoveKey, howJoin: adrBookHowJoin, nameTodo: adrBookNameTodo, ledger: adrBookLedgerText,
+            moves: adrBookMoves, uses: adrBookUses, moveKey: adrBookMoveKey, howJoin: adrBookHowJoin, moveBlank: adrBookMoveBlank, beforeWrite: adrBookBeforeWrite, mark: adrBookMark, nameTodo: adrBookNameTodo, ledger: adrBookLedgerText,
             window: adrBookWindow, rewind: adrBookRewind, since: adrBookSince, earText: adrBookEarText, earLeft: adrBookEarLeft, restore: adrBookRestoreFloat, summary: adrBookSummary, sumPick: adrBookSumPick, checkAll: adrBookCheckAll,
             fix: adrBookFix, undo: adrBookUndo, fixAsk: ADR_BOOK_FIX, find: adrBookFind, sentence: adrBookSentence,
             fill: adrBookFill, fillTap: adrBookFillTap, fillPlan: adrBookFillPlan, counter: adrBookCounterInfo, run: adrBookRun, abort: adrBookAbort, button: adrBookHandleButtonId, refresh: adrBookRefreshFields, popup: adrBookPopupShow, chatChanged: adrBookOnChatChanged,
@@ -18813,6 +19044,11 @@
                 if (types.GENERATION_STARTED) es.on(types.GENERATION_STARTED, function (genType, genParams, dryRun) {
                     if (dryRun) return;
                     adrDMarkGenStreaming(true);
+                    adrBookBeforeWrite(genType);   // v1.65.1 账本递着的那句，依据还在才让它进提示词
+                });
+                // v1.65.1 楼被改了字、滑了、删了，或者写到一半停了：账本递的话和记的账跟着核对
+                ["MESSAGE_EDITED", "MESSAGE_UPDATED", "MESSAGE_SWIPED", "MESSAGE_SWIPE_DELETED", "MESSAGE_DELETED", "GENERATION_ENDED", "GENERATION_STOPPED"].forEach(function (nmTouch) {
+                    if (types[nmTouch]) es.on(types[nmTouch], function () { adrBookOnTouch(nmTouch === "MESSAGE_EDITED" || nmTouch === "MESSAGE_UPDATED"); });
                 });
                 ["GENERATION_ENDED", "GENERATION_STOPPED", "MESSAGE_RECEIVED"].forEach(function (nmGen) {
                     if (types[nmGen]) es.on(types[nmGen], function () { adrDMarkGenStreaming(false); });
