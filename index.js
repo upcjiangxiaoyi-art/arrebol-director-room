@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.66.1｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.66.2｜ripple & GPT & Claude
+ * v1.66.2 依据认的是那一楼本身，不是楼号：原楼删了，后写的同一句话挪到它的楼号上，不再替它作证，旧提醒撤掉、不占冷却；页面重载以后靠写它的时间认（查出 GPT，江转来；施工 Claude）
  * v1.66.1 账本两处修理：她给主模型的话里夹了「别再让他亲她」「别再追她」，以前认不出，现在整句换成固定的说法，账上那笔、招数、作证的原话也照同一把尺子认；依据那一楼重写了，更早的楼写过同一句不再替它作证，只有真删了前面的楼才跟着挪（复查与用例 GPT，江转来；施工 Claude）
  * v1.66.0 口癖看三层：说法、比喻、结构。字面换了、喻体还是一类也认；她先把每一楼拆成几步比着看，走法是一个模子就提醒；哪几层有毛病就都说到。程序多数句式、喻体、差一两段的排法。她挑的毛病自己数下来不到一半的楼、点的名只出现过一两回，都不递。不多调模型，没有新按钮（提议 江「行文叙事结构一致、比喻一致，都提醒一下」；施工 Claude）
  * v1.65.1 账本跟着楼走：提醒记着依据写在哪一楼，那句原话被重写、改掉、删掉了，主模型动笔之前就撤，冷却也不算数，滑回来又回来；记过的楼每楼留一份指纹，改了哪批退哪批、下一眼重读，不多调模型。修：两步的旧账续写时吞掉第二步、刚了结的事当场被拿来提醒、模型改判的「感情」退楼不撤、「暂无明确的招数」被当成招、删掉一笔时两下之间面板刷新会白点（复查、报告与用例 GPT，江转来；施工 Claude）
@@ -152,7 +153,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.66.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.66.2";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -12312,12 +12313,16 @@
 
     // 前面删了别的楼，这句会跟着往前挪。v1.66.1 起认挪没挪靠它前后那几楼的指纹，不是往前找到一样的话就算：
     // 更早那楼也写过同一句，不能替改掉的这一楼作证。i 是哪一楼（-1：几截分在几楼，各在 at 里），w 是从第 f 楼起每一楼的指纹
+    // v1.66.2 c 是她这一趟读过、写着这句的那几楼，各是 [当时第几楼, 这一页里的记号, 写它的时间]。楼号对得上不等于就是那一楼：
+    // 原楼删了，后写的会挪到它的楼号上
     function adrBookNormProof(p) {
         if (!p || typeof p !== "object" || !String(p.q || "").trim()) return null;   // 1.65.0 递的没记依据，照旧按楼数撤
         var out = { i: adrBookInt(p.i, -1), a: adrBookInt(p.a, 0), b: adrBookInt(p.b, 0), q: String(p.q).slice(0, 200) };
         if (Array.isArray(p.w) && p.w.length && adrBookInt(p.f, -1) >= 0 && (out.i >= 0 || (Array.isArray(p.at) && p.at.length === adrBookPieces(out.q).length))) {
             out.f = adrBookInt(p.f, 0); out.k = String(p.k || ""); out.w = p.w.slice(0, 60).map(String);
             if (out.i < 0) out.at = p.at.map(function (x) { return adrBookInt(x, -1); });
+            var c = (Array.isArray(p.c) ? p.c : []).filter(function (x) { return Array.isArray(x) && adrBookInt(x[0], -1) >= 0; });
+            if (c.length) { out.g = String(p.g || ""); out.c = c.slice(0, 60).map(function (x) { return [adrBookInt(x[0], 0), adrBookInt(x[1], 0), String(x[2] || "")]; }); }
         }
         return out;
     }
@@ -12345,13 +12350,40 @@
         p.f = Math.max(0, Math.max(lo, hi - 40) - 6);
         p.k = adrBookLens();
         p.w = adrBookPrints(chat, p.f, Math.min(chat.length - 1, p.b, hi + 6), p.k);
+        return adrBookProofSeen(chat, p);
+    }
+
+    // 给每一楼一个只在这一页里作数的记号，照先后往上排。记号跟着那一楼走：改字、滑动、前面删楼都不变，另写的一楼没有
+    var ADR_BOOK_LOAD = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    var adrBookTags = typeof WeakMap === "function" ? new WeakMap() : null, adrBookTagNo = 0;
+    function adrBookTag(m) { return (adrBookTags && m && adrBookTags.get(m)) || 0; }
+
+    // 这一楼是什么时候写的。滑过几版的，每一版的时间都算它的：滑到哪一版都还是这一楼。
+    // 老酒馆的 send_date 只到分钟，同一分钟可能写了两楼，所以连开始生成的时间（到毫秒）一起认
+    function adrBookWhen(m) {
+        return [m].concat(m && Array.isArray(m.swipe_info) ? m.swipe_info : []).filter(function (x) { return x && x.send_date; }).map(function (x) { return adrBookHash(String(x.send_date) + "|" + (+new Date(x.gen_started || 0) || "")); });
+    }
+
+    // 她这一趟读过、写着这句的是哪几楼，连记号和时间一起留下
+    function adrBookProofSeen(chat, p) {
+        var parts = p.i >= 0 ? [""] : adrBookPieces(p.q), same = {};
+        chat.forEach(function (m) { if (adrBookTags && m && !adrBookTags.has(m)) adrBookTags.set(m, ++adrBookTagNo); });
+        for (var n = p.f; n < p.f + p.w.length; n++) { var d = adrBookWhen(chat[n])[0]; if (d) same[d] = (same[d] || 0) + 1; }
+        p.g = adrBookTags ? ADR_BOOK_LOAD : ""; p.c = [];
+        for (var i = Math.max(p.a, p.f); i <= p.b && i < p.f + p.w.length && i < chat.length; i++) {
+            if (!adrBookPrintSame(chat[i], p.w[i - p.f], p.k) || !parts.some(function (part) { return adrBookProofHas(chat, i, p.q, part); })) continue;
+            var t = adrBookWhen(chat[i])[0] || "";
+            p.c.push([i, adrBookTag(chat[i]), same[t] > 3 ? "" : t]);   // 一大片楼都是同一个时间（导入的聊天），认不出谁是谁，不拿来认
+        }
         return p;
     }
+    function adrBookProofHas(chat, i, quote, part) { return part ? adrBookSaysPart(chat, i, part) : adrBookSays(chat, i, i, quote); }
 
     // 原来第 f 楼起的那几楼，现在各在第几楼（-1：没了，或者说不准）。只有真删过前面的楼才会往前挪：
     // 要有两楼以上的字一模一样，前后次序没乱，而且越往后挪得越多或一样多，才算认得出。到处都一样的楼（「继续」）不拿来认
     function adrBookTrace(chat, p) {
         var size = p.w.length, now = [], hits = [], lens = adrBookLens(), n;
+        now.firm = [];   // 哪几楼是认准了的；其余只是照前后推出来的位置，站在那儿的可能已经是别的楼
         for (n = 0; n < size; n++) now.push(-1);
         if (p.k !== lens) return now;   // 标签设置换过，指纹没法比
         var lo = Math.max(0, p.f - ADR_BOOK_QUIET_FLOORS), hi = Math.min(chat.length - 1, p.f + size - 1), cur = adrBookPrints(chat, lo, hi, lens);
@@ -12368,7 +12400,7 @@
             if (!best || h.len > best.len || (h.len === best.len && h.off < best.off)) best = h;
         });
         if (!best || best.len < 2) return now;
-        for (; best; best = best.from) now[best.t] = best.j;
+        for (; best; best = best.from) { now[best.t] = best.j; now.firm[best.t] = true; }
         // 自己改过字、或者太短认不出的：前后认得出的两楼之间没少楼，它就还在中间那个位置
         var sure = now.slice();
         sure.forEach(function (j0, t) {
@@ -12376,7 +12408,7 @@
             var l = t - 1, r = t + 1;
             while (l >= 0 && sure[l] < 0) l--;
             while (r < size && sure[r] < 0) r++;
-            if (l >= 0 && r < size) { if (sure[r] - sure[l] === r - l) now[t] = sure[l] + t - l; }
+            if (l >= 0 && r < size) { if (sure[r] - sure[l] === r - l) { now[t] = sure[l] + t - l; now.firm[t] = true; } }
             else if (l >= 0) now[t] = sure[l] + t - l;
             else if (r < size) now[t] = sure[r] - (r - t);
             if (now[t] >= chat.length) now[t] = -1;
@@ -12384,18 +12416,39 @@
         return now;
     }
 
+    // 写着这句的那几楼现在在哪（没了的不列）。先认记号；页面重载过记号就没了，认写它的时间；连时间都没有的老聊天，才认字
+    function adrBookProofSpots(chat, p) {
+        var seen = p.c || (p.i >= 0 ? [p.i] : p.at).map(function (i) { return [i, 0, ""]; });   // 1.66.1 递的没有 c
+        var out = [], now = null, lens = adrBookLens(), top = Math.max.apply(null, seen.map(function (x) { return x[1]; }));
+        // 聊天里还有比它更早领到记号的楼，就还是那时候读进来的那一份：记号找不着就是真删了
+        var here = !!top && p.g === ADR_BOOK_LOAD && chat.some(function (m) { var n = adrBookTag(m); return n && n <= top; });
+        seen.forEach(function (x) {
+            var print = p.w[x[0] - p.f] || "", found = false;
+            chat.forEach(function (m, i) {
+                if (here ? adrBookTag(m) !== x[1] && !(x[2] && !adrBookTag(m) && adrBookWhen(m).indexOf(x[2]) >= 0 && adrBookPrintSame(m, print, p.k)) : !x[2] || i > x[0] || adrBookWhen(m).indexOf(x[2]) < 0) return;
+                out.push(i); found = true;
+            });
+            if (found || here) return;
+            now = now || adrBookTrace(chat, p);
+            [now[x[0] - p.f], x[0]].forEach(function (i, k) {
+                if (!(i >= 0) || i >= chat.length) return;
+                if (p.k !== lens) { if (!x[2] && k) out.push(i); return; }   // 标签设置换过，字没法比：还在原处的先留着
+                var same = adrBookPrintSame(chat[i], print, lens);
+                // 时间变了、前面几十个字以上一个没变、后面又长出来一截：是点了「继续」。一字不差却是另一个时间写的，是另一楼
+                var size = parseInt(print, 10) || 0;
+                if (x[2] ? same && size >= 40 && adrBookInk(chat[i], lens).length > size : same || (!k && now.firm[x[0] - p.f])) out.push(i);
+            });
+        });
+        return out;
+    }
+
     // 那句原话还作不作数。提醒和冷却都走这一条
     function adrBookProofOk(chat, x) {
-        var p = x && x.p, now = null;
+        var p = x && x.p;
         if (!p) return true;
         if (!p.w) return adrBookProofOkOld(chat, p);
-        var parts = p.i >= 0 ? [""] : adrBookPieces(p.q);
-        return (p.i >= 0 ? [p.i] : p.at).every(function (at, n) {
-            function has(i) { return i >= 0 && i < chat.length && (parts[n] ? adrBookSaysPart(chat, i, parts[n]) : adrBookSays(chat, i, i, p.q)); }
-            if (has(at)) return true;
-            now = now || adrBookTrace(chat, p);
-            return now.some(function (j, t) { return p.f + t >= p.a && p.f + t <= p.b && has(j); });   // 只认她这一趟读过的那几楼
-        });
+        var spots = adrBookProofSpots(chat, p);
+        return (p.i >= 0 ? [""] : adrBookPieces(p.q)).every(function (part) { return spots.some(function (i) { return adrBookProofHas(chat, i, p.q, part); }); });
     }
 
     // 1.65.1 到 1.66.0 递的没留前后的指纹，照旧往前找十楼；还在原处的，下一眼补上指纹（adrBookProofFill）
@@ -12409,7 +12462,11 @@
     function adrBookProofFill(state, chat, idx) {
         var did = false;
         [state.ear].concat(state.told).forEach(function (x) {
-            if (!x || !x.p || x.p.w || adrBookCount(chat, x.f + 1, idx) >= ADR_BOOK_QUIET_FLOORS) return;
+            if (!x || !x.p || x.p.c || adrBookCount(chat, x.f + 1, idx) >= ADR_BOOK_QUIET_FLOORS) return;
+            if (x.p.w) {   // 1.66.1 递的只差记号和时间：原楼一个字没动，才照着补
+                if (!(x.p.i >= 0 ? [x.p.i] : x.p.at).every(function (i) { return i >= x.p.f && i < chat.length && adrBookPrintSame(chat[i], x.p.w[i - x.p.f] || "x", adrBookLens()); })) return;
+                adrBookProofSeen(chat, x.p); did = true; return;
+            }
             var p = adrBookProof(chat, x.p.a, Math.min(x.p.b, chat.length - 1), x.p.q);
             if (p) { p.b = x.p.b; x.p = p; did = true; }
         });

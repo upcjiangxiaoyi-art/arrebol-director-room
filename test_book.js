@@ -781,6 +781,77 @@ function sigOf(e, i) {
             ok(up(x), "旧版本递的、还没补上就删了前面的楼：不误撤");
         }
 
+        // v1.66.2 原来那一楼删掉以后，后面才写的同一句话挪到了原来的楼号上：不是她读到的那一楼，不作数
+        {
+            const proof = "满阳让人把密封的原件送到会场";
+            const say = words => "账1 | 同一招 | 苗头 | 依据：" + proof + " | " + words;
+            const lay = async (opt) => {
+                const x = quick({ rounds: 52 }); opt = opt || {};
+                seed(x, [mv(1, 3, 5, "剧院违约", "停演 → 亮出补充合同 → 恢复档期", M), mv(2, 31, 37, "投票作废", "股东质疑 → 亮出授权书 → 恢复表决", M)]);
+                next(x);
+                x.chat[113].mes = opt.mes || proof + "。";
+                if (opt.date) x.chat.forEach((m, i) => { m.send_date = opt.date(i); });
+                await see(x, "", say("换个办法。"));
+                return x;
+            };
+            const up = x => { x.T.restore("t"); return x.ear() !== ""; };
+            // 页面重载：聊天和账都是重新读进来的，对象全换了一遍
+            const reload = x => { const c = JSON.parse(JSON.stringify(x.chat)); x.chat.length = 0; c.forEach(m => x.chat.push(m)); x.T.saveState(JSON.parse(JSON.stringify(x.book()))); };
+            const iso = i => new Date(Date.UTC(2026, 11, 1, 0, 0, i * 40)).toISOString();
+
+            for (const [name, later] of [["同一句、别的字不一样", "散场以后，" + proof + "，这是第二回。"], ["整楼一字不差", proof + "。"]]) {
+                const x = await lay();
+                next(x, 1); x.chat[115].mes = later;
+                const before = up(x);
+                x.chat.splice(113, 2);
+                ok(before && x.chat[113].mes === later && !up(x), "原楼删了，后写的挪到原楼号（" + name + "）：提醒撤掉");
+                next(x, 6); x.chat.at(-1).mes = proof;
+                await see(x, "", say("新的一回。"));
+                ok(x.ear().includes("新的一回"), "也不占冷却（" + name + "）：下一次该提醒就提醒", said(x));
+            }
+            // 重载过一遍再删：靠每一楼自己的时间认
+            for (const [name, date] of [["精确到毫秒", iso], ["只到分钟", i => "December 1, 2026 " + (1 + Math.floor(i / 90)) + ":" + String(Math.floor(i / 1.5) % 60).padStart(2, "0") + "pm"]]) {
+                const x = await lay({ date });
+                next(x, 1); x.chat[115].mes = proof + "。"; [114, 115].forEach(i => { x.chat[i].send_date = date(i); });
+                reload(x); const kept = up(x);
+                x.chat.splice(20, 2); const moved = up(x);
+                x.chat.splice(111, 2);
+                ok(kept && moved && x.chat[111].mes === proof + "。" && !up(x), "页面重载过（时间" + name + "）：前面删楼跟着挪，原楼删了、一字不差的那楼顶上来也不认", JSON.stringify([kept, moved, x.ear()]));
+            }
+            let x = await lay();
+            next(x, 1); x.chat[115].mes = "散场以后，" + proof + "，这是第二回。"; reload(x);
+            const kept = up(x); x.chat.splice(113, 2);
+            ok(kept && !up(x), "重载过、又没有时间可认的聊天：字对不上也不认");
+
+            // 该留的照留
+            x = await lay({ date: iso });
+            x.chat[113].mes = "夜很深。" + proof + "，没有人说话。"; const same = up(x); reload(x);
+            ok(same && up(x), "原地改了几个字、那句还在：留着，重载以后也留着");
+            x.chat[113].mes = "别的话。"; const off = up(x); x.chat[113].mes = proof + "。";
+            ok(!off && up(x), "改没了就撤，改回来又回来");
+            x = await lay({ date: iso });
+            Object.assign(x.chat[113], { swipes: [proof + "。", "另一版：" + proof + "，灯灭了。"], swipe_id: 1, mes: "另一版：" + proof + "，灯灭了。", send_date: iso(500), swipe_info: [{ send_date: iso(113) }, { send_date: iso(500) }] });
+            const slid = up(x); reload(x);
+            ok(slid && up(x), "同一楼滑到另一版、那句也在：还是那一楼");
+            const long = "会场的灯暗下来，前排的人都站了起来，谁也没有先开口。门开了一条缝，雨声跟着进来。" + proof + "。";
+            x = await lay({ date: iso, mes: long });
+            x.chat[113].mes += "他转身走进雨里，把门带上了。"; x.chat[113].send_date = iso(700); const on = up(x); reload(x);
+            ok(on && up(x), "点了「继续」接着往下写、时间也变了：还是那一楼");
+            x = await lay({ date: iso });
+            x.chat.pop(); x.chat.push({ is_user: false, name: "陆星河", mes: "重写的一版，" + proof + "。", send_date: iso(800) });
+            const re = up(x); next(x, 5); await see(x, "", say("这回再提。"));
+            ok(!re && x.ear().includes("这回再提"), "整楼重写成新的一楼：旧提醒撤、不占冷却，她从新楼里抄得出就照常提醒", said(x));
+            // 1.66.1 递的只留了前后的指纹，没记是哪一楼
+            const old = b => { const c = JSON.parse(JSON.stringify(b)); [c.ear].concat(c.told).forEach(t => { delete t.p.c; delete t.p.g; }); return c; };
+            x = await lay({ date: iso });
+            x.T.saveState(old(x.book())); const hang = up(x);
+            next(x, 1); x.chat[115].mes = "散场以后，" + proof + "。"; x.chat.splice(113, 2);
+            ok(hang && !up(x), "1.66.1 递的照旧挂着；原楼删了、后写的顶上来，也不认");
+            x = await lay({ date: iso });
+            x.T.saveState(old(x.book())); const n1 = x.calls.length; await see(x, "");
+            ok(x.book().ear.p.c && x.book().told[0].p.c && x.calls.length === n1 + 1 && up(x), "1.66.1 递的：下一眼补上，不多调一次模型");
+        }
+
         // v1.66.1 感情线：建议、账、招数、作证的原话，四个口子一样严
         {
             const proof = "满阳让人把密封的原件送到会场", H = "停演 → 恢复";
