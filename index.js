@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.66.0｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.66.1｜ripple & GPT & Claude
+ * v1.66.1 账本两处修理：她给主模型的话里夹了「别再让他亲她」「别再追她」，以前认不出，现在整句换成固定的说法，账上那笔、招数、作证的原话也照同一把尺子认；依据那一楼重写了，更早的楼写过同一句不再替它作证，只有真删了前面的楼才跟着挪（复查与用例 GPT，江转来；施工 Claude）
  * v1.66.0 口癖看三层：说法、比喻、结构。字面换了、喻体还是一类也认；她先把每一楼拆成几步比着看，走法是一个模子就提醒；哪几层有毛病就都说到。程序多数句式、喻体、差一两段的排法。她挑的毛病自己数下来不到一半的楼、点的名只出现过一两回，都不递。不多调模型，没有新按钮（提议 江「行文叙事结构一致、比喻一致，都提醒一下」；施工 Claude）
  * v1.65.1 账本跟着楼走：提醒记着依据写在哪一楼，那句原话被重写、改掉、删掉了，主模型动笔之前就撤，冷却也不算数，滑回来又回来；记过的楼每楼留一份指纹，改了哪批退哪批、下一眼重读，不多调模型。修：两步的旧账续写时吞掉第二步、刚了结的事当场被拿来提醒、模型改判的「感情」退楼不撤、「暂无明确的招数」被当成招、删掉一笔时两下之间面板刷新会白点（复查、报告与用例 GPT，江转来；施工 Claude）
  * v1.65.0 账本认得出「老招」：每笔外事多记一格靠哪一招破的局，难处不同、招相同也归到一起，用过几回由程序从账上现数；第三回起难处一冒头就能提醒，但得从新楼里抄得出原话；给主模型的话只剩一两句，不念旧走法；撤下的那一招 300 楼不提。修：续账盖没起因和转机、删楼后账上留着被删的剧情、同一招换个编号就绕过冷却（提议 江、GPT；施工 Claude）
@@ -151,7 +152,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.66.0";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.66.1";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -11874,6 +11875,14 @@
     // 两个人的感情。账可以记，但程序锁死：带这些字的那一笔永远不拿去提醒，给主模型的话里带了这些字就整句换成固定的说法
     var ADR_BOOK_LOVE_RE = /分手|复合(?![弓材型肥])|出轨|劈腿|偷情|外遇|偷腥|插足|第三者|捉奸|吃醋|争风|冷战|和好(?![几多些])|表白|告白|暧昧|心动|动心|移情|旧情|恋爱|相爱|接吻|亲吻|拥吻|初吻|上床|同床|欢爱|做爱|缠绵|床事|情事|求婚|订婚|结婚|离婚|同居/;
     var ADR_BOOK_LOVE_SAY_RE = /感情|亲热|亲密|原谅|撮合|在一起|分开/;
+    // v1.66.1 亲、吻、追求。「亲」字正经用处太多（亲自、亲手、父亲、认亲），把这些挑出去，剩下的才算亲吻
+    var ADR_BOOK_KISS_NOT_RE = new RegExp("[父母]亲|[双至探乡近血嫡娘宗皇省六姻和抢退逼认寻沾攀走相提定订成结说求娶送迎]亲(?![她他你我吻])"
+        + "|亲(?:手(?![背指腕心])|眼(?![睛皮角])|口(?!红)|耳(?![朵垂尖根廓])|身(?!上)|儿子|女儿|骨肉|和力|力亲为|上加亲|[自笔临历赴往戚人属友信王兵卫生子孙家情切缘征率善疏政民睹见闻测证审启授传述批随军族眷爹娘妈爸哥兄弟妹姐叔伯爷奶舅姨侄])|口吻|吻合", "g");
+    var ADR_BOOK_COURT_RE = /追求[她他你我]|倒追|追妻|追到手|[求示]爱(?!心)/;
+    // 只用来看她写给主模型的那句：拦错了也只是换成固定的说法，所以宁可多拦。
+    // 「追」只放过一看就是外事的（追查、追问、追回款子），「追到机场」「追上他」分不清是追凶还是追人，不转述
+    var ADR_BOOK_TALK_NOT_RE = /追(?:[查究问讨债款缴账责踪捕杀击兵加溯索认悼随尾凶逃诉偿平根本忆思念剿缉赃车货赶星剧]|回(?![她他你我来]))|抱(?:[怨歉负团拳病]|不平)|可爱|爱[好国护心惜财钱]|[热敬博]爱|恋[战栈]|[嫁]祸/g;
+    var ADR_BOOK_TALK_RE = /[追抱搂爱恋娶嫁]|喜欢|约会|牵手|情侣|情话|情意|[男女]朋?友|撒娇|撩拨|勾引|洞房|圆房|婚事|醋意|吃味|重归于好|破镜重圆|[相提定订成结说求]亲(?!自)/;
     var ADR_BOOK_PLAIN_SAY = {
         soon: "这次换一件没写过的事，换个场合，换些人来。",
         now: "已经开场了就往下写，但场合、碰上的麻烦、最后的结果要和上次不一样。",
@@ -12068,8 +12077,9 @@
     }
 
     // 她抄的那句在不在：带省略号的，每一截都在也算
+    function adrBookPieces(quote) { return String(quote || "").split(/…+|\.{3,}/).map(adrBookNorm).filter(function (p) { return p.length >= 2; }); }
     function adrBookQuoted(quote, normText) {
-        var pieces = String(quote || "").split(/…+|\.{3,}/).map(adrBookNorm).filter(function (p) { return p.length >= 2; });
+        var pieces = adrBookPieces(quote);
         if (!pieces.length || pieces.join("").length < 4) return false;
         return pieces.every(function (p) { return normText.indexOf(p) >= 0; });
     }
@@ -12119,8 +12129,19 @@
         if (r.b > good) r.b = r.a > good ? Math.max(r.a, Math.min(r.b, top)) : good;   // 起头就在 good 后面还留着的，只有用户自己写的
     }
 
+    // 字面上就是感情戏：账上那笔、招数、拿来作证的原话，都照这个认
+    function adrBookLoveText(s) {
+        s = String(s || "");
+        return ADR_BOOK_LOVE_RE.test(s) || ADR_BOOK_COURT_RE.test(s) || (/[亲吻]/.test(s) && /[亲吻]/.test(s.replace(ADR_BOOK_KISS_NOT_RE, " ")));
+    }
+    // 她写给主模型的那句，有没有在安排两个人怎么相处。词表做不到全认，拿不准的一律当有
+    function adrBookLoveTalk(s) {
+        s = String(s || "");
+        return adrBookLoveText(s) || ADR_BOOK_LOVE_SAY_RE.test(s) || ADR_BOOK_TALK_RE.test(s.replace(ADR_BOOK_TALK_NOT_RE, " "));
+    }
+
     // 这一笔是不是两个人感情的事。是就只记着，永远不拿去提醒
-    function adrBookIsLove(r) { return r.e === 1 || (r.e !== 2 && ADR_BOOK_LOVE_RE.test(r.t)); }
+    function adrBookIsLove(r) { return r.e === 1 || (r.e !== 2 && adrBookLoveText(r.t)); }
 
     function adrBookNormState(raw) {
         var o = raw && typeof raw === "object" ? raw : {};
@@ -12289,31 +12310,110 @@
     // 递出去的话和它占的冷却都跟着这句走：楼被重写、改掉、删掉，原话没了，话当场收回，冷却也不算数；
     // 滑回原来那一版，原话又在了，它们也跟着回来。所以不删，每次现看。
 
+    // 前面删了别的楼，这句会跟着往前挪。v1.66.1 起认挪没挪靠它前后那几楼的指纹，不是往前找到一样的话就算：
+    // 更早那楼也写过同一句，不能替改掉的这一楼作证。i 是哪一楼（-1：几截分在几楼，各在 at 里），w 是从第 f 楼起每一楼的指纹
     function adrBookNormProof(p) {
         if (!p || typeof p !== "object" || !String(p.q || "").trim()) return null;   // 1.65.0 递的没记依据，照旧按楼数撤
-        return { i: adrBookInt(p.i, -1), a: adrBookInt(p.a, 0), b: adrBookInt(p.b, 0), q: String(p.q).slice(0, 200) };
+        var out = { i: adrBookInt(p.i, -1), a: adrBookInt(p.a, 0), b: adrBookInt(p.b, 0), q: String(p.q).slice(0, 200) };
+        if (Array.isArray(p.w) && p.w.length && adrBookInt(p.f, -1) >= 0 && (out.i >= 0 || (Array.isArray(p.at) && p.at.length === adrBookPieces(out.q).length))) {
+            out.f = adrBookInt(p.f, 0); out.k = String(p.k || ""); out.w = p.w.slice(0, 60).map(String);
+            if (out.i < 0) out.at = p.at.map(function (x) { return adrBookInt(x, -1); });
+        }
+        return out;
     }
 
+    function adrBookFloorSaid(chat, i) { return chat[i] && (adrLampIsUser(chat[i]) || adrBookIsPen(chat[i])) ? adrBookFloorText(i, chat[i], false) : ""; }
     function adrBookSays(chat, a, b, quote) {
         var parts = [];
-        for (var i = Math.max(0, a); i <= b && i < chat.length; i++) if (chat[i] && (adrLampIsUser(chat[i]) || adrBookIsPen(chat[i]))) parts.push(adrBookFloorText(i, chat[i], false));
+        for (var i = Math.max(0, a); i <= b && i < chat.length; i++) parts.push(adrBookFloorSaid(chat, i));
         return adrBookQuoted(quote, adrBookNorm(parts.join("\n")));
     }
 
-    // a 到 b 是她这一趟读的楼。先找写着这句的那一楼（越新越好）；几截分在几楼里的，记成 -1
+    function adrBookSaysPart(chat, i, part) { return adrBookNorm(adrBookFloorSaid(chat, i)).indexOf(part) >= 0; }
+
+    // a 到 b 是她这一趟读的楼。先找写着这句的那一楼（越新越好）；几截分在几楼里的，记成 -1，每一截各记在哪一楼
     function adrBookProof(chat, a, b, quote) {
-        for (var i = b; i >= a; i--) if (adrBookSays(chat, i, i, quote)) return { i: i, a: a, b: b, q: quote };
-        return adrBookSays(chat, a, b, quote) ? { i: -1, a: a, b: b, q: quote } : null;
+        for (var i = b; i >= a; i--) if (adrBookSays(chat, i, i, quote)) return adrBookProofKeep(chat, { i: i, a: a, b: b, q: quote });
+        if (!adrBookSays(chat, a, b, quote)) return null;
+        var at = adrBookPieces(quote).map(function (part) { for (var n = b; n >= a; n--) if (adrBookSaysPart(chat, n, part)) return n; return -1; });
+        return at.indexOf(-1) < 0 ? adrBookProofKeep(chat, { i: -1, a: a, b: b, q: quote, at: at }) : null;
     }
 
+    // 把依据前后那几楼的指纹留下。读得再多也只留它跟前三十来楼
+    function adrBookProofKeep(chat, p) {
+        var at = p.i >= 0 ? [p.i] : p.at, hi = Math.max.apply(null, at), lo = Math.min.apply(null, at.concat(Math.max(p.a, hi - 24)));
+        p.f = Math.max(0, Math.max(lo, hi - 40) - 6);
+        p.k = adrBookLens();
+        p.w = adrBookPrints(chat, p.f, Math.min(chat.length - 1, p.b, hi + 6), p.k);
+        return p;
+    }
+
+    // 原来第 f 楼起的那几楼，现在各在第几楼（-1：没了，或者说不准）。只有真删过前面的楼才会往前挪：
+    // 要有两楼以上的字一模一样，前后次序没乱，而且越往后挪得越多或一样多，才算认得出。到处都一样的楼（「继续」）不拿来认
+    function adrBookTrace(chat, p) {
+        var size = p.w.length, now = [], hits = [], lens = adrBookLens(), n;
+        for (n = 0; n < size; n++) now.push(-1);
+        if (p.k !== lens) return now;   // 标签设置换过，指纹没法比
+        var lo = Math.max(0, p.f - ADR_BOOK_QUIET_FLOORS), hi = Math.min(chat.length - 1, p.f + size - 1), cur = adrBookPrints(chat, lo, hi, lens);
+        p.w.forEach(function (print, t) {
+            if ((parseInt(print, 10) || 0) < 8 || p.w.indexOf(print) !== p.w.lastIndexOf(print)) return;
+            for (var c = 0; c < cur.length; c++) if (cur[c] === print && lo + c <= p.f + t) hits.push({ t: t, j: lo + c, off: p.f + t - lo - c, len: 1, from: null });
+        });
+        var best = null;
+        hits.forEach(function (h, x) {
+            for (var y = 0; y < x; y++) {
+                var g = hits[y];
+                if (g.t < h.t && g.j < h.j && g.off <= h.off && g.len + 1 > h.len) { h.len = g.len + 1; h.from = g; }
+            }
+            if (!best || h.len > best.len || (h.len === best.len && h.off < best.off)) best = h;
+        });
+        if (!best || best.len < 2) return now;
+        for (; best; best = best.from) now[best.t] = best.j;
+        // 自己改过字、或者太短认不出的：前后认得出的两楼之间没少楼，它就还在中间那个位置
+        var sure = now.slice();
+        sure.forEach(function (j0, t) {
+            if (j0 >= 0) return;
+            var l = t - 1, r = t + 1;
+            while (l >= 0 && sure[l] < 0) l--;
+            while (r < size && sure[r] < 0) r++;
+            if (l >= 0 && r < size) { if (sure[r] - sure[l] === r - l) now[t] = sure[l] + t - l; }
+            else if (l >= 0) now[t] = sure[l] + t - l;
+            else if (r < size) now[t] = sure[r] - (r - t);
+            if (now[t] >= chat.length) now[t] = -1;
+        });
+        return now;
+    }
+
+    // 那句原话还作不作数。提醒和冷却都走这一条
     function adrBookProofOk(chat, x) {
-        var p = x && x.p;
+        var p = x && x.p, now = null;
         if (!p) return true;
+        if (!p.w) return adrBookProofOkOld(chat, p);
+        var parts = p.i >= 0 ? [""] : adrBookPieces(p.q);
+        return (p.i >= 0 ? [p.i] : p.at).every(function (at, n) {
+            function has(i) { return i >= 0 && i < chat.length && (parts[n] ? adrBookSaysPart(chat, i, parts[n]) : adrBookSays(chat, i, i, p.q)); }
+            if (has(at)) return true;
+            now = now || adrBookTrace(chat, p);
+            return now.some(function (j, t) { return p.f + t >= p.a && p.f + t <= p.b && has(j); });   // 只认她这一趟读过的那几楼
+        });
+    }
+
+    // 1.65.1 到 1.66.0 递的没留前后的指纹，照旧往前找十楼；还在原处的，下一眼补上指纹（adrBookProofFill）
+    function adrBookProofOkOld(chat, p) {
         if (p.i >= 0 && adrBookSays(chat, p.i, p.i, p.q)) return true;
-        var low = Math.max(0, p.a - 10);   // 前面删过别的楼，这句会跟着往前挪
+        var low = Math.max(0, p.a - 10);
         if (p.i < 0) return adrBookSays(chat, low, p.b, p.q);
         for (var i = Math.min(p.b, chat.length - 1); i >= low; i--) if (i !== p.i && adrBookSays(chat, i, i, p.q)) return true;
         return false;
+    }
+    function adrBookProofFill(state, chat, idx) {
+        var did = false;
+        [state.ear].concat(state.told).forEach(function (x) {
+            if (!x || !x.p || x.p.w || adrBookCount(chat, x.f + 1, idx) >= ADR_BOOK_QUIET_FLOORS) return;
+            var p = adrBookProof(chat, x.p.a, Math.min(x.p.b, chat.length - 1), x.p.q);
+            if (p) { p.b = x.p.b; x.p = p; did = true; }
+        });
+        return did;
     }
 
     function adrBookFlat(html, max) {
@@ -12404,7 +12504,8 @@
     function adrBookSettle(state, chat, idx) {
         var lens = adrBookLens(), relens = state.marks.some(function (m) { return m.w && m.k !== lens; });
         var back = adrBookRewind(state, chat, idx);
-        if (back || relens) adrBookSaveState(state);   // relens：标签设置换过，新留的那份指纹也要存下，不然以后改了字看不出来
+        var filled = adrBookProofFill(state, chat, idx);
+        if (back || relens || filled) adrBookSaveState(state);   // relens：标签设置换过，新留的那份指纹也要存下，不然以后改了字看不出来
         return back;
     }
 
@@ -12544,7 +12645,7 @@
 
     function adrBookMoveOf(r) {
         var m = r && r.m || "";
-        return m && !adrBookIsLove(r) && !ADR_BOOK_LOVE_RE.test(m) && !ADR_BOOK_LOVE_SAY_RE.test(m) ? m : "";
+        return m && !adrBookIsLove(r) && !adrBookLoveText(m) && !ADR_BOOK_LOVE_SAY_RE.test(m) ? m : "";
     }
     function adrBookMoveKey(m) { return adrBookNorm(m); }
 
@@ -12570,7 +12671,7 @@
         var ref = /^[同跟和]\s*账?\s*#?\s*(\d+)/.exec(s);
         if (ref) return Number(ref[1]) === self ? "" : adrBookMoveOf(adrBookRowByN(state, Number(ref[1])));
         s = s.replace(/\s*(?:→|[-—=]+[>＞]|⇒|➡)\s*/g, " → ");
-        if (adrBookNorm(s).length < 6 || s.length > 40 || ADR_BOOK_LOVE_RE.test(s) || ADR_BOOK_LOVE_SAY_RE.test(s) || adrBookMoveBlank(s)) return "";
+        if (adrBookNorm(s).length < 6 || s.length > 40 || adrBookLoveText(s) || ADR_BOOK_LOVE_SAY_RE.test(s) || adrBookMoveBlank(s)) return "";
         return s;
     }
 
@@ -13024,9 +13125,9 @@
         if (road.way === "move" && road.k === "soon" && past.length < ADR_BOOK_EARLY_USES) return "这一招前面才用过一回，等它真露头再说";
         var proof = adrBookProof(chat, from, idx, road.q);
         if (!proof) return "她抄不出新楼里的原话作证";
-        if (ADR_BOOK_LOVE_RE.test(road.q)) return "她拿感情戏作证，不算";
+        if (adrBookLoveText(road.q)) return "她拿感情戏作证，不算";
         // 她写的那句碰了两个人的感情，就整句不要，换成只说外面的事的固定说法
-        var words = ADR_BOOK_LOVE_RE.test(road.t) || ADR_BOOK_LOVE_SAY_RE.test(road.t) ? ADR_BOOK_PLAIN_SAY[road.way === "move" && road.k !== "asked" ? "move" : road.k] : road.t;
+        var words = adrBookLoveTalk(road.t) ? ADR_BOOK_PLAIN_SAY[road.way === "move" && road.k !== "asked" ? "move" : road.k] : road.t;
         var m = adrBookMoveOf(row);
         state.ear = { t: adrBookEarCompose(row, words, road.way, past), n: row.n, k: road.k, f: idx, m: m, p: proof };
         state.told.push({ n: row.n, k: road.k, f: idx, t: words, m: m, p: proof });
@@ -14611,7 +14712,7 @@
             window: adrBookWindow, rewind: adrBookRewind, since: adrBookSince, earText: adrBookEarText, earLeft: adrBookEarLeft, restore: adrBookRestoreFloat, summary: adrBookSummary, sumPick: adrBookSumPick, checkAll: adrBookCheckAll,
             fix: adrBookFix, undo: adrBookUndo, fixAsk: ADR_BOOK_FIX, find: adrBookFind, sentence: adrBookSentence,
             fill: adrBookFill, fillTap: adrBookFillTap, fillPlan: adrBookFillPlan, counter: adrBookCounterInfo, run: adrBookRun, abort: adrBookAbort, button: adrBookHandleButtonId, refresh: adrBookRefreshFields, popup: adrBookPopupShow, chatChanged: adrBookOnChatChanged,
-            preset: ADR_BOOK_PRESET, judge: ADR_BOOK_JUDGE, rules: adrBookRules, frame: ADR_BOOK_FRAME, plainSay: ADR_BOOK_PLAIN_SAY, isLove: adrBookIsLove, date: adrBookDate, dateDiff: adrBookDateDiff, months: adrBookMonths, yearsText: adrBookYearsText, yearsNow: adrBookYearsNow, yearsAsk: ADR_BOOK_YEARS_ASK, epKey: ADR_BOOK_EP_KEY, metaKey: ADR_BOOK_META_KEY
+            preset: ADR_BOOK_PRESET, judge: ADR_BOOK_JUDGE, rules: adrBookRules, frame: ADR_BOOK_FRAME, plainSay: ADR_BOOK_PLAIN_SAY, isLove: adrBookIsLove, loveText: adrBookLoveText, loveTalk: adrBookLoveTalk, trace: adrBookTrace, proof: adrBookProof, proofOk: adrBookProofOk, date: adrBookDate, dateDiff: adrBookDateDiff, months: adrBookMonths, yearsText: adrBookYearsText, yearsNow: adrBookYearsNow, yearsAsk: ADR_BOOK_YEARS_ASK, epKey: ADR_BOOK_EP_KEY, metaKey: ADR_BOOK_META_KEY
         };
     } catch (eBookHook) {}
     // ================= 账本 模块结束 =================

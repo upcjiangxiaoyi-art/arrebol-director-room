@@ -677,6 +677,133 @@ function sigOf(e, i) {
         const by = (e, n) => e.book().rows.find(r => r.n === n) || {};
         const said = e => e.T.run.status.text;
 
+        // v1.65.1 复查补充（GPT 写的 14 条，原样）
+        {
+            const proof = "满阳让人把密封的原件送到会场";
+            const hint = words => "账1 | 同一招 | 苗头 | 依据：" + proof + " | " + words;
+            function scene(repeated) {
+                const x = quick({ rounds: 52 });
+                if (repeated) x.chat[99].mes = proof + "，那是上一次。";
+                seed(x, [
+                    mv(1, 3, 5, "剧院违约", "停演 → 亮出补充合同 → 恢复档期", M),
+                    mv(2, 31, 37, "投票作废", "股东质疑 → 亮出授权书 → 恢复表决", M)
+                ]);
+                next(x);
+                x.chat[113].mes = proof + "。";
+                return x;
+            }
+            for (const repeated of [false, true]) {
+                const x = scene(repeated);
+                const label = repeated ? "第99楼另有同句" : "只有第113楼有这句";
+                await see(x, "", hint("另找场地。"));
+                ok(x.book().ear?.p?.i === 113 && x.ear().includes("另找场地"), label + "，依据认在第113楼");
+                x.T.beforeWrite("swipe");
+                ok(!x.ear(), label + "，重写前撤掉");
+                x.chat[113].mes = "蓝雨观合上琴谱。";
+                x.T.restore("reroll");
+                ok(!x.ear(), label + "，改完仍不递");
+                next(x, 6);
+                x.chat.at(-1).mes = proof;
+                await see(x, "", hint("新分支重新提醒。"));
+                ok(x.ear().includes("新分支重新提醒"), label + "，旧提醒不再占冷却");
+                x.win.close();
+            }
+            for (const [words, allowed] of [
+                ["别让满阳再追蓝雨观了。", false],
+                ["别再让满阳亲她了。", false],
+                ["让她原谅满阳。", false],
+                ["换种办法拿回档期。", true],
+                ["追查发函时间，看看是谁先动的手。", true],
+                ["请负责人亲自到场核验。", true]
+            ]) {
+                const x = scene(false);
+                await see(x, "", hint(words));
+                ok(x.ear().includes(words) === allowed, (allowed ? "保留外事 " : "不转述感情建议 ") + words);
+                x.win.close();
+            }
+        }
+
+        // v1.66.1 依据只认原来那一楼：更早的楼写过同一句不作数，真删了前面的楼才跟着挪
+        {
+            const proof = "满阳让人把密封的原件送到会场";
+            const say = (words, q) => "账1 | 同一招 | 苗头 | 依据：" + (q || proof) + " | " + (words || "换个办法。");
+            const lay = async (early, late, q) => {
+                const x = quick({ rounds: 52 });
+                Object.keys(early || {}).forEach(i => { x.chat[i].mes = early[i]; });
+                seed(x, [mv(1, 3, 5, "剧院违约", "停演 → 亮出补充合同 → 恢复档期", M), mv(2, 31, 37, "投票作废", "股东质疑 → 亮出授权书 → 恢复表决", M)]);
+                next(x);
+                const put = late || { 113: proof + "。" };
+                Object.keys(put).forEach(i => { x.chat[i].mes = put[i]; });
+                await see(x, "", say("", q));
+                return x;
+            };
+            const up = x => { x.T.restore("t"); return x.ear() !== ""; };
+
+            let x = await lay({ 99: proof + "。" });
+            x.chat.splice(20, 2); const moved = up(x);
+            x.chat.splice(110, 2);
+            ok(moved && !up(x), "前面删了两楼，跟着挪；原楼再删掉就撤，更早那楼一字不差也不作数");
+            x = await lay({ 99: proof + "。" });
+            x.chat.splice(10, 24);
+            ok(up(x), "一口气从前面删二十四楼：还认得出是原来那楼");
+            x.chat[89].mes = "蓝雨观合上琴谱。";
+            ok(!up(x), "挪过以后那一楼再重写：撤");
+            x = await lay({ 99: proof + "。" });
+            x.chat.splice(110, 2);
+            ok(up(x), "删的正好是它前面那一轮：也认得出");
+            x = await lay({ 99: proof + "。" });
+            const was = x.chat[113].mes; x.chat[113].mes = "首席把琴谱还了回去。"; const off = up(x);
+            x.T.beforeWrite("normal"); const off2 = x.ear() !== "";
+            x.chat[113].mes = was;
+            ok(!off && !off2 && up(x), "原地改掉就撤，改回原文又回来");
+            x = await lay({ 99: proof + "。", 101: "继续" }, { 109: "屋里很静。" + proof + "。", 113: proof + "。" });
+            x.chat[113].mes = "蓝雨观合上琴谱。"; const twin = up(x);
+            x.chat[109].mes = "屋里很静。";
+            ok(twin && !up(x), "她这一趟读的另一楼也写着这句：还作数；那楼也改了才撤");
+            const two = "满阳把原件锁进了柜子……天亮前有人撬开了那把锁";
+            x = await lay({ 97: "满阳把原件锁进了柜子。", 99: "天亮前有人撬开了那把锁。" }, { 109: "满阳把原件锁进了柜子。", 113: "天亮前有人撬开了那把锁。" }, two);
+            const both = up(x); x.chat.splice(20, 2); const both2 = up(x);
+            x.chat[111].mes = "天亮了，什么事都没有。";
+            ok(both && both2 && !up(x), "原话分在两楼、更早也各写过一回：挪了跟着走，少一截就撤", JSON.stringify([both, both2]));
+
+            // 存下来再读回来还认得；1.66.0 以前递的没留指纹，照旧认，下一眼补上
+            x = await lay({ 99: proof + "。" });
+            x.T.saveState(JSON.parse(JSON.stringify(x.book()))); x.chat.splice(20, 2);
+            ok(up(x) && x.book().ear.p.w.length <= 40, "存过一遍还认得出；留的指纹就那么几楼", x.book().ear && x.book().ear.p.w.length);
+            x = await lay();
+            const bare = JSON.parse(JSON.stringify(x.book())); [bare.ear].concat(bare.told).forEach(t => { ["f", "k", "w", "at"].forEach(v => delete t.p[v]); });
+            x.T.saveState(bare); const plain = up(x) && !x.book().ear.p.w;
+            const n0 = x.calls.length; await see(x, "");
+            ok(plain && x.book().ear.p.w && x.book().told[0].p.w && x.calls.length === n0 + 1 && up(x), "旧版本递的：照旧挂着，下一眼补上指纹，不多调一次模型");
+            x = await lay();
+            const bare2 = JSON.parse(JSON.stringify(x.book())); [bare2.ear].concat(bare2.told).forEach(t => { ["f", "k", "w", "at"].forEach(v => delete t.p[v]); });
+            x.T.saveState(bare2); x.chat.splice(20, 2);
+            ok(up(x), "旧版本递的、还没补上就删了前面的楼：不误撤");
+        }
+
+        // v1.66.1 感情线：建议、账、招数、作证的原话，四个口子一样严
+        {
+            const proof = "满阳让人把密封的原件送到会场", H = "停演 → 恢复";
+            const go = async (rows, road, mes) => { const x = quick({ rounds: 52 }); seed(x, rows); next(x); x.chat[113].mes = mes || proof + "。"; await see(x, "", road); return x; };
+            let x = await go([mv(1, 3, 5, "满阳在后台亲了蓝雨观", "停电 → 摸黑")], "账1 | 同一件事 | 已经开了 | 依据：" + proof + " | 换个场合。");
+            ok(x.ear() === "" && /感情/.test(said(x)), "账上那笔是接吻、她忘了标感情：不拿去提醒", said(x));
+            const kiss = "当众亲她 → 全场起哄翻盘";
+            x = await go([mv(1, 3, 5, "剧院违约", H, kiss), mv(2, 31, 37, "投票作废", H, kiss)], "账1 | 同一招 | 苗头 | 依据：" + proof + " | 换个办法。");
+            ok(x.ear() === "" && uses(x, kiss) === 0, "招数里写着亲她：不算一招，不提醒", x.ear());
+            x = await go([mv(1, 3, 5, "剧院违约", H, M), mv(2, 31, 37, "投票作废", H, M)], "账1 | 同一招 | 苗头 | 依据：满阳低头亲了她一下 | 换个办法。", "满阳低头亲了她一下。");
+            ok(x.ear() === "" && /感情戏作证/.test(said(x)), "拿亲吻那句作证：不算", said(x));
+            x = await go([mv(1, 3, 5, "剧院违约", H, M), mv(2, 31, 37, "投票作废", H, M)], "账1 | 同一招 | 苗头 | 依据：" + proof + " | 别再让满阳亲她了。");
+            ok(x.ear().indexOf(x.T.plainSay.move) > 0 && x.ear().indexOf("亲她") < 0 && x.ear().indexOf(M) > 0, "建议里夹了感情：外事提醒照递，那句换成固定的说法", x.ear());
+            const all = (f, want, list) => list.filter(w => f(w) !== want).join("｜");
+            const T = x.T;
+            ok(all(T.loveTalk, true, ["让母亲亲她一下", "别当着爹娘亲她", "别靠近亲她", "别让他亲手背", "亲一口就算了", "别再吻他了", "这回别让他们成亲", "别让他把人追回来", "别让他追到机场", "别让满阳抱蓝雨观", "让他少爱一点", "别让她再喜欢他了"]) === "", "建议里碰了亲吻、追求：认得出", all(T.loveTalk, true, ["让母亲亲她一下", "别当着爹娘亲她", "别靠近亲她"]));
+            const fine = ["让父亲出面作证", "亲手把原件交给法庭", "让乡亲们自己投票", "亲笔信是假的", "让亲信反水", "追回被挪走的货款", "追问签字的日期", "派人追踪那辆车", "别抱怨，直接换场地", "先不要恋战，退回去", "指纹吻合，但人不在场", "让嫁祸的人自己露馅"];
+            ok(all(T.loveTalk, false, fine) === "", "亲自、父亲、追查、追回货款这些正经外事：原样转述", all(T.loveTalk, false, fine));
+            const plain = ["父亲一病不起", "娘亲留下一封信", "认亲宴上有人砸场", "亲子鉴定被调包", "警察追到码头", "亲兄弟争家产", "两份口供吻合", "追求者闹事砸了店"];
+            ok(all(T.loveText, false, plain) === "" && all(T.loveText, true, ["两人在雨里吻了很久", "她偷亲了他一下", "满阳追求她三个月"]) === "", "账上带「亲」「追」的外事不误锁成感情", all(T.loveText, false, plain));
+            ok(T.isLove({ t: "她偷亲了他一下", e: 2 }) === false, "你点过「不算感情」的：听你的");
+        }
+
         // 小红霞 v1.65.0 补充回归。放在 test_book.js 的「招数」块内，紧跟 said 定义。
         {
             const old1 = () => mv(1, 3, 5, "剧院违约", "停演 → 亮出补充合同 → 恢复档期", M);
