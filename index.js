@@ -1,6 +1,7 @@
 
 /*
- * Arrebol D 暗河红霞导演系统 v1.66.2｜ripple & GPT & Claude
+ * Arrebol D 暗河红霞导演系统 v1.66.3｜ripple & GPT & Claude
+ * v1.66.3 删楼删过了年，带给主模型的那句年月当场退回去，不等新楼；刚删完就自己填的年月，写了新楼也留得住（江问起删楼；施工 Claude）
  * v1.66.2 依据认的是那一楼本身，不是楼号：原楼删了，后写的同一句话挪到它的楼号上，不再替它作证，旧提醒撤掉、不占冷却；页面重载以后靠写它的时间认（查出 GPT，江转来；施工 Claude）
  * v1.66.1 账本两处修理：她给主模型的话里夹了「别再让他亲她」「别再追她」，以前认不出，现在整句换成固定的说法，账上那笔、招数、作证的原话也照同一把尺子认；依据那一楼重写了，更早的楼写过同一句不再替它作证，只有真删了前面的楼才跟着挪（复查与用例 GPT，江转来；施工 Claude）
  * v1.66.0 口癖看三层：说法、比喻、结构。字面换了、喻体还是一类也认；她先把每一楼拆成几步比着看，走法是一个模子就提醒；哪几层有毛病就都说到。程序多数句式、喻体、差一两段的排法。她挑的毛病自己数下来不到一半的楼、点的名只出现过一两回，都不递。不多调模型，没有新按钮（提议 江「行文叙事结构一致、比喻一致，都提醒一下」；施工 Claude）
@@ -153,7 +154,7 @@
     "use strict";
 
     var EXT = "arrebol-d-final-v1040-stable-settings";
-    var ADR_D_VERSION = "1.66.2";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
+    var ADR_D_VERSION = "1.66.3";   // 台头与抽屉标题显示用，升级后一眼看出浏览器跑的是不是新代码
     // v1.52.0 情感导演的出厂提示词重写：允许判「维持」、先分「演法不同」和「真出戏」、稿子分「这几楼」和长期两类、
     // 提醒必须配「换成什么」。旧的那份留作 _V1：存量设置和模板里逐字相同的才就地升级，人自己改过的不动。
     // 统筹原来的那份（派人 / 顺场 / 收线 / 验收）v1.62.0 起连同它的稿子一起退役，换成记账的，提示词在账本模块里。
@@ -12643,7 +12644,8 @@
     // 重 roll 最新一楼时，那一楼还摆在聊天里，可主模型看不到它，写在那一楼里的依据就不算数
     function adrBookBeforeWrite(type) {
         try {
-            var root = adrCdMetaRoot(), chat = adrLampChat(), last = chat[chat.length - 1];
+            var root = adrCdMetaRoot(), chat = adrLampChat(), last = chat[chat.length - 1], kept = root && root[ADR_BOOK_META_KEY];
+            if (!root || (kept && kept.yr && (kept.yr.hist || []).some(function (h) { return h && h.f >= chat.length; }))) adrBookYearsApply();   // 有的老酒馆删了楼不吭声
             if (root && !(root[ADR_BOOK_META_KEY] && root[ADR_BOOK_META_KEY].ear)) return;   // 平时就没递话，一步都不多走
             if ((type === "swipe" || type === "regenerate") && last && !adrLampIsUser(last)) chat = chat.slice(0, -1);
             adrBookApplyFloat(adrBookEarText(adrBookState(), chat));
@@ -13470,12 +13472,21 @@
         return "【事实核对】" + [head.join("，"), who.join("，")].filter(Boolean).join("。") + "。以现在的为准，仅供核对，不要在正文里刻意提起或强调年龄。";
     }
 
+    // v1.66.3 刚删完楼、新楼还没写：账要等新楼落地才退，可主模型马上要动笔，带着的那句得先照还在的楼算。只算，不改账
+    function adrBookYearsHere(yr) {
+        var end = adrLampChat().length - 1;
+        if (end < 0 || !yr.hist.some(function (h) { return h.f > end; })) return yr;
+        var here = JSON.parse(JSON.stringify(yr));
+        adrBookYearsRewind(here, end);
+        return here;
+    }
+
     function adrBookYearsApply() {
         try {
             var c = ctx();
             if (typeof c.setExtensionPrompt !== "function") return;
             var EPT = c.extensionPromptTypes || c.extension_prompt_types || {}, EPR = c.extensionPromptRoles || c.extension_prompt_roles || {};
-            var text = adrBookEnabled() && adrBookYearsOn() ? adrBookYearsText(adrBookState().yr) : "";
+            var text = adrBookEnabled() && adrBookYearsOn() ? adrBookYearsText(adrBookYearsHere(adrBookState().yr)) : "";
             c.setExtensionPrompt(ADR_BOOK_YEARS_EP_KEY, text, EPT.IN_CHAT != null ? EPT.IN_CHAT : 1, adrDFloatDepth(), false, EPR.SYSTEM != null ? EPR.SYSTEM : 0);
         } catch (e) {}
     }
@@ -13672,7 +13683,7 @@
 
     function adrBookYearsHTML(state) {
         if (!adrBookYearsOn()) return "";
-        var yr = state.yr, now = adrBookYearsNow(yr);
+        var yr = adrBookYearsHere(state.yr), now = adrBookYearsNow(yr);
         if (adrBookRun.yrEdit) {
             return '<div class="adr-book-yr">'
                 + '<label>开场是哪天</label><input type="text" class="adr-book-f" data-f="od" value="' + esc(yr.od) + '" placeholder="2020年9月1日">'
@@ -14648,6 +14659,8 @@
             adrBookJob(true, async function () { adrBookStatus(await adrBookYearsInner(), "#8ed99d"); return true; }).catch(function () {});
             return true;
         }
+        // 刚删完楼就来自己填：先把账退好再填，不然填的会记在已经删掉的楼上，新楼一写就跟着没了
+        if (id === "adr044-book-yr-edit" && !adrBookRun.busy && !adrDGenerationLooksLive()) adrBookCheckBack();
         if (id === "adr044-book-yr-edit" || id === "adr044-book-yr-back") { adrBookRun.yrEdit = id === "adr044-book-yr-edit"; adrBookBlur(); adrBookRefreshFields(); return true; }
         if (id === "adr044-book-yr-save") { adrBookYearsSave(btn); return true; }
         if (id === "adr044-book-pfix" || id === "adr044-book-fix-all") {

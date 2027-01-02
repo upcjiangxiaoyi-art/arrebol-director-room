@@ -1473,6 +1473,31 @@ function sigOf(e, i) {
         ok(/开场永安三年，现在永安十三年，过了10年。蓝35岁/.test(g.yep()), "古代年号也一样算", g.yep());
     }
 
+    // v1.66.3 删完楼，下一楼还没写：带着的那句当场退回那时候的年份，别让第一楼照着删掉的年份写
+    section("年月：删完楼当场退，不等新楼");
+    {
+        const e = years({ rounds: 6, body: dayBody });
+        await e.T.now("t"); await ready(e);
+        const two = e.chat.length;
+        await e.write("2022年9月5日。", "2022年9月5日 | 2年 | 2022年9月5日");
+        const mid = e.chat.length, line22 = e.yep();
+        await e.write("2024年9月5日。", "2024年9月5日 | 4年 | 2024年9月5日");
+        ok(/现在2022年/.test(line22) && /现在2024年/.test(e.yep()), "（跨了两回年）");
+        const full = JSON.parse(JSON.stringify(e.chat)), n = e.calls.length;
+        // 只是重 roll 最新一楼：先删一楼再写，年份不动
+        const last = e.chat.pop(); e.emit("message_deleted", e.chat.length); e.T.beforeWrite("regenerate");
+        ok(/现在2024年/.test(e.yep()), "重 roll 最新一楼：年份不动");
+        e.chat.push(last);
+        e.chat.length = mid; e.emit("message_deleted", mid);
+        ok(e.yep() === line22, "删回 2022 年：一个字不差地退回那时候", e.yep());
+        e.chat.length = two;   // 有的老酒馆删楼不吭声
+        e.chat.push({ is_user: true, name: "江", mes: "换个走法" }); e.T.beforeWrite("normal");
+        ok(e.yep() === "", "再删回第一年，酒馆没吭声：主模型动笔前也核对一遍", e.yep());
+        ok(e.calls.length === n && e.yr().hist.length === 3, "不调用模型；账本照旧等新楼落地再退", JSON.stringify(e.yr().hist));
+        e.chat.pop(); full.slice(two).forEach(m => e.chat.push(m)); e.T.restore("t");
+        ok(/现在2024年/.test(e.yep()), "没写新的、楼又回来了：年份也回来");
+    }
+
     section("年月：删楼、换聊天、清账、认砸了");
     {
         const e = years({ rounds: 6, body: dayBody });
@@ -1590,6 +1615,24 @@ function sigOf(e, i) {
         ok(/蓝38岁（开场28）/.test(e.eps[YEP].value) && /小宝2岁/.test(e.eps[YEP].value), "你填的人她不动，只更新日子", e.eps[YEP].value);
         click(e.win, P("#adr044-book-yr-edit")); click(e.win, P("#adr044-book-yr-back"));
         ok(!F("ppl") && /满阳 42/.test(Y()), "「不改了」就收回去");
+        // v1.66.3 删完楼、新楼还没写：面板摆的是还在的那几楼；这时候自己填的，写了新楼也还在
+        {
+            const d = build({ rounds: 6, settings: { bookYears: true }, body: () => "2020年10月2日。" });
+            d.context.characters[0].description = CARD; await boot(d);
+            const D = s => d.doc.querySelector("#adr048-popup-body " + s), b = d.book(), to = d.chat.length - 2, nd = () => D('#adr044-book-years [data-f="nd"]');
+            for (let i = 0; i < 10; i++) d.round("2030年10月2日。又过了很久的第" + i + "段。");
+            b.yr = { init: true, tries: 0, od: "2020年9月1日", ppl: [{ n: "满阳", a: 32, b: "", by: "her" }], hist: [{ f: to, d: "2020年10月2日", m: 1, by: "her" }, { f: d.chat.length - 2, d: "2030年10月2日", m: 121, by: "her" }] };
+            b.marks = [d.T.mark(d.chat, 0, to), d.T.mark(d.chat, to + 1, d.chat.length - 2)]; b.lastIdx = d.chat.length - 2;
+            d.T.saveState(b); d.T.restore("t"); d.T.refresh();
+            const was = D("#adr044-book-years").textContent;
+            d.chat.length = to + 2; d.emit("message_deleted", d.chat.length); d.T.refresh();
+            ok(/满阳 42/.test(was) && /满阳 32/.test(D("#adr044-book-years").textContent) && !/2030/.test(D("#adr044-book-years").textContent) && d.eps[YEP].value === "", "删完楼：面板上的年月当场跟着退", D("#adr044-book-years").textContent);
+            click(d.win, D("#adr044-book-yr-edit")); const shown = nd() && nd().value;
+            nd().value = "2031年10月2日"; await tick(500); click(d.win, D("#adr044-book-yr-save"));
+            d.round("换个走法，雨停了。"); d.T.onMessage(); await until(() => !d.T.run.timer);
+            ok(shown === "2020年10月2日" && /现在2031年/.test(d.eps[YEP].value), "删完楼马上自己填的「现在」，写了新楼也还在", shown + "｜" + d.eps[YEP].value);
+            d.win.close();
+        }
         const n = e.book().rows[0].n;
         const det = P('.adr-book-row[data-n="' + n + '"]'); det.open = true; det.dispatchEvent(new e.win.Event("toggle"));
         await until(() => P("#adr044-book-row-love-" + n));
